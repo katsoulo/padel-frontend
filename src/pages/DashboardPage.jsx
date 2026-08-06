@@ -26,6 +26,32 @@ function DashboardPage() {
                  Δες Γήπεδα
             </Link>
         )}
+        {user.role === 'PLAYER' && (
+          <Link to = "/matches/request" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+            Ζήτησε Μάτς
+          </Link>
+        )}
+        {user.role === 'PLAYER' && (
+          <Link to = "/my-bookings" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+                Οι κρατήσεις μου
+          </Link>
+        )}
+        {user.role === 'OWNER' && (
+          <Link to = "/notifications" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+            Ειδοποιήσεις
+          </Link>
+        )}
+        {user.role === 'OWNER' && (
+          <Link to = "/my-court-bookings" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+            Κρατήσεις στα Γήπεδά μου
+          </Link>
+        )}
+        <Link to = "/profile" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+          Το Προφίλ μου
+        </Link>
+        <Link to = "/leaderboard" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+          Κατάταξη
+        </Link>
       </p>
     </div>
   )

@@ -4,6 +4,13 @@ import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import CourtsListPage from './pages/CourtsListPage';
+import BookingPage from './pages/BookingPage';
+import MyBookingsPage from './pages/MyBookingsPage';
+import NotificationsPage from './pages/NotificationsPage';
+import MyCourtBookingsPage from './pages/MyCourtBookingsPage';
+import RequestMatchPage from './pages/RequestMatchPage';
+import ProfilePage from './pages/ProfilePage';
+import LeaderboardPage from './pages/LeaderboardPage';
 
 function App() {
   return (
@@ -20,6 +27,62 @@ function App() {
         element = {
           <ProtectedRoute>
             <CourtsListPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/courts/:id/book"
+        element = {
+          <ProtectedRoute>
+            <BookingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/my-bookings"
+        element = {
+          <ProtectedRoute>
+            <MyBookingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/notifications"
+        element = {
+          <ProtectedRoute>
+            <NotificationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/my-court-bookings"
+        element = {
+          <ProtectedRoute allowedRole = "OWNER">
+            <MyCourtBookingsPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route
+        path = "/matches/request"
+        element = {
+          <ProtectedRoute>
+            <RequestMatchPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/profile"
+        element = {
+          <ProtectedRoute>
+            <ProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route 
+        path = "/leaderboard"
+        element = {
+          <ProtectedRoute>
+            <LeaderboardPage />
           </ProtectedRoute>
         }
       />
