@@ -13,6 +13,7 @@ import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import RegisterMatchPage from './pages/RegisterMatchPage';
 import MyCourtPage from './pages/MyCourtsPage';
+import AvailabilityPage from './pages/AvailabilityPage'
 
 function App() {
   return (
@@ -103,7 +104,15 @@ function App() {
             <RegisterMatchPage />
           </ProtectedRoute>
         }
-      />  
+      /> 
+      <Route
+        path = "/courts/:id/availability"
+        element = {
+          <ProtectedRoute>
+            <AvailabilityPage />
+          </ProtectedRoute>
+        }
+      />
       <Route path="/" element={<LoginPage />} />
     </Routes>
   );

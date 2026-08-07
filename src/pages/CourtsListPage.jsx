@@ -38,6 +38,12 @@ function CourtsListPage() {
             >
               Κράτηση
             </Link>
+            <Link 
+              to={`/courts/${court.id}/availability`}
+              className = "block text-center mt-2 bg-zinc-800 hover:bg-zinc-700 text-white p-2 rounded font-semibold"
+              >
+                Δες διαθεσιμότητα
+            </Link>
           </div>
         ))}
       </div>

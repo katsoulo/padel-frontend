@@ -14,7 +14,7 @@ function DashboardPage() {
         <div className="min-h-screen bg-brand-bg p-8">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-2xl font-bold text-white">
-          Καλώς ήρθες, {user.fullName} <span className = "text-brand-access">({user.role})</span>
+          Καλώς ήρθες, {user.fullName} <span className = "text-brand-accent">({user.role})</span>
         </h1>
         <button onClick={handleLogout} className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
           Αποσύνδεση
@@ -36,7 +36,7 @@ function DashboardPage() {
                 Οι κρατήσεις μου
           </Link>
         )}
-        {user.role === 'OWNER' && (
+        {(user.role === 'OWNER' || user.role === 'PLAYER') && (
           <Link to = "/notifications" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
             Ειδοποιήσεις
           </Link>
@@ -52,7 +52,7 @@ function DashboardPage() {
           </Link>
         )}
         {user.role === 'OWNER' && (
-          <Link to ="/my-courts" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-hover text-black px-4 py-2 rounded font-semibold">
+          <Link to ="/my-courts" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
             Tα γήπεδά μου
           </Link>
         )}
