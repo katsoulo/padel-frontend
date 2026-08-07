@@ -11,6 +11,8 @@ import MyCourtBookingsPage from './pages/MyCourtBookingsPage';
 import RequestMatchPage from './pages/RequestMatchPage';
 import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
+import RegisterMatchPage from './pages/RegisterMatchPage';
+import MyCourtPage from './pages/MyCourtsPage';
 
 function App() {
   return (
@@ -86,6 +88,22 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path = "/my-courts"
+        element = {
+          <ProtectedRoute allowedRole="OWNER">
+            <MyCourtPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/matches/register"
+        element = {
+          <ProtectedRoute>
+            <RegisterMatchPage />
+          </ProtectedRoute>
+        }
+      />  
       <Route path="/" element={<LoginPage />} />
     </Routes>
   );

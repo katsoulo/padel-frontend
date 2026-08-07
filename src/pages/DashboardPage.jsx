@@ -46,6 +46,16 @@ function DashboardPage() {
             Κρατήσεις στα Γήπεδά μου
           </Link>
         )}
+        {user.role === 'OWNER' && (
+          <Link to = "/matches/register" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+            Καταγραφή Ματς
+          </Link>
+        )}
+        {user.role === 'OWNER' && (
+          <Link to ="/my-courts" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-hover text-black px-4 py-2 rounded font-semibold">
+            Tα γήπεδά μου
+          </Link>
+        )}
         <Link to = "/profile" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
           Το Προφίλ μου
         </Link>
