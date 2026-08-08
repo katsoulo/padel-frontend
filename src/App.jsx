@@ -14,6 +14,7 @@ import LeaderboardPage from './pages/LeaderboardPage';
 import RegisterMatchPage from './pages/RegisterMatchPage';
 import MyCourtPage from './pages/MyCourtsPage';
 import AvailabilityPage from './pages/AvailabilityPage'
+import OpenMatchesPage from './pages/OpenMatchesPage'
 
 function App() {
   return (
@@ -110,6 +111,14 @@ function App() {
         element = {
           <ProtectedRoute>
             <AvailabilityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path = "/matches/open"
+        element = {
+          <ProtectedRoute>
+            <OpenMatchesPage />
           </ProtectedRoute>
         }
       />

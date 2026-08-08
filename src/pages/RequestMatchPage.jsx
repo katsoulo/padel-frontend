@@ -11,7 +11,8 @@ function RequestMatchPage() {
     const [playersNeeded, setPlayersNeeded] = useState('1')
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
-
+    const [duration, setDuration] = useState('60')
+    
     useEffect(() => {
         apiClient.get('/courts/list').then((res) => setCourts(res.data))
     }, [])
@@ -29,12 +30,13 @@ function RequestMatchPage() {
         const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString()
 
         try {
-            const res = await apiClient.post('/matches/request', {
+            const res = await apiClient.post('/matches/request-open', {
                 courtId: parseInt(courtId),
                 requestedTime,
                 playersNeeded: parseInt(playersNeeded),
+                durationMinutes: parseInt(duration),
             })
-            setSuccess(res.data.message)
+            setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".')
         } catch (err) {
             setError(err.response?.data?.message || 'Σφαλμαα κατάα την αποστολή του αιτήματος')
         }
@@ -108,7 +110,16 @@ function RequestMatchPage() {
                         <option value = "2">2</option>
                         <option value = "3">3</option>
                     </select>
-
+                    <label className="text-slate-300 text-sm block mb-2">Διάρκεια</label>
+                    <select
+                        value={duration}
+                        onChange={(e) => setDuration(e.target.value)}
+                        className="w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none"
+                    >
+                        <option value="60">1 ώρα</option>
+                        <option value="90">1.5 ώρα</option>
+                        <option value="120">2 ώρες</option>
+                    </select>
                     <button
                         type = "submit"
                         className = "w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold">

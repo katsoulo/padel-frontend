@@ -32,6 +32,11 @@ function DashboardPage() {
           </Link>
         )}
         {user.role === 'PLAYER' && (
+          <Link to = "/matches/open" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
+            Ανοιχτές θέσεις
+          </Link>
+        )}
+        {user.role === 'PLAYER' && (
           <Link to = "/my-bookings" className = "inline-block ml-3 bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold">
                 Οι κρατήσεις μου
           </Link>
