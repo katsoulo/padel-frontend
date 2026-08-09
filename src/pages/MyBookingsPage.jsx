@@ -83,12 +83,22 @@ function MyBookingsPage() {
             isJoined: true,
             matchRequestId: m.id,
         })),
-    ].sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+    ]   
+        .filter((item) => item.status !== 'CANCELLED') //Οι ακυρωμενες αφαιρουνται απ την σελιδα οι κρατησεις μου
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
 
     const now = new Date()
+    
+    const getDisplayStatus = (item) => {
+        if (item.status === 'CANCELLED') return {label : 'Ακυρωμένη', color: 'text-red-400'}
+        //Ελεγχος αν εχει τελειωσει ο αγωνας και παει στο ιστορικο με Label ΟΛΟΚΛΗΡΩΘΗΚΕ
+        const isPast = new Date (item.endTime || item.startTime) < now
+        if (isPast) return {label: 'Ολοκληρώθηκε', color: 'text-slate-500'}
+        return {label: 'Επιβεβαιωμενη', color: 'text-brand-accent'}
+    }
     const visibleCombined = showPast
-    ? combined
-    : combined.filter((item) => new Date(item.startTime) >= now)
+    ? combined.filter((item) => new Date(item.endTime || item.startTime) < now)
+    : combined.filter((item) => new Date(item.endTime || item.startTime) >= now)
     
     return (
         <div className = "min-h-screen bg-brand-bg p-8">
@@ -129,7 +139,8 @@ function MyBookingsPage() {
                             {item.isJoined && (
                                 <p className = "text-slate-500 text-xs">Δημιουργός: {item.creatorName}</p>
                             )}
-                           <p className = {`text-sm ${statusColor[item.status]}`}> {statusLabel[item.status] || item.status}</p>
+                            
+                            <p className={`text-sm ${getDisplayStatus(item).color}`}> {getDisplayStatus(item).label}</p>
                         </div>
                         {!item.isJoined && item.status == 'CONFIRMED' && (
                             <button

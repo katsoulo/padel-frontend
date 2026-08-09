@@ -13,18 +13,36 @@ function RegisterMatchPage() {
     const [team2Score, setTeam2Score] = useState('')
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
+    const [recentBookings, setRecentBookings] = useState([])
 
     //Φορτώνουμε γηπεδα και παικτες μια φορα στο ανοιγμα της σελίδας
     useEffect (() =>{
         apiClient.get('/courts/list').then((res) => setCourts(res.data))
         apiClient.get('/users').then((res) => 
             setPlayers(res.data.filter((u) => u.role === 'PLAYER')))
+        apiClient.get('/bookings/recent-for-owner').then((res) => setRecentBookings(res.data)).catch(() => {})
     }, [])
+
+
+
+    const [restrictedPlayers, setRestrictedPlayers] = useState(null) // null = όλοι, αλλιώς array
+
+    const pickRecentBooking = (booking) => {
+        setCourtId(String(booking.courtId))
+        setTeam1PlayerIds([])
+        setTeam2PlayerIds([])
+
+        const actualPlayers = booking.matchRequest
+            ? booking.matchRequest.participants.map((p) => p.user)
+            : [booking.player]
+        setRestrictedPlayers(actualPlayers)
+    }
 
     //Βρισκουμε το επιλεγμενο γήπεδο για να ξέρουμε τον τυπο(PADEL/TENNIS)
     const selectedCourt = courts.find((c) => String(c.id) ===courtId)
 
-    const teamSize = selectedCourt?.type === 'TENNIS' ? 1 : 2
+    const isFlexibleTeamSize = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
+    const teamSize = selectedCourt?.type === 'TENNIS' ? 1 : selectedCourt?.type === 'PADEL' ? 2 : null
 
     //Προσθέτει/αφαιρει τον παικτη απο μια ομάδα οταν κλικαρουμε το checkbox tou
     //Αν υπαρχει ηδη στην αλλη ομάδα τον αφαιρουμε απο εκει
@@ -48,10 +66,26 @@ function RegisterMatchPage() {
         setSuccess('')
 
         //Ελεγχος πριν στείλουμε τίποτα στο backend
-        if (!courtId || team1PlayerIds.length !== teamSize ||team2PlayerIds.length !== teamSize) {
-            setError(`Επίλεξε γήπεδο και ακριβώς ${teamSize} παίκτη${teamSize > 1 ? 'ές' : ''} ανά ομάδα`)
+        if (!courtId) {
+             setError('Επίλεξε γήπεδο')
             return
         }
+        if (isFlexibleTeamSize) {
+            if (team1PlayerIds.length < 1 || team2PlayerIds.length < 1) {
+                setError('Κάθε ομάδα χρειάζεται τουλάχιστον 1 παίκτη')
+                return
+            }
+            if (team1PlayerIds.length !== team2PlayerIds.length) {
+                setError('Οι ομάδες πρέπει να έχουν ίσο αριθμό παικτών')
+                return
+            }
+        } else {
+            if (team1PlayerIds.length !== teamSize || team2PlayerIds.length !== teamSize) {
+                setError(`Επίλεξε ακριβώς ${teamSize} παίκτη${teamSize > 1 ? 'ές' : ''} ανά ομάδα`)
+                return
+            }
+        }
+
         if (team1Score === '' || team2Score === '') {
             setError('Συμλήρωσε το σκορ και των δυο ομάδων')
             return
@@ -79,7 +113,22 @@ function RegisterMatchPage() {
                 <Link to = "/dashboard" className = "text-brand-accent block mb-6">Πίσω στο dashboard</Link>
 
                 <h1 className = "text-white text-xl font-bold mb-6">Καταγραφή Αποτελέσματος Ματς</h1>
-
+                {recentBookings.length > 0 && (
+                  <div className="bg-brand-surface p-4 rounded-lg mb-4">
+                        <p className="text-slate-400 text-sm mb-2">Πρόσφατα ματς (τελευταίες 48 ώρες):</p>
+                            <div className="flex flex-wrap gap-2">
+                                {recentBookings.map((b) => (
+                                    <button
+                                        key={b.id}
+                                        onClick={() => pickRecentBooking(b)}
+                                        className="bg-zinc-800 hover:bg-zinc-700 text-white text-sm px-3 py-1.5 rounded"
+                                    >
+                                        {b.court.name} — {new Date(b.startTime).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                )}
                 {success && <p className = "bg-green-900 text-green-300 p-3 rounded mb-4">{success}</p>}
                 {error && <p className = "text-red-400 mb-4">{error}</p>}
 
@@ -103,18 +152,20 @@ function RegisterMatchPage() {
                     </select>
 
                     {selectedCourt && (
-                        <p className = "text-slate-400 text-xs mb-4">
-                            Απαιτούνται {teamSize} παίκτης/ές ανά ομάδα- τσεκαρε τα ονοματα
+                        <p className="text-slate-400 text-xs mb-4">
+                            {isFlexibleTeamSize
+                                ? 'Ελεύθερος αριθμός παικτών ανά ομάδα (πρέπει να είναι ίσος)'
+                                : `Απαιτούνται ${teamSize} παίκτης/ές ανά ομάδα`}
                         </p>
                     )}
 
                     <div className = "grid grid-cols-2 gap-4 mb-4">
                         <div>
                             <label className = "text-slate-300 text-sm block mb-2">
-                                Ομαδα 1 ({team1PlayerIds.length}/ {teamSize})
+                                Ομαδα 1 ({team1PlayerIds.length}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
                             <div className = "bg-zinc-800 rounded p-2 h-40 overflow-y-auto space-y-1">
-                                {players.map ((p) => (
+                                {(restrictedPlayers || players).map ((p) => (
                                     <label key = {p.id} className = "flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
                                             type = "checkbox"
@@ -129,10 +180,10 @@ function RegisterMatchPage() {
                         </div>
                         <div>
                             <label className = "text-slate-300 text-sm block mb-2">
-                                Ομαδα 2 ({team2PlayerIds.length}/ {teamSize})
+                                Ομαδα 2 ({team1PlayerIds.length}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
                             <div className = "bg-zinc-800 rounded p-2 h-40 overflow-y-auto space-y-1">
-                                {players.map ((p) => (
+                                {(restrictedPlayers || players).map ((p) => (
                                     <label key = {p.id} className = "flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
                                             type = "checkbox"
