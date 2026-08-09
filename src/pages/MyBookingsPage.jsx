@@ -4,19 +4,23 @@ import apiClient from "../api/client";
 
 function MyBookingsPage() {
     const [bookings, setBookings] = useState([])
+    const [joinedMatches, setJoinedMatches] = useState([])
     const [loading, setLoading] = useState (true)
     const [error, setError] = useState('')
     const user = JSON.parse(localStorage.getItem('user'))
+    const [showPast, setShowPast] = useState(false)
 
     const loadBookings = () => {
         setLoading(true)
-        apiClient
-            .get('/bookings/list')
-            .then((res) => {
-                const mine = res.data.filter((b) => b.playerId === user.id)
+        Promise.all([
+            apiClient.get('/bookings/list'),
+            apiClient.get('/matches/my-joined'),
+        ])
+            .then(([bookingsRes, joinedRes]) => {
                 //Πιο πρόσφατες πρωτα
-                mine.sort((a, b) => new Date(b.startTime) - new Date(a.startTime))
+                const mine = bookingsRes.data.filter((b) => b.playerId === user.id)
                 setBookings(mine)
+                setJoinedMatches(joinedRes.data)
             })
             .catch(() => setError('Δεν ηταν δυνατή η φόρτωση των κρατήσεων'))
             .finally(() => setLoading(false))
@@ -36,6 +40,16 @@ function MyBookingsPage() {
         }
     }
 
+    const handleLeave = async (matchRequestId) => {
+        if (!window.confirm('Σίγουρα θέλεις να αποχωρήσεις από αυτό το ματς;')) return
+        try {
+            await apiClient.post(`/matches/open/${matchRequestId}/leave`)
+            loadBookings()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά την αποχώρηση')
+        }
+    }
+
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
             day: '2-digit', month: '2-digit', year: 'numeric',
@@ -48,35 +62,96 @@ function MyBookingsPage() {
 
     if (loading) return <p className = "text-slate-400 p-8">Φορτωση...</p>
 
+    //Ενοποιουμε τα δυο ειδη σε μια λιστα ταξινομιση πιο κοντινα ματσ πρωατ
+    const combined = [
+        ...bookings.map((b) => ({
+            key: `booking-${b.id}`,
+            courtName: b.court?.name,
+            startTime: b.startTime,
+            endTime: b.endTime,
+            status: b.status,
+            bookingId: b.id,
+            isJoined: false,
+        })),
+        ...joinedMatches.map((m) => ({
+            key: `joined-${m.id}`,
+            courtName: m.court?.name,
+            startTime: m.requestedTime,
+            endTime: null,
+            status: m.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED',
+            creatorName: m.creator?.fullName,
+            isJoined: true,
+            matchRequestId: m.id,
+        })),
+    ].sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+
+    const now = new Date()
+    const visibleCombined = showPast
+    ? combined
+    : combined.filter((item) => new Date(item.startTime) >= now)
+    
     return (
         <div className = "min-h-screen bg-brand-bg p-8">
             <div className = "flex justify-between items-center mb-8">
                 <h1 className = "text-2xl font-bold text-white">Oι Κρατησεις μου</h1>
                 <Link to="/dashboard" className = "text-brand-accent">Πίσω στο Dashboard</Link>
-            </div>    
+            </div>
+            <div className="flex gap-2 mb-4">
+                <button
+                    onClick={() => setShowPast(false)}
+                    className={`px-3 py-1.5 rounded text-sm font-semibold ${!showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400'}`}
+                >
+                    Επερχόμενες
+                </button>
+                <button
+                    onClick={() => setShowPast(true)}
+                    className={`px-3 py-1.5 rounded text-sm font-semibold ${showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400'}`}
+                >
+                    Ιστορικό
+                </button>
+            </div>
             <div className = "space-y-3">
-                {bookings.map((b) => (
-                    <div key={b.id} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center">
+                {visibleCombined.map((item) => (
+                    <div key = {item.key} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center">
                         <div>
-                            <h2 className = "tex-white font-semibold">{b.court?.name}</h2>
+                            <h2 className = "text-white font-semibold">
+                                {item.courtName}
+                                {item.isJoined && (
+                                    <span className = "ml-2 text-xs bg-zinc-800 text-brand-accent px-2 py-0.5 rounded">
+                                        Συμμετέχεις
+                                    </span>
+                                )}
+                            </h2>
                             <p className = "text-slate-400 text-sm">
-                                {formatDateTime(b.startTime)} - {formatDateTime(b.endTime)}
+                                {formatDateTime(item.startTime)} 
+                                {item.endTime &&  ` - ${formatDateTime(item.endTime)}`}
                             </p>
-                           <p className = {`text-sm ${statusColor[b.status]}`}> {statusLabel[b.status] || b.status}</p>
+                            {item.isJoined && (
+                                <p className = "text-slate-500 text-xs">Δημιουργός: {item.creatorName}</p>
+                            )}
+                           <p className = {`text-sm ${statusColor[item.status]}`}> {statusLabel[item.status] || item.status}</p>
                         </div>
-                        {b.status == 'CONFIRMED' && (
+                        {!item.isJoined && item.status == 'CONFIRMED' && (
                             <button
-                                onClick = {() => hanldeCancel(b.id)}
-                                className = "bg-red-600 hover:bg-red-700 tex-white px-3 py-1.5 rounded text-sm"
+                                onClick = {() => hanldeCancel(item.bookingId)}
+                                className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm"
                             >
                                 Ακύρωση
                             </button>    
+                        )}
+                        {item.isJoined && item.status === 'CONFIRMED' && (
+                            <button
+                                onClick = {() => handleLeave(item.matchRequestId)}
+                                className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm"
+                            >
+                                Αποχώρηση
+                            </button>
                         )}
                     </div>
                 ))}
             </div>
 
-            {bookings.length === 0 && !error && (
+            {visibleCombined.length === 0 && !error && (
                 <p className = "text-slate-400"> Δεν έχεις καμία κρατηση ακόμα.</p>
             )}
         </div>

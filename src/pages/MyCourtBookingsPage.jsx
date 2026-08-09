@@ -7,6 +7,8 @@ function MyCourtBookingsPage() {
     const [loading, setLoading] =useState(true)
     const [error, setError] = useState('')
     const [showPast, setShowPast] = useState(false)
+    const [players, setPlayers] = useState([])
+    const [selectedPlayer, setSelectedPlayer] = useState({})  // { [matchRequestId]: playerId }
 
     const loadBookings = () => {
         setLoading(true)
@@ -22,6 +24,7 @@ function MyCourtBookingsPage() {
 
     useEffect(() => {
         loadBookings()
+        apiClient.get('/users').then((res) => setPlayers(res.data.filter((u) => u.role === 'PLAYER')))
     }, [])
 
     const handleCancel = async (bookingId) => {
@@ -31,6 +34,18 @@ function MyCourtBookingsPage() {
             loadBookings()
         } catch (err) {
             setError(err.response?.data?.message || 'Σφάλμα κατά την ακύρωση')
+        }
+    }
+
+    const handleAddPlayer = async (matchRequestId) => {
+        const userId = selectedPlayer[matchRequestId]
+        if (!userId) return
+        setError('')
+        try {
+            await apiClient.post(`/matches/open/${matchRequestId}/add-player`, { userId: parseInt(userId) })
+            loadBookings()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κα΄τατ την προσθήκη παίκη')
         }
     }
 
@@ -87,6 +102,59 @@ function MyCourtBookingsPage() {
                                 Παίκτης: {b.player?.fullName} ({b.player?.email})
                             </p>
                             <p className = {`text-sm ${statusColor[b.status]}`} > {statusLabel[b.status] || b.status}</p>
+                            
+                            {b.matchRequest && (() => {
+                                //Υπολογιζουμε το μεσο elo rating των παικτων ππου ειναι ηδη μεσα στο αίτημα
+                                const avgRating = b.matchRequest.participants.reduce((sum, p) => sum + p.user.rating, 0) / b.matchRequest.participants.length
+                                const RATING_RANGE = 100
+                                const availablePlayers = players.filter((p) => !b.matchRequest.participants.some((part) => part.user.id === p.id))
+                                const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
+                                const others = availablePlayers.filter((p) => Math.abs(p.rating -avgRating) > RATING_RANGE)
+                                
+                               return (
+                                <div className = "mt-2 pt-2 border-t border-zinc-800">
+                                    <p className = "text-brand-accent text-sm font-semibold">
+                                        {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : 'Ψάχνει ακόμα παίκτες'}
+                                    </p>
+                                    <p className = "text-slate-400 text-xs">
+                                        Θέσεις: {b.matchRequest.participants.length}/{b.matchRequest.playersNeeded +1}
+                                        {' '}({b.matchRequest.participants.map((p) => p.user.fullName).join(', ')})
+                                    </p>
+                            
+                                    {b.matchRequest.status === 'OPEN' && (
+                                        <div className = "flex gap-2 mt-2">
+                                            <select 
+                                                value = {selectedPlayer[b.matchRequest.id] || ''}
+                                                onChange = {(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
+                                                className = "flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm"
+                                            >
+                                                <option value ="">Επιλέξτε παίκτη</option>
+                                                {suggested.length > 0 && (
+                                                    <optgroup label = "Κοντινό Elo">
+                                                        {suggested.map((p) => (
+                                                            <option key = {p.id} value = {p.id} > {p.fullName} ({p.rating})</option>
+                                                        ))}
+                                                    </optgroup>
+                                                )}
+                                                {others.length > 0 && (
+                                                    <optgroup label = "Άλλοι παίκτες">
+                                                        {others.map((p) => (
+                                                            <option key = {p.id} value = {p.id} > {p.fullName}  ({p.rating})</option>
+                                                        ))}
+                                                    </optgroup>
+                                                )}
+                                            </select>
+                                            <button
+                                                onClick = {() => handleAddPlayer(b.matchRequest.id)}
+                                                className = "bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold"
+                                            >
+                                                Πρόσθεσε
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                               )
+                            })()}
                         </div>
                         {b.status === 'CONFIRMED' && (
                             <button
