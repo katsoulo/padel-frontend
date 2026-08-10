@@ -42,7 +42,7 @@ function LoginPage() {
           className="w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none"
           required
         />
-        <button type="submit" className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold">
+        <button type="submit" className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold cursor-pointer">
           Σύνδεση
         </button>
         <p className="text-slate-400 text-sm mt-4 text-center">

@@ -16,7 +16,7 @@ function DashboardPage() {
         <h1 className="text-2xl font-bold text-white">
           Καλώς ήρθες, {user.fullName} <span className = "text-brand-accent">({user.role})</span>
         </h1>
-        <button onClick={handleLogout} className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
+        <button onClick={handleLogout} className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 cursor-pointer">
           Αποσύνδεση
         </button>
       </div>

@@ -66,11 +66,11 @@ function RegisterPage() {
           </select>
         </div>
 
-        <button type="submit" className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold">
+        <button type="submit" className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold cursor-pointer">
           Εγγραφή
         </button>
         <p className="text-slate-400 text-sm mt-4 text-center">
-          Έχεις ήδη λογαριασμό; <Link to="/login" className="text-brand-access">Σύνδεση</Link>
+          Έχεις ήδη λογαριασμό; <Link to="/login" className="text-brand-accent">Σύνδεση</Link>
         </p>
       </form>
     </div>
