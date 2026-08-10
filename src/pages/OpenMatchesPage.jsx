@@ -12,7 +12,11 @@ function OpenMatchesPage() {
         setLoading(true)
         apiClient
             .get('/matches/open')
-            .then((res) => setRequests(res.data))
+            .then((res) => {
+                const now = new Date()
+                const upcoming = res.data.filter((r) => new Date(r.requestedTime) >= now)
+                setRequests(upcoming)
+            })
             .catch(() => setError('Δεν ηταν δυνατή η φόρτωση ανοιχών αιτημάτων'))
             .finally(() => setLoading(false))
     }
@@ -83,7 +87,17 @@ function OpenMatchesPage() {
                             </div>
 
                             <p className="text-slate-400 text-xs mb-3">
-                                Παίκτες μέσα: {req.participants.map((p) => p.user?.fullName || '—').join(', ')}
+                                Παίκτες μέσα: {' '}
+                                {req.participants.map((p, i) => (
+                                    <span key = {p.id} >
+                                        {p.user ? (
+                                            <Link to = {`/players/${p.user.id}`} className = "text-brand-accent hover:underline">
+                                                {p.user.fullName}
+                                            </Link>
+                                        ) : '-'}
+                                        {i < req.participants.length - 1 && ', '}
+                                    </span>
+                                ))}
                             </p>
 
                             {isCreator && (

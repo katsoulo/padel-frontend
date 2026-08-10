@@ -37,9 +37,9 @@ function LeaderboardPage() {
                         >
                             <div className = "flex-items-center gap-4">
                                 <span className = "text-slate-500 font-bold w-6 text-center">{index + 1} </span>
-                                <span className = {`font-semibold ${isMe ? 'text-brand-accent' : 'text-white'}`}>
-                                    {player.fullName}{isMe && ' (εσύ)'}    
-                                </span>
+                                <Link to={`/players/${player.id}`} className={`font-semibold hover:underline ${isMe ? 'text-brand-accent' : 'text-white'}`}>
+                                    {player.fullName}{isMe && ' (εσύ)'}
+                                </Link>
                             </div>
                             <span className = "text-brand-accent font-bold">{player.rating}</span>
                         </div>

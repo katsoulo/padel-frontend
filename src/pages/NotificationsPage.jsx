@@ -10,7 +10,10 @@ function NotificationsPage() {
     useEffect (() => {
         apiClient
             .get('/notifications')
-            .then((res) => setNotifications(res.data))
+            .then((res) => {
+                const sorted = [...res.data].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                setNotifications(sorted)
+            })
             .catch(() => setError('Δεν ήταν δυνατη η φόρτωση ειδοποιήσεων'))
             .finally(() => setLoading(false))
     }, [])

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
+import { Trash2 } from "lucide-react";
 
 function MyBookingsPage() {
     const [bookings, setBookings] = useState([])
@@ -9,6 +10,7 @@ function MyBookingsPage() {
     const [error, setError] = useState('')
     const user = JSON.parse(localStorage.getItem('user'))
     const [showPast, setShowPast] = useState(false)
+    const navigate = useNavigate()
 
     const loadBookings = () => {
         setLoading(true)
@@ -50,6 +52,16 @@ function MyBookingsPage() {
         }
     }
 
+    const handleDelete = async (bookingId) => {
+    if (!window.confirm('Σίγουρα θέλεις να διαγράψεις οριστικά αυτή την κράτηση από το ιστορικό;')) return
+    try {
+        await apiClient.delete(`/bookings/${bookingId}/my-booking`)
+        loadBookings()
+    } catch (err) {
+        setError(err.response?.data?.message || 'Σφάλμα κατά τη διαγραφή')
+    }
+}
+
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
             day: '2-digit', month: '2-digit', year: 'numeric',
@@ -72,6 +84,7 @@ function MyBookingsPage() {
             status: b.status,
             bookingId: b.id,
             isJoined: false,
+            raw: b,
         })),
         ...joinedMatches.map((m) => ({
             key: `joined-${m.id}`,
@@ -82,6 +95,7 @@ function MyBookingsPage() {
             creatorName: m.creator?.fullName,
             isJoined: true,
             matchRequestId: m.id,
+            raw: m,
         })),
     ]   
         .filter((item) => item.status !== 'CANCELLED') //Οι ακυρωμενες αφαιρουνται απ την σελιδα οι κρατησεις μου
@@ -109,20 +123,24 @@ function MyBookingsPage() {
             <div className="flex gap-2 mb-4">
                 <button
                     onClick={() => setShowPast(false)}
-                    className={`px-3 py-1.5 rounded text-sm font-semibold ${!showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400'}`}
+                    className={`px-3 py-1.5 rounded text-sm font-semibold ${!showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
                 >
                     Επερχόμενες
                 </button>
                 <button
                     onClick={() => setShowPast(true)}
-                    className={`px-3 py-1.5 rounded text-sm font-semibold ${showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400'}`}
+                    className={`px-3 py-1.5 rounded text-sm font-semibold ${showPast ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
                 >
                     Ιστορικό
                 </button>
             </div>
             <div className = "space-y-3">
                 {visibleCombined.map((item) => (
-                    <div key = {item.key} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center">
+                    <div 
+                        key = {item.key} 
+                        onClick = {() => navigate('/booking-detail', {state: {item} })}
+                        className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center cursor-pointer hover:bg-zinc-800"
+                    >
                         <div>
                             <h2 className = "text-white font-semibold">
                                 {item.courtName}
@@ -142,20 +160,29 @@ function MyBookingsPage() {
                             
                             <p className={`text-sm ${getDisplayStatus(item).color}`}> {getDisplayStatus(item).label}</p>
                         </div>
-                        {!item.isJoined && item.status == 'CONFIRMED' && (
+                        {!showPast && !item.isJoined && item.status == 'CONFIRMED' && (
                             <button
-                                onClick = {() => hanldeCancel(item.bookingId)}
-                                className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm"
+                                onClick = {(e) => {e.stopPropagation(); handleCancel(item.bookingId)}}
+                                className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer"
                             >
                                 Ακύρωση
                             </button>    
                         )}
-                        {item.isJoined && item.status === 'CONFIRMED' && (
+                        {!showPast && item.isJoined && item.status === 'CONFIRMED' && (
                             <button
-                                onClick = {() => handleLeave(item.matchRequestId)}
+                                onClick = {(e) =>{e.stopPropagation(); handleLeave(item.matchRequestId)}}
                                 className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm"
                             >
                                 Αποχώρηση
+                            </button>
+                        )}
+                        {showPast && !item.isJoined && (
+                            <button
+                                onClick = {(e) =>{ e.stopPropagation(); handleDelete(item.bookingId)}}
+                                className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer"
+                                title = "Διαγραφή"
+                            >
+                                <Trash2 size = {16} />
                             </button>
                         )}
                     </div>
