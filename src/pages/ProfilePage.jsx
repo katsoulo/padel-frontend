@@ -31,7 +31,7 @@ function ProfilePage() {
                 )
                 setMatches(sorted)
             })
-            .catch(() => setError(' Δεν ηταν δυνατη ηφόρτωση του προφίλ'))
+            .catch(() => setError(' Δεν ηταν δυνατη η φόρτωση του προφίλ'))
             .finally(() => setLoading(false))
     }, [targetId])
 

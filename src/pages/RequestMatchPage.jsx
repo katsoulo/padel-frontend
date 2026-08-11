@@ -71,6 +71,7 @@ function RequestMatchPage() {
                         type = "date"
                         value = {date}
                         onChange = {(e) => setDate(e.target.value)}
+                        min={new Date().toISOString().split('T')[0]}
                         className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none"
                         required
                     />

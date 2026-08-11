@@ -58,12 +58,13 @@ function AvailabilityPage() {
                         )}
                     </div>
 
-                    <div className = "bg-brand-surface p-6 rounded-lg">
-                        <label className = "text-slaate-300 text-sm block mb-2">Επιλέξτε ημερομηνία</label>
+                    <div className = "bg-brand-surface p-6 rounded-lg ">
+                        <label className = "text-slate-300 text-sm block mb-2 ">Επιλέξτε ημερομηνία</label>
                         <input 
                             type = "date"
                             value = {date}
                             onChange = {(e) => setDate(e.target.value)}
+                            min={new Date().toISOString().split('T')[0]}
                             className = "w-full p-2 rounded bg-zinc-800 text-white outline-none"
                         />
                         {error && <p className = "text-red-400 mb-4"> {error}</p>}
@@ -85,7 +86,7 @@ function AvailabilityPage() {
                                                 </div>
                                             ))}
                                         </div>
-                                        <p className = "text-slate-500 text-xs">
+                                        <p className = "text-slate-300 text-sm">
                                             Οποιαδήποτε ώρα δεν αναφέρεται παραπάνω είναι διαθέσιμη.
                                         </p>
                                     </>

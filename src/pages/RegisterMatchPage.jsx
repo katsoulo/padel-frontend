@@ -180,7 +180,7 @@ function RegisterMatchPage() {
                         </div>
                         <div>
                             <label className = "text-slate-300 text-sm block mb-2">
-                                Ομαδα 2 ({team1PlayerIds.length}{!isFlexibleTeamSize && `/${teamSize}`})
+                                Ομαδα 2 ({team2PlayerIds.length}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
                             <div className = "bg-zinc-800 rounded p-2 h-40 overflow-y-auto space-y-1">
                                 {(restrictedPlayers || players).map ((p) => (

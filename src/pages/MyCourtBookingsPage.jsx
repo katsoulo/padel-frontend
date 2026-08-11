@@ -66,10 +66,31 @@ function MyCourtBookingsPage() {
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
+            weekday: 'long', 
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit', hour12: false,
         })
     }
+
+    //Εμφανιζει σημερα και αυριο αντι για ημερομηνεια για καλυτερη σαφηνεια
+    const formatRelative = (iso) => {
+        const date = new Date(iso)
+        const now = new Date()
+
+        const isToday = date.toDateString() === now.toDateString()
+
+        const tommorow = new Date(now)
+        tommorow.setDate(now.getDate() + 1)
+        const isTommorow = date.toDateString() === tommorow.toDateString()
+
+        const time = date.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false})
+
+        if(isToday) return `Σήμερα, ${time}`
+        if (isTommorow) return `Αύριο, ${time}`
+
+        return formatDateTime(iso)
+    }
+
 
     const statusLabel = {CONFIRMED: 'Επιβεβαιωμένη', CANCELLED: 'Ακυρωμένη'}
     const historyStatusLabel = {CONFIRMED: 'Ολοκληρώθηκε', CANCELLED: 'Ακυρωμένη'}
@@ -77,9 +98,10 @@ function MyCourtBookingsPage() {
 
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
 
+    //Ελεγχος οταν τελειωσει ο αγωνας να παει στο ιστορικο
     const now = new Date()
-    const history = bookings.filter((b) => new Date(b.startTime) < now)
-    const upcoming = bookings.filter((b) => new Date(b.startTime) >= now)
+    const history = bookings.filter((b) => new Date(b.endTime) < now)
+    const upcoming = bookings.filter((b) => new Date(b.endTime) >= now)
 
     //Kατηγοριες μεσα στ επερχομενα
     //εκκρεεμη,ακυρωμενα,ετοιμα
@@ -199,7 +221,7 @@ function MyCourtBookingsPage() {
                             <div>
                                 <h2 className = "text-white font-semibold"> {b.court?.name} </h2>
                                 <p className = "text-slate-400 text-sm">
-                                    {formatDateTime(b.startTime)} - {formatDateTime(b.endTime)}
+                                    {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
                                 </p>
                                 <p className = "text-slate-400 text-sm">
                                     Παίκτης: {' '}

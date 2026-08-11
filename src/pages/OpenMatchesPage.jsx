@@ -13,6 +13,7 @@ function OpenMatchesPage() {
         apiClient
             .get('/matches/open')
             .then((res) => {
+                console.log(JSON.stringify(res.data[0], null, 2))
                 const now = new Date()
                 const upcoming = res.data.filter((r) => new Date(r.requestedTime) >= now)
                 setRequests(upcoming)
@@ -38,9 +39,36 @@ function OpenMatchesPage() {
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
+            weekday: 'long',
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit', hour12: false,
         })
+    }
+
+    //Υπολογιζει την ωρα που τελειωνει ο αγωνας
+    const getEndTime = (startIso, durationMinutes) => {
+        const end = new Date(new Date(startIso).getTime() + durationMinutes * 60000)
+        return end.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
+    }
+
+
+    //Εμφανιζει σημερα και αυριο αντι για ημερομηνεια για καλυτερη σαφηνεια
+    const formatRelative = (iso) => {
+        const date = new Date(iso)
+        const now = new Date()
+
+        const isToday = date.toDateString() === now.toDateString()
+
+        const tommorow = new Date(now)
+        tommorow.setDate(now.getDate() + 1)
+        const isTommorow = date.toDateString() === tommorow.toDateString()
+
+        const time = date.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false})
+
+        if(isToday) return `Σήμερα, ${time}`
+        if (isTommorow) return `Αύριο, ${time}`
+
+        return formatDateTime(iso)
     }
 
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
@@ -70,7 +98,9 @@ function OpenMatchesPage() {
                             <div className="flex justify-between items-start mb-2">
                                 <div>
                                     <h2 className="text-white text-lg font-semibold">{req.court.name}</h2>
-                                    <p className="text-slate-400 text-sm">{req.court.type} — {formatDateTime(req.requestedTime)}</p>
+                                    <p className="text-slate-400 text-sm">{req.court.type} — 
+                                        {formatRelative(req.requestedTime)}  - {getEndTime(req.requestedTime, req.durationMinutes)}
+                                    </p>
                                     <p className="text-slate-500 text-sm">Δημιουργός: {req.creator?.fullName || 'Άγνωστος'}</p>
                                 </div>
                                 <span className="text-brand-accent font-bold text-sm whitespace-nowrap">
