@@ -65,9 +65,9 @@ function BookingDetailPage() {
                                 <>
                                     <div className = "flex justify-between items-center mb-2">
                                         <span className = "text-brand-accent font-semibold text-sm">
-                                            {matchRequest.status === 'FULL' ? 'Oι θέσεις γέμισαν!' : 'Ψάχνει ακόμα παίκτες'}
+                                            {matchRequest.status === 'FULL' ? 'Oι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${totalSpots - filledSpots} παίκτες`}
                                         </span>
-                                        <span className = "text-slate-400 text-sm">{filledSpots}/ {totalSpots} θέσεις</span>
+                                        <span className = "text-slate-500 text-sm">{filledSpots}/ {totalSpots} γεμάτες</span>
                                     </div>
                                     
                                     {/* Μπαρα προοδου ποσες θεσεις έχουν γεμίσει */}

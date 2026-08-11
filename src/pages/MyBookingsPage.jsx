@@ -32,7 +32,7 @@ function MyBookingsPage() {
         loadBookings()
     }, [])
 
-    const hanldeCancel = async (bookingId) => {
+    const handleCancel = async (bookingId) => {
         if (!window.confirm('Σίγουρα θέλεις να ακυρώσεις αυτη τη κράτηση;')) return
         try {
             await apiClient.patch(`/bookings/${bookingId}/cancel-my-booking`)
@@ -64,6 +64,7 @@ function MyBookingsPage() {
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
+            weekday: 'long',
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit', hour12: false,
         })
@@ -71,6 +72,21 @@ function MyBookingsPage() {
 
     const statusLabel = {CONFIRMED: 'Επιβεβαιωμένη', CANCELLED: 'Ακυρωμένη'}
     const statusColor = {CONFIRMED: 'text-brand-accent', CANCELLED: 'text-red-400'}
+
+    //Σημερα η Αυριο αλλιως πληρη ημερομηνια για κααλυτερη σαφηνεια
+    const formatRelative = (iso) => {
+        const date = new Date(iso)
+        const now = new Date()
+        const isToday = date.toDateString() === now.toDateString()
+        const tommorow = new Date(now)
+        tommorow.setDate(now.getDate() + 1)
+        const isTommorow = date.toDateString() === tommorow.toDateString()
+        
+        const time = date.toLocaleString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})
+        if (isToday) return `Σήμερα, ${time}`
+        if (isTommorow) return `Aύριο, ${time}`
+        return formatDateTime(iso)
+    }
 
     if (loading) return <p className = "text-slate-400 p-8">Φορτωση...</p>
 
@@ -151,8 +167,8 @@ function MyBookingsPage() {
                                 )}
                             </h2>
                             <p className = "text-slate-400 text-sm">
-                                {formatDateTime(item.startTime)} 
-                                {item.endTime &&  ` - ${formatDateTime(item.endTime)}`}
+                                {formatRelative(item.startTime)} 
+                                {item.endTime &&  ` - ${new Date(item.endTime).toLocaleString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false })}`}
                             </p>
                             {item.isJoined && (
                                 <p className = "text-slate-500 text-xs">Δημιουργός: {item.creatorName}</p>

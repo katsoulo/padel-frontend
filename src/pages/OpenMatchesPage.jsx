@@ -47,7 +47,7 @@ function OpenMatchesPage() {
 
     return (
         <div className = "min-h-screen bg-brand-bg p-8">
-            <div className = "fle justify-between items-center mb-8">
+            <div className = "flex justify-between items-center mb-8">
                 <h1 className = "text-2xl font-bold text-white">Ανοιχτές θέσεις</h1>
                 <Link to = "/dashboard" className = "text-brand-accent">Πίσω στο Dashboard</Link>
             </div>
@@ -74,10 +74,11 @@ function OpenMatchesPage() {
                                     <p className="text-slate-500 text-sm">Δημιουργός: {req.creator?.fullName || 'Άγνωστος'}</p>
                                 </div>
                                 <span className="text-brand-accent font-bold text-sm whitespace-nowrap">
-                                    {filledSpots}/{totalSpots} θεσεις
+                                    {spotsLeft > 0 ? `Χρειάζονται ${spotsLeft} ακόμα` : 'Γεμάτο'}
                                 </span>
                             </div>
 
+                            <p className="text-slate-500 text-xs mb-1">{filledSpots}/{totalSpots} θέσεις γεμάτες</p>
                             {/* Μπάρα προόδου - πόσες θέσεις έχουν γεμίσει */}
                             <div className="w-full bg-zinc-800 rounded-full h-2 mb-3">
                                 <div
@@ -109,7 +110,7 @@ function OpenMatchesPage() {
                             {canJoin && (
                                 <button
                                     onClick={() => handleJoin(req.id)}
-                                    className="bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold"
+                                    className="bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold cursor-pointer"
                                 >
                                     Μπες στο ματς
                                 </button>

@@ -222,10 +222,10 @@ function MyCourtBookingsPage() {
                                    return (
                                     <div className = "mt-2 pt-2 border-t border-zinc-800">
                                         <p className = "text-brand-accent text-sm font-semibold">
-                                            {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : 'Ψάχνει ακόμα παίκτες'}
+                                            {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded + 1 - b.matchRequest.participants.length} παίκτες`}
                                         </p>
-                                        <p className="text-slate-400 text-xs">
-                                            Θέσεις: {b.matchRequest.participants.length}/{b.matchRequest.playersNeeded + 1}
+                                        <p className="text-slate-500 text-xs">
+                                            {b.matchRequest.participants.length}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
                                         </p>
                                         <p className="text-slate-400 text-xs">
                                             Παίκτες:{' '}
