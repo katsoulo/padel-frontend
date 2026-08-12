@@ -243,6 +243,11 @@ function MyCourtBookingsPage() {
                                 
                                    return (
                                     <div className = "mt-2 pt-2 border-t border-zinc-800">
+                                        {b.matchRequest.isFriendlyMatchRequest && (
+                                            <p className = "text-brand-accent text-xs font-semibold mb-1">
+                                                Ζητείται ολόκληρη αντίπαλη ομάδα (φιλίκο)
+                                            </p>
+                                        )}
                                         <p className = "text-brand-accent text-sm font-semibold">
                                             {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded + 1 - b.matchRequest.participants.length} παίκτες`}
                                         </p>
@@ -266,7 +271,7 @@ function MyCourtBookingsPage() {
                                                 <select 
                                                     value = {selectedPlayer[b.matchRequest.id] || ''}
                                                     onChange = {(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
-                                                    className = "flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm"
+                                                    className = "flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
                                                 >
                                                     <option value ="">Επιλέξτε παίκτη</option>
                                                     {suggested.length > 0 && (
@@ -286,7 +291,7 @@ function MyCourtBookingsPage() {
                                                 </select>
                                                 <button
                                                     onClick = {() => handleAddPlayer(b.matchRequest.id)}
-                                                    className = "bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold"
+                                                    className = "bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
                                                 >
                                                     Πρόσθεσε
                                                 </button>
@@ -299,7 +304,7 @@ function MyCourtBookingsPage() {
                             {!isPastBooking && b.status === 'CONFIRMED' && (
                                 <button
                                     onClick = {() => handleCancel(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm"
+                                    className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer"
                                 >
                                     Ακύρωση
                                 </button>
@@ -307,7 +312,7 @@ function MyCourtBookingsPage() {
                             {isPastBooking && b.status === 'CANCELLED' && (
                                 <button
                                     onClick = {() => handleDelete(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded"
+                                    className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer"
                                     title = "Διαγραφή"
                                 >
                                     <Trash2 size = {16} />

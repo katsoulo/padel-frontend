@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { generatePath, Link } from "react-router-dom";
 import apiClient from "../api/client";
+import { FlaskConical } from "lucide-react";
+import { Calendar } from "lucide-react"
 
 function RequestMatchPage() {
     const [courts, setCourts] = useState([])
@@ -12,10 +14,26 @@ function RequestMatchPage() {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
     const [duration, setDuration] = useState('60')
+    const [isFriendlyMatchRequest, setIsFriendlyMatchRequest] = useState(false)
     
     useEffect(() => {
         apiClient.get('/courts/list').then((res) => setCourts(res.data))
     }, [])
+
+    //Βρισκουμε το επιλεγμενο γηπεδο για να ξερουμε τι τυπος είναι
+    const selectedCourt = courts.find((c) => String(c.id) === courtId)
+    const isFlexibleCourtType = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
+
+        //Καθοριζουμε ποιες επιλογες playersNeeded επιτρεπονται
+    const getPlayerOption = () => {
+        if (!selectedCourt) return ['1', '2', '3']
+        if (selectedCourt.type === 'TENNIS') return ['1']
+        if (selectedCourt.type === 'PADEL') return ['1', '2', '3']
+        //Ελευθερς τυπος (5Χ5) μεχρι 4 ή ολοκληρη αντιπαλη ομαδα για φιλικο
+        return  ['1', '2', '3', '4', 'team']
+    }
+    const playerOptions = getPlayerOption()
+
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -28,13 +46,15 @@ function RequestMatchPage() {
         }
 
         const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString()
+        const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded)
 
         try {
             const res = await apiClient.post('/matches/request-open', {
                 courtId: parseInt(courtId),
                 requestedTime,
-                playersNeeded: parseInt(playersNeeded),
+                playersNeeded: playersNeededValue,
                 durationMinutes: parseInt(duration),
+                isFriendlyMatchRequest,
             })
             setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".')
         } catch (err) {
@@ -56,8 +76,15 @@ function RequestMatchPage() {
                     <label className = "text-slate-300 text-sm block mb-2">Γήπεδο</label>
                     <select
                         value = {courtId}
-                        onChange = {(e) => setCourtId (e.target.value)}
-                        className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none"
+                        onChange = {(e) =>{ 
+                            const id = e.target.value
+                            setCourtId (id)
+                            const court = courts.find((c) => String(c.id) === id)
+                            const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL'
+                            setIsFriendlyMatchRequest(!!flexible)
+                            setPlayersNeeded('1')
+                        }}
+                        className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none cursor-pointer" 
                         required
                     >
                         <option value = "">Επιλέξτε γήπεδο</option>
@@ -67,21 +94,25 @@ function RequestMatchPage() {
                     </select>
 
                     <label className = "text-slate-300 text-sm block mb-2">Ημερομηνία</label>
-                    <input
-                        type = "date"
-                        value = {date}
-                        onChange = {(e) => setDate(e.target.value)}
-                        min={new Date().toISOString().split('T')[0]}
-                        className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none"
-                        required
-                    />
-
+                    <div className = "relative mb-4">
+                        <input
+                            type = "date"
+                            value = {date}
+                            onChange = {(e) => setDate(e.target.value)}
+                            min = {new Date().toISOString().split('T')[0]}
+                            className = "w-full p-2 rounded bg-zinc-800 text-white outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                            required
+                        />
+                        <div className = "absolute inset-y-0 right-3 flex items-center pointer-events-none">
+                            <Calendar className = "text-brand-accent" size = {18} />
+                        </div>
+                    </div>        
                     <label className = "text-slate-300 text-sm block mb-2"> Ωρα </label>
                     <div className = "flex gap-2 mb-4">
                         <select
                             value = {hour}
                             onChange = {(e) => setHour(e.target.value)}
-                            className = "w-1/2 p-2 rounded bg-zinc-800 text-white outline-none"
+                            className = "w-1/2 p-2 rounded bg-zinc-800 text-white outline-none cursor-pointer"
                             required
                         >
                             <option value = ""> Ώρα </option>
@@ -92,7 +123,7 @@ function RequestMatchPage() {
                         <select
                             value = {minute}
                             onChange = {(e) => setMinute(e.target.value)}
-                            className = "w-12 p-2 rounded bg-zinc-800 text-white outline-none"
+                            className = "w-14 p-2 rounded bg-zinc-800 text-white outline-none cursor-pointer"
                         >
                             <option value = "00">00</option>
                             <option value = "15">15</option>
@@ -101,21 +132,71 @@ function RequestMatchPage() {
                         </select>
                     </div>
 
+                    {selectedCourt && !isFlexibleCourtType  && (
+                        <>
+                            <label className = "text-slate-300 text-sm block mb-2"> Τύπος Ματς</label>
+                            <div className = "grid grid-cols-2 gap-2 mb-4">
+                                <button
+                                    type = "button"
+                                    onClick = {() => {
+                                        setIsFriendlyMatchRequest(false)
+                                        setPlayersNeeded('1')
+                                    }}
+                                    className = {`p-2 py-1.5 rounded font-semibold text-sm cursor-pointer ${
+                                        !isFriendlyMatchRequest
+                                            ? 'bg-brand-accent text-black'
+                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                    }`}
+                                >
+                                    Ανταγωνιστικό
+                                </button>
+                                <button
+                                    type = "button"
+                                    onClick = {() => {
+                                        setIsFriendlyMatchRequest(true)
+                                        setPlayersNeeded('1')
+                                    }}
+                                    className = {`p-2 py-1.5 rounded font-semibold text-sm cursor-pointer ${
+                                        isFriendlyMatchRequest
+                                            ? 'bg-brand-accent text-black'
+                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                    }`}
+                                >
+                                    Φιλίκο
+                                </button>
+                            </div>
+                        </>
+                    )}
+                    
+                    {isFlexibleCourtType && isFriendlyMatchRequest && (
+                        <div className = "mb-4">
+                            <label className = "text-slate-300 text-sm block mb-2">Τύπος Ματς</label>
+                            <div className="p-2 py-1.5 rounded font-semibold text-sm bg-brand-accent text-black text-center">
+                                Φιλίκο
+                            </div>
+                            <p className = "text-slate-500 text-xs mt-2">
+                                Μπορείς να ζητήσεις μέχρι 4 παίκτες ή να σου βρούμε αντίπαλη ομάδα
+                            </p>
+                        </div>
+                    )}
+
                     <label className = "text-slate-300 text-sm block">Πόσους παίκτες χρειάζεσαι;</label>
                     <select
                         value = {playersNeeded}
                         onChange = {(e) => setPlayersNeeded(e.target.value)}
-                        className = "w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none"
+                        className = "w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none cursor-pointer"
                     >
-                        <option value = "1">1</option>
-                        <option value = "2">2</option>
-                        <option value = "3">3</option>
+                        {playerOptions.map((n) => (
+                            <option key = {n} value = {n}>
+                                {n === 'team' ? 'Βρες μου αντίπαλη ομάδα' : n}
+                            </option>
+                        ))}
                     </select>
-                    <label className="text-slate-300 text-sm block mb-2">Διάρκεια</label>
+                    <label className="text-slate-300 text-sm block mb-2 ">Διάρκεια</label>
                     <select
                         value={duration}
                         onChange={(e) => setDuration(e.target.value)}
-                        className="w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none"
+                        className="w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none cursor-pointer"
                     >
                         <option value="60">1 ώρα</option>
                         <option value="90">1.5 ώρα</option>
@@ -123,7 +204,7 @@ function RequestMatchPage() {
                     </select>
                     <button
                         type = "submit"
-                        className = "w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold">
+                        className = "w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold cursor-pointer">
                             Αποστολή Αιτήματος
                         </button>
                 </form>
