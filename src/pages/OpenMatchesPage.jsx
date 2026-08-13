@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, Clock, Users, Check, LogOut } from "lucide-react";
 import apiClient from "../api/client";
 
 function OpenMatchesPage() {
@@ -27,16 +27,26 @@ function OpenMatchesPage() {
         loadRequests()
     }, [])
 
-    const handleJoin =  async (requestId) => {
+    const handleJoin =  async (requestId, team) => {
         setError('')
         try {
-            await apiClient.post(`/matches/open/${requestId}/join`)
+            await apiClient.post(`/matches/open/${requestId}/join`, team ? {team} : {})
             //ξαναφορτωωνουμε τη λιστα,για να φανει η ενημερωμεενη κατασταση των θεσεων
             loadRequests()
         } catch (err) {
             setError(err.response?.data?.message || 'Σφάλμα κατα τη συμμετοχη')
         }
     }
+
+    const handleLeave = async (requestId) => {
+    setError('')
+    try {
+        await apiClient.post(`/matches/open/${requestId}/leave`)
+        loadRequests()
+    } catch (err) {
+        setError(err.response?.data?.message || 'Σφάλμα κατα την αποχώρηση')
+    }
+}
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
@@ -91,6 +101,50 @@ function OpenMatchesPage() {
         return avatarColors[sum % avatarColors.length]
     }
 
+    //Καθοριζει ποσες θεσεις ειναι η δικη σου ομαδα, για να δειξουμε διαχωριστικη γραμμη πριν τους αντιπαλους
+    const getOwnTeamSize = (courtType) => {
+        if (courtType === 'TENNIS') return 1
+        if (courtType === 'PADEL') return 2
+        return null //Ελευθερο τυπο (5χ5) δεν εχει σταθερη διαχωριση ομαδων
+    }
+
+    //Ενας κυκλος-θεση παικτη (γεματος με avatar, η κενος με "+")
+    //canJoin: αν επιτρεπεται να μπει ο τρεχων χρηστης πατωντας αυτη τη θεση
+    //team: 1 ή 2 (μονο για Τενις/Παντελ) - ποια ομαδα αντιστοιχει σε αυτη τη θεση
+    const renderSlot = (player, key, canJoin, team, requestId) => (
+        <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
+            {player ? (
+                player.id ? (
+                    <Link to={`/players/${player.id}`}>
+                        <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(player.fullName)}`}>
+                            {getInitials(player.fullName)}
+                        </div>
+                    </Link>
+                ) : (
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(player.fullName)}`}>
+                        {getInitials(player.fullName)}
+                    </div>
+                )
+            ) : (
+                <div
+                    onClick={canJoin ? () => handleJoin(requestId, team) : undefined}
+                    className={`w-12 h-12 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
+                        ${canJoin
+                            ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
+                            : 'border-zinc-600 text-zinc-500'}`}
+                >
+                    <Plus size={20} />
+                </div>
+            )}
+            <span className="text-slate-300 text-xs truncate max-w-[64px]">
+                {player ? (player.fullName?.split(' ')[0] || '-') : (
+                    <span className="text-slate-500">Ελεύθερη</span>
+                )}
+            </span>
+        </div>
+    )
+
+
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
 
     return (
@@ -106,73 +160,105 @@ function OpenMatchesPage() {
                 {requests.map((req) => {
                     //Συνολικες θεσεις= δημιουργος + οσοι χρειάζονται
                     const totalSpots = req.playersNeeded + 1
-                    const filledSpots = req.participants.length
+                    const filledSpots = req.participants.length + 1
                     const spotsLeft = totalSpots - filledSpots
 
                     const isCreator = req.creator?.id === user.id
                     const alreadyJoined = req.participants.some((p) => p.user?.id === user.id)
                     const canJoin = !isCreator && !alreadyJoined && spotsLeft > 0
 
-                    //Ολες οι "θεσεις" με τη σειρα: δημιουργος, μετα οσοι εχουν μπει, μετα τα κενα slots
-                    const filledPlayers = [req.creator, ...req.participants.map((p) => p.user)].filter(Boolean)
-                    const emptySlotsCount = Math.max(totalSpots - filledPlayers.length, 0)
+                    //Ομαδοποιηση με βαση το αποθηκευμενο team
+                    const ownTeamSize = getOwnTeamSize(req.court.type)
+                    const team1Participants = req.participants.filter((p) => p.team === 1)
+                    const team2Participants = req.participants.filter((p) => p.team !== 1)
+
+                    let slotsSection
+
+                    if (ownTeamSize === null) {
+                        //Ελευθερος τυπος γηπεδου (π.χ. 5χ5) - χωρις σταθερη διαιρεση ομαδων
+                        const allPlayers = [req.creator, ...req.participants.map((p) => p.user)].filter(Boolean)
+                        const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
+
+                        slotsSection = (
+                            <div className="flex items-center gap-4 mb-4 overflow-x-auto">
+                                {allPlayers.map((p, i) => renderSlot(p, p.id ?? i, false, null, req.id))}
+                                {Array.from({ length: emptyCount }).map((_, i) =>
+                                    renderSlot(null, `empty-${i}`, canJoin, null, req.id)
+                                )}
+                            </div>
+                        )
+                    } else {
+                        //Τενις/Παντελ - σταθερος διαχωρισμος σε 2 ομαδες, με βαση το αποθηκευμενο team
+                        const team1Players = [req.creator, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                        const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
+
+                        const team2Players = team2Participants.map((p) => p.user).filter(Boolean)
+                        const team2TotalSpots = totalSpots - ownTeamSize
+                        const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
+
+                        slotsSection = (
+                            <div className="flex items-start gap-4 mb-4 overflow-x-auto">
+                                <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Α</span>
+                                    <div className="flex items-center gap-4">
+                                        {team1Players.map((p, i) => renderSlot(p, p.id ?? `t1-${i}`, false, 1, req.id))}
+                                        {Array.from({ length: team1Empty }).map((_, i) =>
+                                            renderSlot(null, `t1-empty-${i}`, canJoin, 1, req.id)
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="w-px h-16 bg-zinc-600 flex-shrink-0 mt-5" />
+
+                                <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Β</span>
+                                    <div className="flex items-center gap-4">
+                                        {team2Players.map((p, i) => renderSlot(p, p.id ?? `t2-${i}`, false, 2, req.id))}
+                                        {Array.from({ length: team2Empty }).map((_, i) =>
+                                            renderSlot(null, `t2-empty-${i}`, canJoin, 2, req.id)
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )
+                    }
 
                     return (
                        <div key={req.id} className="bg-brand-surface p-5 rounded-lg">
                             <div className="flex justify-between items-start mb-4">
                                 <div>
-                                    <h2 className="text-white text-lg font-semibold">{req.court.name}</h2>
-                                    <p className="text-slate-400 text-sm">{req.court.type} — 
+                                    <h2 className="text-white text-lg font-semibold flex items-center gap-1.5">{req.court.name}</h2>
+                                    <p className="text-slate-400 text-sm flex items-center gap-1">
+                                        {req.court.type} —
+                                        <Clock size = {14} className = "inline-bolck relative" /> 
                                         {formatRelative(req.requestedTime)}  - {getEndTime(req.requestedTime, req.durationMinutes)}
                                     </p>
                                 </div>
-                                <span className="text-brand-accent font-bold text-sm whitespace-nowrap">
+                                <span className="text-brand-accent font-bold text-sm whitespace-nowrap flex items-center gap-1.5">
+                                    <Users size = {16} />
                                     {spotsLeft > 0 ? `Χρειάζονται ${spotsLeft} ακόμα` : 'Γεμάτο'}
                                 </span>
                             </div>
 
-                            {/* Κυκλοι παικτων - γεματες θεσεις με αρχικα, κενες θεσεις με "+" */}
-                            <div className="flex items-center gap-4 mb-4 overflow-x-auto">
-                                {filledPlayers.map((p, i) => (
-                                    <div key={p.id ?? i} className="flex flex-col items-center gap-1 flex-shrink-0">
-                                        {p.id ? (
-                                            <Link to={`/players/${p.id}`}>
-                                                <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(p.fullName)}`}>
-                                                    {getInitials(p.fullName)}
-                                                </div>
-                                            </Link>
-                                        ) : (
-                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(p.fullName)}`}>
-                                                {getInitials(p.fullName)}
-                                            </div>
-                                        )}
-                                        <span className="text-slate-300 text-xs truncate max-w-[64px]">{p.fullName?.split(' ')[0] || '-'}</span>
-                                    </div>
-                                ))}
-
-                                {Array.from({ length: emptySlotsCount }).map((_, i) => (
-                                    <div key={`empty-${i}`} className="flex flex-col items-center gap-1 flex-shrink-0">
-                                        <div className="w-12 h-12 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
-                                            <Plus size={20} />
-                                        </div>
-                                        <span className="text-slate-500 text-xs">Ελεύθερη</span>
-                                    </div>
-                                ))}
-                            </div>
+                            {slotsSection}
 
                             {isCreator && (
                                 <p className="text-slate-500 text-sm mb-2">Το δικό σου αίτημα</p>
                             )}
+                            
                             {alreadyJoined && !isCreator && (
-                                <p className="text-brand-accent text-sm mb-2">Εχεις ηδη μπει</p>
-                            )}
-                            {canJoin && (
-                                <button
-                                    onClick={() => handleJoin(req.id)}
-                                    className="bg-brand-accent hover:bg-brand-accent-hover text-black px-4 py-2 rounded font-semibold cursor-pointer"
-                                >
-                                    Μπες στο ματς
-                                </button>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-brand-accent text-sm mb-2 flex items-center gap-1.5">
+                                        <Check size = {16} />
+                                        Εχεις ηδη μπει</p>
+                                    <button
+                                        onClick={() => handleLeave(req.id)}
+                                        className="text-red-400 hover:text-red-300 text-sm font-semibold cursor-pointer flex items-center gap-1"
+                                    >
+                                        <LogOut size={14} />
+                                        Αποχώρηση
+                                    </button>
+                                </div>
                             )}
                         </div>
                     )
@@ -185,5 +271,6 @@ function OpenMatchesPage() {
         </div>
     )
 }
+
 
 export default OpenMatchesPage

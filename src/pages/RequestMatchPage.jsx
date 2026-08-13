@@ -15,10 +15,29 @@ function RequestMatchPage() {
     const [success, setSuccess] = useState('')
     const [duration, setDuration] = useState('60')
     const [isFriendlyMatchRequest, setIsFriendlyMatchRequest] = useState(false)
-    
+    const [teammates, setTeammates] = useState([]) //[{id}, {fullNAme}]
+    const [teammateQuery, setTeammateQuery] = useState('')
+    const [teammateResults, setTeammateResults] = useState([])
+
+
+
     useEffect(() => {
         apiClient.get('/courts/list').then((res) => setCourts(res.data))
     }, [])
+
+    useEffect(() => {
+        if (teammateQuery.trim().length < 2) {
+            setTeammateResults([])
+            return
+        }
+        const timeout = setTimeout(() => {
+            apiClient
+                .get('/users/search', { params: { query: teammateQuery}})
+                .then((res) => setTeammateResults(res.data))
+                .catch(() => setTeammateResults([]))
+        }, 300)
+        return () => clearTimeout(timeout)
+    }, [teammateQuery])
 
     //Βρισκουμε το επιλεγμενο γηπεδο για να ξερουμε τι τυπος είναι
     const selectedCourt = courts.find((c) => String(c.id) === courtId)
@@ -34,6 +53,19 @@ function RequestMatchPage() {
     }
     const playerOptions = getPlayerOption()
 
+    //Mονο ενας συμπαικτης επιτρέπεται (δημιοηυργος +ενας ακομα)
+    const addTeammate = (user) => {
+        if (teammates.some ((t) => t.id === user.id)) return
+        if (teammates.length >= 1) return
+        setTeammates((prev) => [...prev, user])
+        setTeammateQuery('')
+        setTeammateResults([])
+    }
+
+    const removeTeammate = (id) => {
+        setTeammates((prev) => prev.filter((t) => t.id !== id))
+    }
+
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -47,14 +79,16 @@ function RequestMatchPage() {
 
         const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString()
         const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded)
+        const playersNeededToSend = playersNeededValue + teammates.length
 
         try {
             const res = await apiClient.post('/matches/request-open', {
                 courtId: parseInt(courtId),
                 requestedTime,
-                playersNeeded: playersNeededValue,
+                playersNeeded: playersNeededToSend,
                 durationMinutes: parseInt(duration),
                 isFriendlyMatchRequest,
+                teammateIds: teammates.map((t) => t.id),
             })
             setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".')
         } catch (err) {
@@ -83,6 +117,7 @@ function RequestMatchPage() {
                             const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL'
                             setIsFriendlyMatchRequest(!!flexible)
                             setPlayersNeeded('1')
+                            setTeammates([])
                         }}
                         className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none cursor-pointer" 
                         required
@@ -155,6 +190,7 @@ function RequestMatchPage() {
                                     onClick = {() => {
                                         setIsFriendlyMatchRequest(true)
                                         setPlayersNeeded('1')
+                                        setTeammates([])
                                     }}
                                     className = {`p-2 py-1.5 rounded font-semibold text-sm cursor-pointer ${
                                         isFriendlyMatchRequest
@@ -168,6 +204,58 @@ function RequestMatchPage() {
                         </>
                     )}
                     
+                    {selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest && (
+                        <div className = "mb-4">
+                            <label className = "text-slate-300 text-sm block mb-2">Συμπαίκτης (προαιρετικό)</label>
+
+                            {teammates.length > 0 && (
+                                <div className = "flex flex-wrap gap-2 mb-2">
+                                    {teammates.map((t) => (
+                                        <span
+                                            key = {t.id}
+                                            className = "bg-brand-accent text-black text-sm px-3 py-1 rounded-full flex items-center gap-2"
+                                        >
+                                            {t.fullName}
+                                            <button
+                                                type = "button"
+                                                onClick = {() => removeTeammate(t.id)}
+                                                className = "cursor-pointer font-bold"
+                                            >
+                                                ×
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+
+                            {teammates.length === 0 && (
+                                <div className = "relative">
+                                    <input
+                                        type = "text"
+                                        value = {teammateQuery}
+                                        onChange = {(e) => setTeammateQuery(e.target.value)}
+                                        placeholder = "Αναζήτησε συμπαίκτη με όνομα..."
+                                        className = "w-full p-2 rounded bg-zinc-800 text-white outline-none"
+                                    />
+                                    {teammateResults.length > 0 && (
+                                        <div className = "absolute z-10 w-full bg-zinc-800 rounded mt-1 max-h-40 overflow-y-auto">
+                                            {teammateResults.map((u) => (
+                                                <button
+                                                    type = "button"
+                                                    key = {u.id}
+                                                    onClick = {() => addTeammate(u)}
+                                                    className = "w-full text-left px-3 py-2 text-slate-200 hover:bg-zinc-700 cursor-pointer"
+                                                >
+                                                    {u.fullName} <span className = "text-slate-500 text-xs">({u.rating})</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {isFlexibleCourtType && isFriendlyMatchRequest && (
                         <div className = "mb-4">
                             <label className = "text-slate-300 text-sm block mb-2">Τύπος Ματς</label>

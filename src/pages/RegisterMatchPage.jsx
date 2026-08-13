@@ -48,15 +48,29 @@ function RegisterMatchPage() {
 
         setSelectedBookingId(booking.id)          
         setCourtId(String(booking.courtId))
-        setTeam1PlayerIds([])
-        setTeam2PlayerIds([])
         setTeam1Guests([])
         setTeam2Guests([])
 
-        const actualPlayers = booking.matchRequest
-            ? booking.matchRequest.participants.map((p) => p.user)
-            : [booking.player]
-        setRestrictedPlayers(actualPlayers)
+        if (booking.matchRequest) {
+            //Ομαδα 1 = δημιουργος + οσοι εχουν team:1, Ομαδα 2 = οσοι εχουν team:2 - απευθειας απο τη βαση, χωρις εικασιες
+            const team1Users = [
+                booking.matchRequest.creator,
+                ...booking.matchRequest.participants.filter((p) => p.team === 1).map((p) => p.user),
+            ].filter(Boolean)
+            const team2Users = booking.matchRequest.participants
+                .filter((p) => p.team !== 1)
+                .map((p) => p.user)
+                .filter(Boolean)
+
+            setTeam1PlayerIds(team1Users.map((p) => p.id))
+            setTeam2PlayerIds(team2Users.map((p) => p.id))
+            setRestrictedPlayers([...team1Users, ...team2Users])
+        } else {
+            const actualPlayers = [booking.player]
+            setTeam1PlayerIds([])
+            setTeam2PlayerIds([])
+            setRestrictedPlayers(actualPlayers)
+        }
     }
 
     //Βρισκουμε το επιλεγμενο γήπεδο για να ξέρουμε τον τυπο(PADEL/TENNIS)
