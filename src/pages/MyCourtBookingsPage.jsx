@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, X } from "lucide-react";
 
 function MyCourtBookingsPage() {
     const [bookings, setBookings] = useState([])
@@ -68,6 +68,17 @@ function MyCourtBookingsPage() {
         }
     }
 
+    const handleRemovePlayer = async (matchRequestId, userId) => {
+        if (!window.confirm('Σιγουρα θέλεις να αφαιρέσεις αύτον τον παίκτη;')) return
+        setError('')
+        try {
+            await apiClient.delete(`/matches/open/${matchRequestId}/players/${userId}`)
+            loadBookings()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά την αφαίρεση παίκτη')
+        }
+    }
+
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
             weekday: 'long', 
@@ -122,36 +133,53 @@ function MyCourtBookingsPage() {
     }
 
     //Ενα κυκλο-θεση παικτη, γεματος με avatar ή κενος
-    const renderAddableSlot = (player, key, canOpen, team, requestId) => (
+    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove) => (
         <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
-            {player ? (
-                player.id ? (
-                    <Link to={`/players/${player.id}`}>
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-bold ${getAvatarColor(player.fullName)}`}>
+            <div className = "relative">
+                {player ? (
+                    player.id ? (
+                        <Link to={`/players/${player.id}`}>
+                            <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
+                                {getInitials(player.fullName)}
+                            </div>
+                        </Link>
+                    ) : (
+                        <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
                             {getInitials(player.fullName)}
                         </div>
-                    </Link>
+                    )
                 ) : (
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-bold ${getAvatarColor(player.fullName)}`}>
-                        {getInitials(player.fullName)}
+                    <div
+                        onClick={canOpen ? () => setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) : undefined}
+                        className={`w-14 h-14 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
+                            ${canOpen
+                                ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
+                                : 'border-zinc-600 text-zinc-500'}`}
+                    >
+                        <Plus size={20} />
                     </div>
-                )
-            ) : (
-                <div
-                    onClick={canOpen ? () => setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) : undefined}
-                    className={`w-10 h-10 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
-                        ${canOpen
-                            ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
-                            : 'border-zinc-600 text-zinc-500'}`}
-                >
-                    <Plus size={16} />
-                </div>
-            )}
-            <span className="text-slate-300 text-xs truncate max-w-[56px]">
-                {player ? (player.fullName?.split(' ')[0] || '-') : (
+                )}
+                {canRemove && (
+                    <button
+                        type = "button"
+                        onClick = {() => handleRemovePlayer(requestId, player.id)}
+                        className = "absolute -bottom-1 -right-1 bg-red-600 hover:bg-red-700 text-white rounded-full w-4 h-4 flex items-center justify-center cursor-pointer"
+                        title = "Αφαίρεση παίκτη"
+                    >
+                        <X size = {12} />
+                    </button>
+                )}
+            </div>
+            <span className="text-slate-300 text-sm truncate max-w-[100px] text-center">
+                {player ? (
+                    <>
+                        <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
+                        {player.rating !== undefined && <span className = "block text-slate-300">({player.rating})</span>}
+                    </>    
+                ) : (
                     <span className="text-slate-500">Ελεύθερη</span>
                 )}
-            </span>
+            </span>    
         </div>
     )
 
@@ -282,154 +310,183 @@ function MyCourtBookingsPage() {
                 {visibleBookings.map((b) => {
                     const isPastBooking = new Date(b.startTime) < now
                     const showStatusLabel = true
+
+                    const matchRequestSections = b.matchRequest && (() => {
+                        const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map((p) => p.user)].filter(Boolean)
+                        const avgRating = allCurrentPlayers.length > 0
+                            ? allCurrentPlayers.reduce((sum, p) => sum + (p.rating ?? 1000), 0) / allCurrentPlayers.length
+                            : 1000
+                        const RATING_RANGE = 100
+                        const availablePlayers = players.filter((p) =>
+                            p.id !== b.player?.id &&
+                            !b.matchRequest.participants.some((part) => part.user.id === p.id))
+                        const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
+                        const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
+
+                        const totalSpots = b.matchRequest.playersNeeded + 1
+                        const ownTeamSize = getOwnTeamSize(b.court?.type)
+                        const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
+                        const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
+                        let slotsSection
+
+                        if (ownTeamSize === null) {
+                            const allPlayers = b.matchRequest.participants.map((p) => p.user)
+                            const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0) // -1 για τον booking.player που κρατάει μια θέση
+                            slotsSection = (
+                                <div className="flex items-center gap-3 flex-wrap justify-between w-full">
+                                    {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers))}
+                                    {Array.from({ length: emptyCount }).map((_, i) =>
+                                        renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
+                                    )}
+                                </div>
+                            )
+                        } else {
+                            const team1Participants = b.matchRequest.participants.filter((p) => p.team === 1)
+                            const team2Participants = b.matchRequest.participants.filter((p) => p.team !== 1)
+
+                            const team1Players = [b.player, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                            const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
+
+                            const team2Players = team2Participants.map((p) => p.user)
+                            const team2TotalSpots = totalSpots - ownTeamSize
+                            const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
+
+                            slotsSection = (
+                                <div className="flex items-center gap-20 flex-wrap justify-center w-full">
+                                    <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                        <span className="text-slate-400 text-sm font-semibold uppercase tracking-wide">Ομάδα Α</span>
+                                        <div className="flex items-center gap-4">
+                                            {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers))}
+                                            {Array.from({ length: team1Empty }).map((_, i) =>
+                                                renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id, false)
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="w-px h-16 bg-zinc-600 flex-shrink-0" />
+                                    <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                        <span className="text-slate-400 text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
+                                        <div className="flex items-center gap-4">
+                                            {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers))}
+                                            {Array.from({ length: team2Empty }).map((_, i) =>
+                                                renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id, false)
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )
+                        }
+
+                        const infoSection = (
+                            <>
+                                <p className="text-brand-accent text-base font-semibold">
+                                    {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded - b.matchRequest.participants.length} παίκτες`}
+                                </p>
+                                <p className="text-slate-500 text-sm mb-1">
+                                    {b.matchRequest.participants.length + 1}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
+                                </p>
+                            </>
+                        )
+
+                        const teamsSection = (
+                            <div className = "w-full flex flex-col">
+                                {slotsSection}
+
+                                {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
+                                    <div className="flex gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
+                                        <span className="text-slate-400 text-xs whitespace-nowrap">
+                                            {activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α:' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β:' : 'Παίκτης:'}
+                                        </span>
+                                        <select
+                                            value={selectedPlayer[b.matchRequest.id] || ''}
+                                            onChange={(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
+                                            className="flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
+                                        >
+                                            <option value="">Επιλέξτε παίκτη</option>
+                                            {suggested.length > 0 && (
+                                                <optgroup label="Κοντινό Elo">
+                                                    {suggested.map((p) => (
+                                                        <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
+                                                    ))}
+                                                </optgroup>
+                                            )}
+                                            {others.length > 0 && (
+                                                <optgroup label="Άλλοι παίκτες">
+                                                    {others.map((p) => (
+                                                        <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
+                                                    ))}
+                                                </optgroup>
+                                            )}
+                                        </select>
+                                        <button
+                                            onClick={() => {
+                                                const team = activeSlot[b.matchRequest.id]
+                                                handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team)
+                                            }}
+                                            className="bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
+                                        >
+                                            Πρόσθεσε
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })}
+                                            className="text-slate-400 hover:text-white text-sm px-2 cursor-pointer"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )
+
+                        return { infoSection, teamsSection }
+                    })()
+
                     return (
-                        <div key = {b.id} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center">
+                        <div key = {b.id} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center gap-4">
                             <div>
-                                <h2 className = "text-white font-semibold"> {b.court?.name} </h2>
-                                <p className = "text-slate-400 text-sm">
+                                <div className = "flex items-center gap-2">
+                                    <h2 className = "text-white font-semibold text-lg"> {b.court?.name} </h2>
+                                    {b.matchRequest && (
+                                        <span className = {`text-sm font-semibold px-2 py-0.5 rounded ${
+                                            b.matchRequest.isFriendlyMatchRequest
+                                                ? 'bg-zinc-700 text-slate-300'
+                                                : 'bg-brand-accent/20 text-brand-accent'
+                                        }`}>
+                                            {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                        </span>
+                                    )}
+                                </div>    
+                                <p className = "text-slate-400 text-base">
                                     {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
                                 </p>
-                                <p className = "text-slate-400 text-sm">
+                                <p className = "text-slate-400 text-base">
                                     Παίκτης: {' '}
                                     <Link to = {`/players/${b.player?.id}`} className = "text-brand-accent hover:underline">
                                         {b.player?.fullName} 
                                     </Link>
+                                </p>
+                                <p className = "text-slate-500 text-sm">
                                     {' '}({b.player?.email})
                                 </p>
                                 {showStatusLabel && (
-                                    <p className = {`text-sm ${statusColor[b.status]}`} > {(isPastBooking ? historyStatusLabel : statusLabel) [b.status] || b.status}</p>
+                                    <p className = {`text-base ${statusColor[b.status]}`} > {(isPastBooking ? historyStatusLabel : statusLabel) [b.status] || b.status}</p>
                                 )}
-                               
-                                {b.matchRequest && (() => {
-                                    const avgRating = b.matchRequest.participants.reduce((sum, p) => sum + p.user.rating, 0) / b.matchRequest.participants.length
-                                    const RATING_RANGE = 100
-                                    const availablePlayers = players.filter((p) =>
-                                        p.id !== b.player?.id &&
-                                        !b.matchRequest.participants.some((part) => part.user.id === p.id))
-                                    const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
-                                    const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
-
-                                    const totalSpots = b.matchRequest.playersNeeded + 1
-                                    const ownTeamSize = getOwnTeamSize(b.court?.type)
-                                    const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
-
-                                    let slotsSection
-
-                                    if (ownTeamSize === null) {
-                                        const allPlayers = b.matchRequest.participants.map((p) => p.user)
-                                        const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0) // -1 για τον booking.player που κρατάει μια θέση
-                                        slotsSection = (
-                                            <div className="flex items-center gap-3 mt-2 overflow-x-auto">
-                                                {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id))}
-                                                {Array.from({ length: emptyCount }).map((_, i) =>
-                                                    renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id)
-                                                )}
-                                            </div>
-                                        )
-                                    } else {
-                                        const team1Participants = b.matchRequest.participants.filter((p) => p.team === 1)
-                                        const team2Participants = b.matchRequest.participants.filter((p) => p.team !== 1)
-
-                                        const team1Players = [b.player, ...team1Participants.map((p) => p.user)].filter(Boolean)
-                                        const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
-
-                                        const team2Players = team2Participants.map((p) => p.user)
-                                        const team2TotalSpots = totalSpots - ownTeamSize
-                                        const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
-
-                                        slotsSection = (
-                                            <div className="flex items-start gap-4 mt-2 overflow-x-auto">
-                                                <div className="flex flex-col items-center gap-1 flex-shrink-0">
-                                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Α</span>
-                                                    <div className="flex items-center gap-3">
-                                                        {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id))}
-                                                        {Array.from({ length: team1Empty }).map((_, i) =>
-                                                            renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id)
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="w-px h-14 bg-zinc-600 flex-shrink-0 mt-5" />
-                                                <div className="flex flex-col items-center gap-1 flex-shrink-0">
-                                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Β</span>
-                                                    <div className="flex items-center gap-3">
-                                                        {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id))}
-                                                        {Array.from({ length: team2Empty }).map((_, i) =>
-                                                            renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id)
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )
-                                    }
-
-                                    return (
-                                        <div className="mt-2 pt-2 border-t border-zinc-800">
-                                            {b.matchRequest.isFriendlyMatchRequest && (
-                                                <p className="text-brand-accent text-xs font-semibold mb-1">
-                                                    Ζητείται ολόκληρη αντίπαλη ομάδα (φιλίκο)
-                                                </p>
-                                            )}
-                                            <p className="text-brand-accent text-sm font-semibold">
-                                                {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded - b.matchRequest.participants.length} παίκτες`}
-                                            </p>
-                                            <p className="text-slate-500 text-xs mb-1">
-                                                {b.matchRequest.participants.length + 1}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
-                                            </p>
-
-                                            {slotsSection}
-
-                                            {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
-                                                <div className="flex gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
-                                                    <span className="text-slate-400 text-xs whitespace-nowrap">
-                                                        {activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α:' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β:' : 'Παίκτης:'}
-                                                    </span>
-                                                    <select
-                                                        value={selectedPlayer[b.matchRequest.id] || ''}
-                                                        onChange={(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
-                                                        className="flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
-                                                    >
-                                                        <option value="">Επιλέξτε παίκτη</option>
-                                                        {suggested.length > 0 && (
-                                                            <optgroup label="Κοντινό Elo">
-                                                                {suggested.map((p) => (
-                                                                    <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                                ))}
-                                                            </optgroup>
-                                                        )}
-                                                        {others.length > 0 && (
-                                                            <optgroup label="Άλλοι παίκτες">
-                                                                {others.map((p) => (
-                                                                    <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                                ))}
-                                                            </optgroup>
-                                                        )}
-                                                    </select>
-                                                    <button
-                                                        onClick={() => {
-                                                            const team = activeSlot[b.matchRequest.id]
-                                                            handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team)
-                                                        }}
-                                                        className="bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
-                                                    >
-                                                        Πρόσθεσε
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })}
-                                                        className="text-slate-400 hover:text-white text-sm px-2 cursor-pointer"
-                                                    >
-                                                        ✕
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )
-                                })()}
+                                {matchRequestSections && (
+                                    <div className="mt-2 pt-2 border-t border-zinc-800">
+                                        {matchRequestSections.infoSection}
+                                    </div>
+                                )}
                             </div>
+
+                            {matchRequestSections && (
+                                <div className="flex-1 flex justify-center">
+                                    {matchRequestSections.teamsSection}
+                                </div>
+                            )}
 
                             {!isPastBooking && b.status === 'CONFIRMED' && (
                                 <button
                                     onClick = {() => handleCancel(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer"
+                                    className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer flex-shrink-0"
                                 >
                                     Ακύρωση
                                 </button>
@@ -437,7 +494,7 @@ function MyCourtBookingsPage() {
                             {isPastBooking && b.status === 'CANCELLED' && (
                                 <button
                                     onClick = {() => handleDelete(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer"
+                                    className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer flex-shrink-0"
                                     title = "Διαγραφή"
                                 >
                                     <Trash2 size = {16} />

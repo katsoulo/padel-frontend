@@ -116,28 +116,33 @@ function OpenMatchesPage() {
             {player ? (
                 player.id ? (
                     <Link to={`/players/${player.id}`}>
-                        <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(player.fullName)}`}>
+                        <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
                             {getInitials(player.fullName)}
                         </div>
                     </Link>
                 ) : (
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold ${getAvatarColor(player.fullName)}`}>
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
                         {getInitials(player.fullName)}
                     </div>
                 )
             ) : (
                 <div
                     onClick={canJoin ? () => handleJoin(requestId, team) : undefined}
-                    className={`w-12 h-12 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
+                    className={`w-16 h-16 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
                         ${canJoin
                             ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
                             : 'border-zinc-600 text-zinc-500'}`}
                 >
-                    <Plus size={20} />
+                    <Plus size={24} />
                 </div>
             )}
-            <span className="text-slate-300 text-xs truncate max-w-[64px]">
-                {player ? (player.fullName?.split(' ')[0] || '-') : (
+            <span className="text-slate-300 text-xs truncate max-w-[80px] text-center">
+                {player ? (
+                    <>
+                        <span className = "block">{player.fullName?.split(' ')[0] || '-'} </span>
+                        {player.rating !== undefined && <span className = "block text-slate-400">({player.rating})</span>}                        
+                    </>      
+                ) : (
                     <span className="text-slate-500">Ελεύθερη</span>
                 )}
             </span>
@@ -180,7 +185,7 @@ function OpenMatchesPage() {
                         const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
 
                         slotsSection = (
-                            <div className="flex items-center gap-4 mb-4 overflow-x-auto">
+                            <div className="flex items-center gap-4 mb-4 flex-wrap justify-center">
                                 {allPlayers.map((p, i) => renderSlot(p, p.id ?? i, false, null, req.id))}
                                 {Array.from({ length: emptyCount }).map((_, i) =>
                                     renderSlot(null, `empty-${i}`, canJoin, null, req.id)
@@ -197,9 +202,9 @@ function OpenMatchesPage() {
                         const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 
                         slotsSection = (
-                            <div className="flex items-start gap-4 mb-4 overflow-x-auto">
+                            <div className="flex items-start gap-16 flex-wrap justify-center mb-4">
                                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
-                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Α</span>
+                                    <span className="text-slate-500 text-sm font-semibold">Ομάδα Α</span>
                                     <div className="flex items-center gap-4">
                                         {team1Players.map((p, i) => renderSlot(p, p.id ?? `t1-${i}`, false, 1, req.id))}
                                         {Array.from({ length: team1Empty }).map((_, i) =>
@@ -208,10 +213,10 @@ function OpenMatchesPage() {
                                     </div>
                                 </div>
 
-                                <div className="w-px h-16 bg-zinc-600 flex-shrink-0 mt-5" />
+                                <div className="w-px h-32 bg-zinc-600 flex-shrink-0 " />
 
                                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
-                                    <span className="text-slate-500 text-xs font-semibold">Ομάδα Β</span>
+                                    <span className="text-slate-500 text-sm font-semibold">Ομάδα Β</span>
                                     <div className="flex items-center gap-4">
                                         {team2Players.map((p, i) => renderSlot(p, p.id ?? `t2-${i}`, false, 2, req.id))}
                                         {Array.from({ length: team2Empty }).map((_, i) =>
@@ -224,16 +229,23 @@ function OpenMatchesPage() {
                     }
 
                     return (
-                       <div key={req.id} className="bg-brand-surface p-5 rounded-lg">
+                       <div key={req.id} className="bg-brand-surface pt-3 pb-5 px-5 rounded-lg">
                             <div className="flex justify-between items-start mb-4">
                                 <div>
                                     <h2 className="text-white text-lg font-semibold flex items-center gap-1.5">{req.court.name}</h2>
-                                    <p className="text-slate-400 text-sm flex items-center gap-1">
-                                        {req.court.type} —
-                                        <Clock size = {14} className = "inline-bolck relative" /> 
-                                        {formatRelative(req.requestedTime)}  - {getEndTime(req.requestedTime, req.durationMinutes)}
-                                    </p>
+                                    <span className = {`text-xs font-semibold px-2 py-0.5 rounded  ${
+                                        req.isFriendlyMatchRequest
+                                        ? 'bg-zinc-700 text-slate-300'
+                                        : 'bg-brand-accent/20 text-brand-accent'
+                                    }`}>
+                                        {req.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                    </span>
                                 </div>
+                                <p className="text-slate-300 text-sm flex items-center gap-1">
+                                    {req.court.type} —
+                                    <Clock size = {14} className = "inline-block relative" /> 
+                                    {formatRelative(req.requestedTime)}  - {getEndTime(req.requestedTime, req.durationMinutes)}
+                                </p>                                
                                 <span className="text-brand-accent font-bold text-sm whitespace-nowrap flex items-center gap-1.5">
                                     <Users size = {16} />
                                     {spotsLeft > 0 ? `Χρειάζονται ${spotsLeft} ακόμα` : 'Γεμάτο'}

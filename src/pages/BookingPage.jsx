@@ -55,7 +55,7 @@ function BookingPage() {
                 <Link to = "/courts" className = "text-brand-accent block mb-6"> Πισω στα γήπεδα </Link>
 
                 <div className = "bg-brand-surface p-6 rounded-lg mb-6">
-                    <h1 className = "tex-white text-xl font-bold mb-1">
+                    <h1 className = "text-white text-xl font-bold mb-1">
                         {court ? court.name : 'Φορτωση..'}
                     </h1>
                     {court && (
