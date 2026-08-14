@@ -362,7 +362,7 @@ function MyCourtBookingsPage() {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="w-px h-16 bg-zinc-600 flex-shrink-0" />
+                                    <div className="w-px h-28 bg-zinc-600 flex-shrink-0 mt-5" />
                                     <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                         <span className="text-slate-400 text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
                                         <div className="flex items-center gap-4">

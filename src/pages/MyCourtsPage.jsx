@@ -98,7 +98,7 @@ function MyCourtPage() {
     if (loading) return <p className ="text-slate-400 p-8"> Φόρτωση...</p>
 
     return (
-        <div className = "min-h-screnn bg-brand-bg p-8">
+        <div className = "min-h-screen bg-brand-bg p-8">
             <div className = "flex justify-between items-center mb-8">
                 <h1 className = "text-2xl font-bold text-white">Tα γηπεδά μου</h1>
                 <Link to = "/dashboard" className = "text-brand-accent">Πίσω στο Dashboard</Link>
