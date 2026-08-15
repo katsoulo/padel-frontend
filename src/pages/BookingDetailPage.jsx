@@ -180,7 +180,7 @@ function BookingDetailPage() {
                                     </div>
                                 </div>
 
-                                <div className="w-px h-20 bg-zinc-600 flex-shrink-0 mt-5" />
+                                <div className="w-px h-23 bg-zinc-600 flex-shrink-0 mt-5" />
 
                                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                     <span className="text-slate-400 text-xs font-semibold">Ομάδα Β</span>

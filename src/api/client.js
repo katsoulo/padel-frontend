@@ -7,7 +7,7 @@ import axios from "axios";
 //});
 
 const apiClient = axios.create({
-  baseURL: 'http://192.168.1.159:3000',
+  baseURL: 'http://192.168.1.7:3000',
   withCredentials: true,
 })
 
