@@ -200,7 +200,7 @@ function DashboardPage() {
             <div className="flex items-center gap-1.5">
                 {team1Players.map((p, i) => renderMiniSlot(p, p.id ?? `t1-${i}`))}
                 {Array.from({ length: team1Empty }).map((_, i) => renderMiniSlot(null, `t1e-${i}`))}
-                <div className="w-px h-6 bg-zinc-600 mx-1 flex-shrink-0" />
+                <div className="w-px h-14 sm:h-16 lg:h-18 bg-zinc-600 mx-2 flex-shrink-0" />
                 {team2Players.map((p, i) => renderMiniSlot(p, p.id ?? `t2-${i}`))}
                 {Array.from({ length: team2Empty }).map((_, i) => renderMiniSlot(null, `t2e-${i}`))}
             </div>
@@ -286,7 +286,7 @@ function DashboardPage() {
     const ActionCard = ({to, icon: Icon, label}) => (
       <Link 
         to = {to}
-        className = "group flex  flex-col items-center justify-center gap-3 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 rounded-xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 text-center"
+        className = "group flex flex-col items-center justify-center gap-3 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 text-center"
       >
         <div className = "w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors">
           <Icon size = {26} className = "sm:w-8 sm:h-8" />     
@@ -325,9 +325,9 @@ function DashboardPage() {
               <div className = "relative" ref = {notifRef}>
                 <button
                   onClick = {() => setNotifOpen((prev) => !prev)}
-                  className = "relative text-slate-300 hover:text-brand-accent cursor-pointer"
+                  className = "relative w-11 h-11 flex items-center justify-center text-slate-300 hover:text-brand-accent cursor-pointer"
                 >
-                  <Bell size = {32} />
+                  <Bell size = {40} />
                   {unreadCount > 0 && (
                     <span className = "absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-brand-bg">
                       {unreadCount > 9 ? '9+' : unreadCount}
@@ -436,10 +436,10 @@ function DashboardPage() {
 
             {/* Κέντρο: κείμενο */}
             <div className="order-3 md:order-2 w-full md:w-auto flex flex-col items-center text-center">
-              <h1 className="text-lg sm:text-2xl font-bold text-white">
-                Καλώς ήρθες, {user.fullName} <span className="text-brand-accent">({user.role})</span>
+              <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white">
+                Καλώς ήρθες, {user.fullName} {/*<span className="text-brand-accent">({user.role})</span>*/}
               </h1>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
+              <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
             </div>
 
           </div>
@@ -455,7 +455,7 @@ function DashboardPage() {
             </div>
               {/*Επόμενο ματς + πιο κοντινο ανοιχτο αιτημα + mini στατιστικα (Μονο για PLAYER) */}
               {user.role === 'PLAYER' && ( 
-                <div className = "grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+                <div className = "grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 items-stretch">
                   {/*Το δικο μου επομενο ματς - με avatar οπως στο BookingDetailPage */}
                   <div 
                     onClick={() => {
@@ -469,7 +469,7 @@ function DashboardPage() {
                       }
                       navigate('/booking-detail', { state: { item } })
                     }}
-                    className={`bg-brand-surface border border-zinc-800 rounded-xl p-4 ${nextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : ''}`}
+                    className={`bg-brand-surface border border-zinc-800 rounded-xl p-5 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${nextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 ' : ''}`}
                   >
 
                     {nextMatch ? (() => {
@@ -484,8 +484,8 @@ function DashboardPage() {
                                     <AlarmClockCheck size={20} />
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-slate-400 text-xs sm:text-sm uppercase tracking-wide">Επόμενο ματς</p>
-                                    <p className="text-white text-sm lg:text-lg font-semibold truncate">{raw.court?.name}</p>
+                                    <p className="text-brand-accent text-xs sm:text-sm uppercase tracking-wide font-semibold">Επόμενο ματς</p>
+                                    <p className="text-white text-base lg:text-xl font-bold truncate mt-0.5">{raw.court?.name}</p>
                                     <p className="text-slate-400 text-xs sm:text-sm mb-2">{formatRelative(nextMatch.startTime)}</p>
                                     <div className = "flex justify-center">
                                       {matchRequestObj && renderAvatarsRow(matchRequestObj, creatorUser, courtType)}
@@ -506,7 +506,7 @@ function DashboardPage() {
                   {/*Πιο κοντινο ανοιχτο αιτημα - προτεινομενο ματς για να μπεις */}
                   <Link
                     to = "/matches/open"
-                    className = "bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 rounded-xl p-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 block"
+                    className = "bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 block"
                   >
                     {nextOpenMatch ? (
                         <div className="relative">
@@ -535,62 +535,70 @@ function DashboardPage() {
                   {/* Μini στατιστικα*/}
                   <Link
                     to = "/profile"
-                    className = "relative bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 rounded-xl p-4 flex items-center justify-around transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                    className = "bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                   >
-                    <div className="absolute top-4 left-4 w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center">
-                      <ChartSpline size={20} />
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center flex-shrink-0">
+                        <ChartSpline size={20} />
+                      </div>
+                        <p className="flex-1 text-white text-sm sm:text-base lg:text-lg font-bold uppercase tracking-wide text-center truncate">
+                        τα Στατιστικα μου
+                      </p>
+                      <div className="w-10 h-10 flex-shrink-0" aria-hidden="true" />
                     </div>
-                    <div className = "flex flex-col items-center gap-1">
-                      <Trophy className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
-                      <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{currentRating}</span>
-                      <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Rating</span>
-                    </div>
-                    <div className = "flex flex-col items-center gap-1">
-                      <Award className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
-                      <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{stats ? `${stats.wins}-${stats.losses}` : '-'}</span>
-                      <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Νίκες-Ήττες</span>
-                    </div>
-                    <div className = "flex flex-col items-center gap-1">
-                      <Percent className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
-                      <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{stats ? `${stats.winRate}%` : '-'}</span>
-                      <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Win Rate</span>
+                    <div className="flex items-center justify-around flex-1">
+                      <div className = "flex flex-col items-center gap-1">
+                        <Trophy className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
+                        <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{currentRating}</span>
+                        <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Rating</span>
+                      </div>
+                      <div className = "flex flex-col items-center gap-1">
+                        <Award className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
+                        <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{stats ? `${stats.wins}-${stats.losses}` : '-'}</span>
+                        <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Νίκες-Ήττες</span>
+                      </div>
+                      <div className = "flex flex-col items-center gap-1">
+                        <Percent className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
+                        <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{stats ? `${stats.winRate}%` : '-'}</span>
+                        <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Win Rate</span>
+                      </div>
                     </div>
                   </Link>
                 </div>
               )}
 
-            {/*Gallery με λωριδα απο φωτο του καλπμ*/}
-            <div>
-              <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγαταστάσεις μας</h2>
-              <div className = "relative">
-                <div 
-                  ref = {galleryRef}
-                  className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                >
-                  {GALLERY_IMAGES.map((src) => (
-                    <div key = {src} 
-                      onClick = {() => setLightboxImage(src)}
-                      className="flex-shrink-0 w-[85%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start"
-                    >
-                      <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
-                    </div>
-                  ))}
-                </div>
+              {/*Gallery με λωριδα απο φωτο του καλπμ*/}
+              <div>
+                <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγαταστάσεις μας</h2>
+                <div className = "relative group">
+                  <div 
+                    ref = {galleryRef}
+                    className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                  >
+                    {GALLERY_IMAGES.map((src) => (
+                      <div key = {src} 
+                        onClick = {() => setLightboxImage(src)}
+                        className="flex-shrink-0 w-[85%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
+                      >
+                        <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                      </div>
+                    ))}
+                  </div>
 
-                <button   
-                  onClick = {() => scrollGallery('left')}
-                  className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer"
-                >
-                  <ChevronLeft size = {20} />  
-                </button>
-                <button   
-                  onClick = {() => scrollGallery('right')}
-                  className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer"
-                >
-                  <ChevronRight size = {20} />  
-                </button>                    
+                  <button   
+                    onClick = {() => scrollGallery('left')}
+                    className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                  >
+                    <ChevronLeft size = {20} />  
+                  </button>
+                  <button   
+                    onClick = {() => scrollGallery('right')}
+                    className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                  >
+                    <ChevronRight size = {20} />  
+                  </button>                    
+                </div>
               </div>
-            </div>
         
             {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}
             {lightboxImage && (
