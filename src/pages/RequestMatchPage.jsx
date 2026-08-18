@@ -1,227 +1,334 @@
 import { useState, useEffect } from "react";
-import { generatePath, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import apiClient from "../api/client";
-import { FlaskConical } from "lucide-react";
-import { Calendar } from "lucide-react"
+import logo from "../assets/elev8-logo.png";
+import {
+    MapPin,
+    Calendar,
+    Clock,
+    Users,
+    Swords,
+    Handshake,
+    UserPlus,
+    X,
+    Search,
+    CheckCircle2,
+    AlertCircle,
+} from "lucide-react";
+
+// Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
+const HERO_IMAGE =
+    "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
 
 function RequestMatchPage() {
-    const [courts, setCourts] = useState([])
-    const [courtId, setCourtId] = useState('')
-    const [date, setDate] = useState('')
-    const [hour, setHour] = useState('')
-    const [minute, setMinute] = useState('00')
-    const [playersNeeded, setPlayersNeeded] = useState('1')
-    const [error, setError] = useState('')
-    const [success, setSuccess] = useState('')
-    const [duration, setDuration] = useState('60')
-    const [isFriendlyMatchRequest, setIsFriendlyMatchRequest] = useState(false)
-    const [teammates, setTeammates] = useState([]) //[{id}, {fullNAme}]
-    const [teammateQuery, setTeammateQuery] = useState('')
-    const [teammateResults, setTeammateResults] = useState([])
-
-
+    const [courts, setCourts] = useState([]);
+    const [courtId, setCourtId] = useState('');
+    const [date, setDate] = useState('');
+    const [hour, setHour] = useState('');
+    const [minute, setMinute] = useState('00');
+    const [playersNeeded, setPlayersNeeded] = useState('1');
+    const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
+    const [duration, setDuration] = useState('60');
+    const [isFriendlyMatchRequest, setIsFriendlyMatchRequest] = useState(false);
+    const [teammates, setTeammates] = useState([]); // [{id, fullName}]
+    const [teammateQuery, setTeammateQuery] = useState('');
+    const [teammateResults, setTeammateResults] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
-        apiClient.get('/courts/list').then((res) => setCourts(res.data))
-    }, [])
+        apiClient.get('/courts/list').then((res) => setCourts(res.data));
+    }, []);
 
     useEffect(() => {
         if (teammateQuery.trim().length < 2) {
-            setTeammateResults([])
-            return
+            setTeammateResults([]);
+            return;
         }
         const timeout = setTimeout(() => {
             apiClient
-                .get('/users/search', { params: { query: teammateQuery}})
+                .get('/users/search', { params: { query: teammateQuery } })
                 .then((res) => setTeammateResults(res.data))
-                .catch(() => setTeammateResults([]))
-        }, 300)
-        return () => clearTimeout(timeout)
-    }, [teammateQuery])
+                .catch(() => setTeammateResults([]));
+        }, 300);
+        return () => clearTimeout(timeout);
+    }, [teammateQuery]);
 
-    //Βρισκουμε το επιλεγμενο γηπεδο για να ξερουμε τι τυπος είναι
-    const selectedCourt = courts.find((c) => String(c.id) === courtId)
-    const isFlexibleCourtType = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
+    // Βρίσκουμε το επιλεγμένο γήπεδο για να ξέρουμε τι τύπος είναι
+    const selectedCourt = courts.find((c) => String(c.id) === courtId);
+    const isFlexibleCourtType =
+        selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL';
 
-        //Καθοριζουμε ποιες επιλογες playersNeeded επιτρεπονται
-    const getPlayerOption = () => {
-        if (!selectedCourt) return ['1', '2', '3']
-        if (selectedCourt.type === 'TENNIS') return ['1']
-        if (selectedCourt.type === 'PADEL') return ['1', '2', '3']
-        //Ελευθερς τυπος (5Χ5) μεχρι 4 ή ολοκληρη αντιπαλη ομαδα για φιλικο
-        return  ['1', '2', '3', '4', 'team']
-    }
-    const playerOptions = getPlayerOption()
+    // Καθορίζουμε ποιες επιλογές playersNeeded επιτρέπονται
+    const getPlayerOptions = () => {
+        if (!selectedCourt) return ['1', '2', '3'];
+        if (selectedCourt.type === 'TENNIS') return ['1'];
+        if (selectedCourt.type === 'PADEL') return ['1', '2', '3'];
+        // Ελεύθερος τύπος (5x5) μέχρι 4 ή ολόκληρη αντίπαλη ομάδα για φιλικό
+        return ['1', '2', '3', '4', 'team'];
+    };
+    const playerOptions = getPlayerOptions();
 
-    //Mονο ενας συμπαικτης επιτρέπεται (δημιοηυργος +ενας ακομα)
+    // Μόνο ένας συμπαίκτης επιτρέπεται (δημιουργός + ένας ακόμα)
     const addTeammate = (user) => {
-        if (teammates.some ((t) => t.id === user.id)) return
-        if (teammates.length >= 1) return
-        setTeammates((prev) => [...prev, user])
-        setTeammateQuery('')
-        setTeammateResults([])
-    }
+        if (teammates.some((t) => t.id === user.id)) return;
+        if (teammates.length >= 1) return;
+        setTeammates((prev) => [...prev, user]);
+        setTeammateQuery('');
+        setTeammateResults([]);
+    };
 
     const removeTeammate = (id) => {
-        setTeammates((prev) => prev.filter((t) => t.id !== id))
-    }
+        setTeammates((prev) => prev.filter((t) => t.id !== id));
+    };
 
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+    const minutes = ['00', '15', '30', '45'];
+    const durations = [
+        { value: '60', label: '1 ώρα' },
+        { value: '90', label: '1.5 ώρα' },
+        { value: '120', label: '2 ώρες' },
+    ];
 
     const handleSubmit = async (e) => {
-        e.preventDefault()
-        setError('')
-        setSuccess('')
+        e.preventDefault();
+        setError('');
+        setSuccess('');
 
         if (!courtId || !date || !hour) {
-            setError('Συμπλήρωσε όλα τα πεδία')
-            return
+            setError('Συμπλήρωσε όλα τα πεδία για να συνεχίσεις.');
+            return;
         }
 
-        const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString()
-        const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded)
-        const playersNeededToSend = playersNeededValue + teammates.length
+        const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString();
+        const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded);
+        const playersNeededToSend = playersNeededValue + teammates.length;
 
+        setIsSubmitting(true);
         try {
-            const res = await apiClient.post('/matches/request-open', {
+            await apiClient.post('/matches/request-open', {
                 courtId: parseInt(courtId),
                 requestedTime,
                 playersNeeded: playersNeededToSend,
                 durationMinutes: parseInt(duration),
                 isFriendlyMatchRequest,
                 teammateIds: teammates.map((t) => t.id),
-            })
-            setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".')
+            });
+            setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".');
         } catch (err) {
-            setError(err.response?.data?.message || 'Σφαλμαα κατάα την αποστολή του αιτήματος')
+            setError(err.response?.data?.message || 'Κάτι πήγε στραβά κατά την αποστολή του αιτήματος.');
+        } finally {
+            setIsSubmitting(false);
         }
-    }
+    };
 
     return (
-        <div className = "min-h-screen bg-brand-bg flex flex-col items-center p-8">
-            <div className = "w-full max-w-md">
-                <Link to = "/dashboard" className = "text-brand-accent block mb-6">Πίσω στο dashboard</Link>
+        <div className="min-h-screen bg-brand-bg">
+            {/* Hero img */}
+            <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden">
+                <img
+                    src={HERO_IMAGE}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover"
+                />
+                {/* Σκουρο overlay για να ειναι πιο ομαλο στο φοντο της σελιδας */}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
-                <h1 className = "text-white text-xl font-bold mb-6"> Ζήτησε Ματς</h1>
+                <div className="relative h-full p-6 md:p-8">
+                    <div className="absolute top-3 sm:top-6 md:top-8 left-3 sm:left-6 md:left-8 right-3 sm:right-6 md:right-8 flex justify-between items-start">
+                        <Link to="/dashboard">
+                            <img src={logo} alt="elev8" className="h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                        </Link>
+                        <Link
+                            to="/dashboard"
+                            className="hidden sm:block text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                        >
+                            Πίσω στο Dashboard
+                        </Link>
+                    </div>
 
-                {success && <p className = "bg-green-900 text-green-300 p-3 rounded mb-4">{success}</p>}
-                {error && <p className = "text-red-400 mb-4"> {error}</p>}
+                    <div className="h-full flex-col flex items-center justify-center text-center">
+                        <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4">
+                            Ζήτησε Ματς
+                        </h1>
+                        <p className="text-slate-200 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
+                            Βρες αντιπάλους ή συμπαίκτες για το επόμενό σου ματς
+                        </p>
+                    </div>
+                </div>
+            </div>
 
-                <form onSubmit = {handleSubmit} className = "bg-brand-surface p-6 rounded-lg">
-                    <label className = "text-slate-300 text-sm block mb-2">Γήπεδο</label>
-                    <select
-                        value = {courtId}
-                        onChange = {(e) =>{ 
-                            const id = e.target.value
-                            setCourtId (id)
-                            const court = courts.find((c) => String(c.id) === id)
-                            const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL'
-                            setIsFriendlyMatchRequest(!!flexible)
-                            setPlayersNeeded('1')
-                            setTeammates([])
-                        }}
-                        className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none cursor-pointer" 
-                        required
-                    >
-                        <option value = "">Επιλέξτε γήπεδο</option>
-                        {courts.map((c) => (
-                            <option key = {c.id} value = {c.id}>{c.name} ({c.type})</option>
-                        ))}
-                    </select>
+            <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative">
+                <div className="mx-auto w-full max-w-xl">
+                {success && (
+                    <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
+                        <CheckCircle2 size={18} className="shrink-0" />
+                        {success}
+                    </div>
+                )}
+                {error && (
+                    <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-900/60 bg-red-950/60 p-3 text-sm text-red-300">
+                        <AlertCircle size={18} className="shrink-0" />
+                        {error}
+                    </div>
+                )}
 
-                    <label className = "text-slate-300 text-sm block mb-2">Ημερομηνία</label>
-                    <div className = "relative mb-4">
-                        <input
-                            type = "date"
-                            value = {date}
-                            onChange = {(e) => setDate(e.target.value)}
-                            min = {new Date().toISOString().split('T')[0]}
-                            className = "w-full p-2 rounded bg-zinc-800 text-white outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
-                            required
-                        />
-                        <div className = "absolute inset-y-0 right-3 flex items-center pointer-events-none">
-                            <Calendar className = "text-brand-accent" size = {18} />
-                        </div>
-                    </div>        
-                    <label className = "text-slate-300 text-sm block mb-2"> Ωρα </label>
-                    <div className = "flex gap-2 mb-4">
+                <form
+                    onSubmit={handleSubmit}
+                    className="space-y-5 rounded-2xl border border-zinc-800 ring-1 ring-brand-accent/15 bg-brand-surface p-4 shadow-md shadow-black/20 sm:space-y-6 sm:p-6 md:p-8"
+                >
+                    {/* Γήπεδο */}
+                    <div>
+                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                            <MapPin size={16} className="text-brand-accent" />
+                            Γήπεδο
+                        </label>
                         <select
-                            value = {hour}
-                            onChange = {(e) => setHour(e.target.value)}
-                            className = "w-1/2 p-2 rounded bg-zinc-800 text-white outline-none cursor-pointer"
+                            value={courtId}
+                            onChange={(e) => {
+                                const id = e.target.value;
+                                setCourtId(id);
+                                const court = courts.find((c) => String(c.id) === id);
+                                const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL';
+                                setIsFriendlyMatchRequest(!!flexible);
+                                setPlayersNeeded('1');
+                                setTeammates([]);
+                            }}
+                            className="w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
                             required
                         >
-                            <option value = ""> Ώρα </option>
-                            {Array.from({ length:24}, (_, i) => String(i).padStart(2, '0')).map((h) => (
-                                <option key = {h} value = {h}>{h}</option>
-                            ))}    
-                        </select>
-                        <select
-                            value = {minute}
-                            onChange = {(e) => setMinute(e.target.value)}
-                            className = "w-14 p-2 rounded bg-zinc-800 text-white outline-none cursor-pointer"
-                        >
-                            <option value = "00">00</option>
-                            <option value = "15">15</option>
-                            <option value = "30">30</option>
-                            <option value = "45">45</option>
+                            <option value="">Επίλεξε γήπεδο</option>
+                            {courts.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name} ({c.type})
+                                </option>
+                            ))}
                         </select>
                     </div>
 
-                    {selectedCourt && !isFlexibleCourtType  && (
-                        <>
-                            <label className = "text-slate-300 text-sm block mb-2"> Τύπος Ματς</label>
-                            <div className = "grid grid-cols-2 gap-2 mb-4">
+                    {/* Ημερομηνία & Ώρα */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                <Calendar size={16} className="text-brand-accent" />
+                                Ημερομηνία
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type="date"
+                                    value={date}
+                                    onChange={(e) => setDate(e.target.value)}
+                                    min={new Date().toISOString().split('T')[0]}
+                                    className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 focus:border-brand-accent"
+                                    required
+                                />
+                                <Calendar
+                                    size={16}
+                                    className="pointer-events-none absolute inset-y-0 right-3 my-auto text-brand-accent"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                <Clock size={16} className="text-brand-accent" />
+                                Ώρα
+                            </label>
+                            <div className="flex gap-2">
+                                <select
+                                    value={hour}
+                                    onChange={(e) => setHour(e.target.value)}
+                                    className="w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                    required
+                                >
+                                    <option value="">--</option>
+                                    {hours.map((h) => (
+                                        <option key={h} value={h}>
+                                            {h}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={minute}
+                                    onChange={(e) => setMinute(e.target.value)}
+                                    className="w-20 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                >
+                                    {minutes.map((m) => (
+                                        <option key={m} value={m}>
+                                            {m}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Τύπος ματς: εμφανίζεται μόνο για TENNIS/PADEL */}
+                    {selectedCourt && !isFlexibleCourtType && (
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-300">Τύπος Ματς</label>
+                            <div className="grid grid-cols-2 gap-2">
                                 <button
-                                    type = "button"
-                                    onClick = {() => {
-                                        setIsFriendlyMatchRequest(false)
-                                        setPlayersNeeded('1')
+                                    type="button"
+                                    onClick={() => {
+                                        setIsFriendlyMatchRequest(false);
+                                        setPlayersNeeded('1');
                                     }}
-                                    className = {`p-2 py-1.5 rounded font-semibold text-sm cursor-pointer ${
+                                    className={`flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold transition-colors cursor-pointer ${
                                         !isFriendlyMatchRequest
                                             ? 'bg-brand-accent text-black'
                                             : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                     }`}
                                 >
+                                    <Swords size={16} />
                                     Ανταγωνιστικό
                                 </button>
                                 <button
-                                    type = "button"
-                                    onClick = {() => {
-                                        setIsFriendlyMatchRequest(true)
-                                        setPlayersNeeded('1')
-                                        setTeammates([])
+                                    type="button"
+                                    onClick={() => {
+                                        setIsFriendlyMatchRequest(true);
+                                        setPlayersNeeded('1');
+                                        setTeammates([]);
                                     }}
-                                    className = {`p-2 py-1.5 rounded font-semibold text-sm cursor-pointer ${
+                                    className={`flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold transition-colors cursor-pointer ${
                                         isFriendlyMatchRequest
                                             ? 'bg-brand-accent text-black'
                                             : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                     }`}
                                 >
-                                    Φιλίκο
+                                    <Handshake size={16} />
+                                    Φιλικό
                                 </button>
                             </div>
-                        </>
+                        </div>
                     )}
-                    
+
+                    {/* Συμπαίκτης, μόνο για PADEL ανταγωνιστικό */}
                     {selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest && (
-                        <div className = "mb-4">
-                            <label className = "text-slate-300 text-sm block mb-2">Συμπαίκτης (προαιρετικό)</label>
+                        <div>
+                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                <UserPlus size={16} className="text-brand-accent" />
+                                Συμπαίκτης <span className="text-slate-500">(προαιρετικό)</span>
+                            </label>
 
                             {teammates.length > 0 && (
-                                <div className = "flex flex-wrap gap-2 mb-2">
+                                <div className="flex flex-wrap gap-2">
                                     {teammates.map((t) => (
                                         <span
-                                            key = {t.id}
-                                            className = "bg-brand-accent text-black text-sm px-3 py-1 rounded-full flex items-center gap-2"
+                                            key={t.id}
+                                            className="flex items-center gap-2 rounded-full bg-brand-accent py-1 pl-1 pr-3 text-sm font-semibold text-black"
                                         >
+                                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/20 text-xs">
+                                                {t.fullName?.[0]?.toUpperCase()}
+                                            </span>
                                             {t.fullName}
                                             <button
-                                                type = "button"
-                                                onClick = {() => removeTeammate(t.id)}
-                                                className = "cursor-pointer font-bold"
+                                                type="button"
+                                                onClick={() => removeTeammate(t.id)}
+                                                className="cursor-pointer text-black/70 hover:text-black"
                                             >
-                                                ×
+                                                <X size={14} />
                                             </button>
                                         </span>
                                     ))}
@@ -229,24 +336,34 @@ function RequestMatchPage() {
                             )}
 
                             {teammates.length === 0 && (
-                                <div className = "relative">
+                                <div className="relative">
+                                    <Search
+                                        size={16}
+                                        className="pointer-events-none absolute inset-y-0 left-3 my-auto text-slate-500"
+                                    />
                                     <input
-                                        type = "text"
-                                        value = {teammateQuery}
-                                        onChange = {(e) => setTeammateQuery(e.target.value)}
-                                        placeholder = "Αναζήτησε συμπαίκτη με όνομα..."
-                                        className = "w-full p-2 rounded bg-zinc-800 text-white outline-none"
+                                        type="text"
+                                        value={teammateQuery}
+                                        onChange={(e) => setTeammateQuery(e.target.value)}
+                                        placeholder="Αναζήτησε συμπαίκτη με όνομα..."
+                                        className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 pl-9 text-white outline-none transition-colors focus:border-brand-accent"
                                     />
                                     {teammateResults.length > 0 && (
-                                        <div className = "absolute z-10 w-full bg-zinc-800 rounded mt-1 max-h-40 overflow-y-auto">
+                                        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-800 shadow-lg">
                                             {teammateResults.map((u) => (
                                                 <button
-                                                    type = "button"
-                                                    key = {u.id}
-                                                    onClick = {() => addTeammate(u)}
-                                                    className = "w-full text-left px-3 py-2 text-slate-200 hover:bg-zinc-700 cursor-pointer"
+                                                    type="button"
+                                                    key={u.id}
+                                                    onClick={() => addTeammate(u)}
+                                                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-slate-200 hover:bg-zinc-700"
                                                 >
-                                                    {u.fullName} <span className = "text-slate-500 text-xs">({u.rating})</span>
+                                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-semibold text-white">
+                                                        {u.fullName?.[0]?.toUpperCase()}
+                                                    </span>
+                                                    <span>
+                                                        {u.fullName}{' '}
+                                                        <span className="text-xs text-slate-500">({u.rating})</span>
+                                                    </span>
                                                 </button>
                                             ))}
                                         </div>
@@ -256,49 +373,92 @@ function RequestMatchPage() {
                         </div>
                     )}
 
+                    {/* Ελεύθερος τύπος γηπέδου σε φιλικό: μόνο ενημερωτικό */}
                     {isFlexibleCourtType && isFriendlyMatchRequest && (
-                        <div className = "mb-4">
-                            <label className = "text-slate-300 text-sm block mb-2">Τύπος Ματς</label>
-                            <div className="p-2 py-1.5 rounded font-semibold text-sm bg-brand-accent text-black text-center">
-                                Φιλίκο
+                        <div className="rounded-xl border border-brand-accent/30 bg-brand-accent/10 p-3">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-brand-accent">
+                                <Handshake size={16} />
+                                Φιλικό ματς
                             </div>
-                            <p className = "text-slate-500 text-xs mt-2">
-                                Μπορείς να ζητήσεις μέχρι 4 παίκτες ή να σου βρούμε αντίπαλη ομάδα
+                            <p className="mt-1 text-xs text-slate-400">
+                                Μπορείς να ζητήσεις μέχρι 4 παίκτες ή να σου βρούμε αντίπαλη ομάδα.
                             </p>
                         </div>
                     )}
 
-                    <label className = "text-slate-300 text-sm block">Πόσους παίκτες χρειάζεσαι;</label>
-                    <select
-                        value = {playersNeeded}
-                        onChange = {(e) => setPlayersNeeded(e.target.value)}
-                        className = "w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none cursor-pointer"
-                    >
-                        {playerOptions.map((n) => (
-                            <option key = {n} value = {n}>
-                                {n === 'team' ? 'Βρες μου αντίπαλη ομάδα' : n}
-                            </option>
-                        ))}
-                    </select>
-                    <label className="text-slate-300 text-sm block mb-2 ">Διάρκεια</label>
-                    <select
-                        value={duration}
-                        onChange={(e) => setDuration(e.target.value)}
-                        className="w-full p-2 mb-6 rounded bg-zinc-800 text-white outline-none cursor-pointer"
-                    >
-                        <option value="60">1 ώρα</option>
-                        <option value="90">1.5 ώρα</option>
-                        <option value="120">2 ώρες</option>
-                    </select>
+                    {/* Πόσοι παίκτες */}
+                    <div>
+                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                            <Users size={16} className="text-brand-accent" />
+                            Πόσους παίκτες χρειάζεσαι;
+                        </label>
+                        <div className="flex gap-2">
+                            {playerOptions
+                                .filter((n) => n !== 'team')
+                                .map((n) => (
+                                    <button
+                                        key={n}
+                                        type="button"
+                                        onClick={() => setPlayersNeeded(n)}
+                                        className={`flex-1 cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors ${
+                                            playersNeeded === n
+                                                ? 'bg-brand-accent text-black'
+                                                : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                        }`}
+                                    >
+                                        {n}
+                                    </button>
+                                ))}
+                        </div>
+                        {playerOptions.includes('team') && (
+                            <button
+                                type="button"
+                                onClick={() => setPlayersNeeded('team')}
+                                className={`mt-2 w-full cursor-pointer rounded-xl py-2.5 text-sm font-semibold transition-colors ${
+                                    playersNeeded === 'team'
+                                        ? 'bg-brand-accent text-black'
+                                        : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                }`}
+                            >
+                                Βρες μου αντίπαλη ομάδα
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Διάρκεια */}
+                    <div>
+                        <label className="mb-2 block text-sm font-medium text-slate-300">Διάρκεια</label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {durations.map((d) => (
+                                <button
+                                    key={d.value}
+                                    type="button"
+                                    onClick={() => setDuration(d.value)}
+                                    className={`cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+                                        duration === d.value
+                                            ? 'bg-brand-accent text-black'
+                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                    }`}
+                                >
+                                    {d.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
                     <button
-                        type = "submit"
-                        className = "w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold cursor-pointer">
-                            Αποστολή Αιτήματος
-                        </button>
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-accent p-3 font-semibold text-black transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <Swords size={18} />
+                        {isSubmitting ? 'Αποστολή...' : 'Αποστολή Αιτήματος'}
+                    </button>
                 </form>
+                </div>
             </div>
         </div>
-    )
+    );
 }
 
-export default RequestMatchPage
+export default RequestMatchPage;

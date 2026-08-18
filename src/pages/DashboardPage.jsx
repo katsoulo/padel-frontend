@@ -13,6 +13,12 @@ const GALLERY_IMAGES = [
   "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg",
   "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg",
   "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800011.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800012.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev8100004.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev8100002.jpg",
+  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800011.jpg",
 ]
 
 function DashboardPage() {
