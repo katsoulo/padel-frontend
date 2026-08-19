@@ -7,7 +7,7 @@ import logo from "../assets/elev8-logo.png";
 
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
-const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg"
+const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
 const GALLERY_IMAGES = [
   "https://static.wixstatic.com/media/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg",
   "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg",
@@ -35,6 +35,8 @@ function DashboardPage() {
     const [nextOpenMatch, setNextOpenMatch] = useState(null)
     const [stats, setStats] = useState(null)
     const [currentRating, setCurrentRating] = useState(user.rating)
+    const [showReminderModal, setShowReminderModal] = useState(false)
+    const [reminderNotifs, setReminderNotifs] = useState([])
     
 
     const unreadCount = notifications.filter((n) =>!n.isRead).length
@@ -73,6 +75,27 @@ function DashboardPage() {
         .then((res) => setNotifications(res.data))
         .catch(() => {})
     }, [])
+
+    //Δειχνει modal με τις υπενθυμισεις ματς(μια φορα ανα λογκιν)
+    useEffect(() => {
+      if (notifications.length === 0) return
+      if (sessionStorage.getItem('reminderModalShown')) return
+
+      const now = new Date()
+      const reminders = notifications.filter(
+        (n) => 
+          !n.isRead &&
+        n.booking &&
+        (/ώρ/.test(n.message) || /αύριο/i.test(n.message)) &&
+        new Date(n.booking.startTime) > now
+      )
+
+      if (reminders.length > 0) {
+        setReminderNotifs(reminders)
+        setShowReminderModal(true)
+      }
+      sessionStorage.setItem('reminderModalShown', 'true')
+    }, [notifications])
 
     //Μετακινει το carousel(φωτογραφιες) αριστερα δεξια(με λουπα φωτογραφιων)
     const scrollGallery = (direction) => {
@@ -326,8 +349,18 @@ function DashboardPage() {
         >
           <div className="p-5 sm:p-8 pb-8 sm:pb-10 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
 
+            {/* Λογότυπο - μόνο tablet/desktop, αριστερή στήλη */}
+            <div className="order-1 flex-1 md:flex-1 relative flex justify-start">
+              <button
+                  onClick={() => window.location.reload()}
+                  className="cursor-pointer md:absolute md:left-0 md:top-1/2 md:-translate-y-1/2"
+              >
+                <img src={logo} alt="Elev8 Padel Club" className="h-18 sm:h-14 md:h-25 lg:h-30 w-auto object-contain" />
+              </button>
+            </div>
+
             {/* Bell + avatar - πάντα ορατά. Στο κινητό: πάνω γραμμή, τέρμα δεξιά. Στο tablet/desktop: δεξιά στήλη */}
-            <div className="order-1 md:order-3 w-full md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4">
+            <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4">
               <div className = "relative" ref = {notifRef}>
                 <button
                   onClick = {() => setNotifOpen((prev) => !prev)}
@@ -342,7 +375,7 @@ function DashboardPage() {
                 </button>
 
                 {notifOpen && (
-                  <div className = "absolute right-0 mt-2 w-80 bg-brand-surface rounded-lg shadow-lg overflow-hidden z-10">
+                  <div className = "fixed left-1/2 top-20 z-50 w-[calc(100vw-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg bg-brand-surface shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:z-10 sm:mt-2 sm:w-80 sm:translate-x-0">
                     <div className = "flex justify-between items-center px-4 py-3 border-b border-zinc-700">
                       <p className = "text-white text-sm font-semibold">Ειδοποιήσεις</p>
                       {unreadCount > 0 && (
@@ -428,16 +461,6 @@ function DashboardPage() {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Λογότυπο - μόνο tablet/desktop, αριστερή στήλη */}
-            <div className="order-2 md:order-1 hidden md:block md:flex-1 relative">
-              <button
-                  onClick={() => window.location.reload()}
-                  className="absolute left-0 top-1/2 -translate-y-1/2 cursor-pointer"
-              >
-                <img src={logo} alt="Elev8 Padel Club" className="h-15 lg:h-30 w-auto object-contain" />
-              </button>
             </div>
 
             {/* Κέντρο: κείμενο */}
@@ -605,7 +628,58 @@ function DashboardPage() {
                   </button>                    
                 </div>
               </div>
-        
+            
+            {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
+            {showReminderModal && (
+              <div  
+                onClick = {() => setShowReminderModal(false)}
+                className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 cursor-pointer"
+              >
+                <div
+                  onClick = {(e) => e.stopPropagation()}
+                  className = "w-full max-w-sm bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl shadow-lg shadow-black/40 cursor-default overflow-hidden"
+                >
+                  <div className = "flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+                    <div className = "flex items-center gap-2 text-brand-accent">
+                      <AlarmClockCheck size = {20} />
+                      <p className = "font-semibold text-white">Υπενθύμιση Ματς</p>
+                    </div>
+                    <button
+                      onClick = {() => setShowReminderModal(false)}
+                      className = "text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X size = {20} />
+                    </button>
+                  </div>
+                  <div className = "max-h-80 overflow-y-auto divide-y divide-zinc-800">
+                    {reminderNotifs.map((n) => (
+                      <div
+                        key = {n.id}
+                        onClick = {() => {
+                          setShowReminderModal(false)
+                          handleNotifClick(n)
+                        }}
+                        className = "px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
+                      >
+                        {n.booking?.court?.name && (
+                          <p className = "text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
+                        )}
+                        <p className = "text-slate-300 text-sm leading-snug">{n.message}</p>
+                        <p className = "text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick = {() => setShowReminderModal(false)}
+                    className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
+                  >
+                    Tο είδα
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}
             {lightboxImage && (
               <div  

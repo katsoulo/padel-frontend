@@ -177,7 +177,7 @@ function OpenMatchesPage() {
                     </Link>
                     <Link
                         to="/dashboard"
-                        className="hidden sm:block text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                        className="block text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
                     >
                         Πίσω στο Dashboard
                     </Link>
