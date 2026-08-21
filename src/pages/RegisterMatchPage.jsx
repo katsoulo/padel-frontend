@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ClipboardList, X, UserPlus, Trophy, ChevronLeft } from "lucide-react";
 import apiClient from "../api/client";
+import logo from "../assets/elev8-logo.png";
+
+const HERO_IMAGE = "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
 
 function RegisterMatchPage() {
     const navigate = useNavigate()
@@ -29,12 +33,9 @@ function RegisterMatchPage() {
         apiClient.get('/bookings/recent-for-owner').then((res) => setRecentBookings(res.data)).catch(() => {})
     }, [])
 
-
-
     const [restrictedPlayers, setRestrictedPlayers] = useState(null) // null = όλοι, αλλιώς array
 
     const pickRecentBooking = (booking) => {
-        //Αν ξανακλικάρουμε το ίδιο κουμπί, το αποεπιλέγουμε
         if (selectedBookingId === booking.id) {
             setSelectedBookingId(null)
             setCourtId('')
@@ -52,7 +53,6 @@ function RegisterMatchPage() {
         setTeam2Guests([])
 
         if (booking.matchRequest) {
-            //Ομαδα 1 = δημιουργος + οσοι εχουν team:1, Ομαδα 2 = οσοι εχουν team:2 - απευθειας απο τη βαση, χωρις εικασιες
             const team1Users = [
                 booking.matchRequest.creator,
                 ...booking.matchRequest.participants.filter((p) => p.team === 1).map((p) => p.user),
@@ -73,21 +73,16 @@ function RegisterMatchPage() {
         }
     }
 
-    //Βρισκουμε το επιλεγμενο γήπεδο για να ξέρουμε τον τυπο(PADEL/TENNIS)
     const selectedCourt = courts.find((c) => String(c.id) ===courtId)
 
     const isFlexibleTeamSize = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
     const teamSize = selectedCourt?.type === 'TENNIS' ? 1 : selectedCourt?.type === 'PADEL' ? 2 : null
 
-    //Συνολικος αριθμος παικτων ανα ομαδα (εγγεγραμμενοι + guests)
     const team1Count = team1PlayerIds.length + team1Guests.length
     const team2Count = team2PlayerIds.length + team2Guests.length
 
-    //Guests επιτρεπονται μονο σε φιλικα ματς
     const guestsAllowed = matchType === 'FRIENDLY'
 
-    //Προσθέτει/αφαιρει τον παικτη απο μια ομάδα οταν κλικαρουμε το checkbox tou
-    //Αν υπαρχει ηδη στην αλλη ομάδα τον αφαιρουμε απο εκει
     const toggleTeam1Player = (playerId) => {
         setTeam2PlayerIds((prev) => prev.filter((id) => id !== playerId))
         setTeam1PlayerIds((prev) =>
@@ -101,7 +96,6 @@ function RegisterMatchPage() {
         )
     }
 
-    //Προσθηκη guest παικτη (μονο ονομα, χωρις λογαριασμο) σε μια ομαδα
     const addGuestToTeam1 = () => {
         const name = guestNameInput1.trim()
         if (!name) return
@@ -124,7 +118,6 @@ function RegisterMatchPage() {
         setTeam2Guests((prev) => prev.filter((_, i) => i !== index))
     }
 
-    //Οταν αλλαζει σε COMPETITIVE, καθαριζουμε τους guests (δεν επιτρεπονται)
     const handleMatchTypeChange = (newType) => {
         setMatchType(newType)
         if (newType === 'COMPETITIVE') {
@@ -138,7 +131,6 @@ function RegisterMatchPage() {
         setError('')
         setSuccess('')
 
-        //Ελεγχος πριν στείλουμε τίποτα στο backend
         if (!courtId) {
              setError('Επίλεξε γήπεδο')
             return
@@ -177,7 +169,6 @@ function RegisterMatchPage() {
             ...team2Guests.map((name) => ({ guestName: name })),
         ]
 
-
         try {
             await apiClient.post('/matches/register', {
                 courtId: parseInt(courtId),
@@ -189,7 +180,6 @@ function RegisterMatchPage() {
                 team2Score: parseInt(team2Score),
             })
 
-            //Αφαιρουμε την κρατηση απο τη λιστα "Πρόσφατα ματς" αφου καταγραφηκε ηδη
             if (selectedBookingId) {
                 setRecentBookings((prev) => prev.filter((b) => b.id !== selectedBookingId))
             }
@@ -200,7 +190,6 @@ function RegisterMatchPage() {
                 : 'Το φιλικό ματς καταγράφηκε επιτυχώς!'
             )
     
-            //Καθαριζουμε τη φορμα για το επομενο ματς, χωρις να αλλαζουμε σελιδα
             setCourtId('')
             setTeam1PlayerIds([])
             setTeam2PlayerIds([])
@@ -218,83 +207,129 @@ function RegisterMatchPage() {
     }
 
     return (
-        <div className = "min-h-screen bg-brand-bg p-8 flex flex-col items-center">
-            <div className = "w-full max-w-lg">
-                <Link to = "/dashboard" className = "text-brand-accent block mb-6">Πίσω στο dashboard</Link>
+        <div className="min-h-screen bg-brand-bg">
+            {/* Hero band, ίδιο στυλ με το dashboard */}
+            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
+                <img
+                    src={HERO_IMAGE}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover"
+                />
+                {/* Σκουρο overlay για να ειναι πιο ομαλο στο φοντο της σελιδας */}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
-                <h1 className = "text-white text-xl font-bold mb-6">Καταγραφή Αποτελέσματος Ματς</h1>
-                {recentBookings.length > 0 && (
-                  <div className="bg-brand-surface p-4 rounded-lg mb-4">
-                        <p className="text-slate-400 text-sm mb-2">Πρόσφατα ματς (τελευταίες 48 ώρες):</p>
-                            <div className="flex flex-wrap gap-2">
-                                {recentBookings.map((b) => (
-                                    <button
-                                        key = {b.id}
-                                        onClick = {() => pickRecentBooking(b)}
-                                        className = {`text-sm px-3 py-1.5 rounded cursor-pointer ${
-                                            selectedBookingId === b.id
-                                                ? 'bg-brand-accent text-black font-semibold'
-                                                : 'bg-zinc-800 hover:bg-zinc-700 text-white'
-                                        }`}
-                                    >
-                                        {b.court.name} — {new Date(b.startTime).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
-                                    </button>
-                                ))}
-                            </div>
+                <div className="relative h-full p-10 md:p-8">
+                    <div className="absolute top-0.5 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
+                        <Link to="/dashboard">
+                            <img src={logo} alt="elev8" className="-ml-4 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                        </Link>
+                        <Link
+                            to="/dashboard"
+                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                        >
+                            <ChevronLeft size = {14} />
+                            Πίσω 
+                        </Link>
+                    </div>
+
+                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-10">
+                        <h1 className=" flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4 leading-tight">
+                            <ClipboardList className = "hidden sm:block text-brand-accent shrink-0 w-8 h-8 md:w-10 md:h-10" />
+                            Καταγραφή Αποτελέσματος Ματς
+                        </h1>
+                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-2">
+                            Κατάγραψε το σκορ ενός ολοκληρωμένου ματς
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div className="p-4 sm:p-8 pt-6 flex flex-col items-center">
+                <div className="w-full max-w-lg">
+
+                    {recentBookings.length > 0 && (
+                        <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl p-4 shadow-md shadow-black/20 mb-4">
+                        <p className="text-brand-accent text-xs font-semibold uppercase tracking-wide mb-2">
+                            Πρόσφατα ματς (τελευταίες 48 ώρες)
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            {recentBookings.map((b) => (
+                                <button
+                                    key={b.id}
+                                    onClick={() => pickRecentBooking(b)}
+                                    className={`text-sm px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                                        selectedBookingId === b.id
+                                            ? 'bg-brand-accent text-black font-semibold'
+                                            : 'bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700'
+                                    }`}
+                                >
+                                    {b.court.name} — {new Date(b.startTime).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
+                                </button>
+                            ))}
                         </div>
+                    </div>
                 )}
-                {success && <p className = "bg-green-900 text-green-300 p-3 rounded mb-4">{success}</p>}
-                {error && <p className = "text-red-400 mb-4">{error}</p>}
 
-                <form onSubmit = {handleSubmit} className = "bg-brand-surface p-6 rounded-lg">
-                    <label className = "text-slate-300 text-sm block mb-2">Τύπος Ματς</label>
-                    <div className = "grid grid-cols-2 gap-2 mb-4">
+                {success && (
+                    <p className="bg-brand-accent/10 border border-brand-accent/30 text-brand-accent p-3 rounded-lg mb-4 text-sm flex items-center gap-2">
+                        <Trophy size={16} /> {success}
+                    </p>
+                )}
+                {error && (
+                    <p className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-lg mb-4 text-sm">
+                        {error}
+                    </p>
+                )}
+
+                <form onSubmit={handleSubmit} className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl p-6 shadow-md shadow-black/20">
+                    <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">Τύπος Ματς</label>
+                    <div className="grid grid-cols-2 gap-2 mb-4">
                         <button
-                            type = "button"
-                            onClick = {() => handleMatchTypeChange('COMPETITIVE')}
-                            className = {`p-2 rounded font-semibold text-sm ${
+                            type="button"
+                            onClick={() => handleMatchTypeChange('COMPETITIVE')}
+                            className={`p-2 rounded-lg font-semibold text-sm transition-colors ${
                                 matchType === 'COMPETITIVE'
                                     ? 'bg-brand-accent text-black'
-                                    : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700 cursor-pointer'
+                                    : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700 cursor-pointer border border-zinc-700'
                             }`}
                         >
                             Ανταγωνιστικό
                         </button>
                         <button
-                            type = "button"
-                            onClick = {() => handleMatchTypeChange('FRIENDLY')}
-                            className = {`p-2 rounded font-semibold text-sm ${
+                            type="button"
+                            onClick={() => handleMatchTypeChange('FRIENDLY')}
+                            className={`p-2 rounded-lg font-semibold text-sm transition-colors ${
                                 matchType === 'FRIENDLY'
                                     ? 'bg-brand-accent text-black'
-                                    : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700 cursor-pointer'
+                                    : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700 cursor-pointer border border-zinc-700'
                             }`}
                         >
                             Φιλικό
                         </button>
                     </div>
-                    <p className = "text-slate-500 text-xs mb-4">
+                    <p className="text-slate-500 text-xs mb-4">
                         {matchType === 'COMPETITIVE'
                             ? 'Ενημερώνει το elo rating. Όλοι οι παίκτες πρέπει να είναι εγγεγραμμένοι χρήστες.'
                             : 'Δεν επηρεάζει το elo rating. Μπορείς να προσθέσεις και παίκτες χωρίς λογαριασμό (guests).'}
                     </p>
 
-                    <label className = "text-slate-300 text-sm block mb-2">Γήπεδο</label>
+                    <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">Γήπεδο</label>
                     <select
-                        value = {courtId}
-                        onChange = {(e) => {
+                        value={courtId}
+                        onChange={(e) => {
                             setCourtId(e.target.value)
-                            //Καθαριζει τις επιλογες ων παικτων οταν αλλαζει το γηπεδο
                             setTeam1PlayerIds([])
                             setTeam2PlayerIds([])
                             setTeam1Guests([])
                             setTeam2Guests([])
                         }}
-                        className = "w-full p-2 mb-4 rounded bg-zinc-800 text-white outline-none cursor-pointer"
+                        className="w-full p-2.5 mb-4 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none cursor-pointer focus:border-brand-accent/60 transition-colors"
                         required
                     >
-                        <option value = "">Eπιλέξτε Γήπεδο</option>
+                        <option value="">Eπιλέξτε Γήπεδο</option>
                         {courts.map((c) => (
-                            <option key = {c.id} value = {c.id} > {c.name} ({c.type})</option>
+                            <option key={c.id} value={c.id}>{c.name} ({c.type})</option>
                         ))}
                     </select>
 
@@ -306,19 +341,19 @@ function RegisterMatchPage() {
                         </p>
                     )}
 
-                    <div className = "grid grid-cols-2 gap-4 mb-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                         <div>
-                            <label className = "text-slate-300 text-sm block mb-2">
+                            <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">
                                 Ομαδα 1 ({team1Count}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
-                            <div className = "bg-zinc-800 rounded p-2 h-40 overflow-y-auto space-y-1 mb-2">
-                                {(restrictedPlayers || players).map ((p) => (
-                                    <label key = {p.id} className = "flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
+                            <div className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-2 h-40 overflow-y-auto space-y-1 mb-2">
+                                {(restrictedPlayers || players).map((p) => (
+                                    <label key={p.id} className="flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
-                                            type = "checkbox"
-                                            checked = {team1PlayerIds.includes(p.id)}
-                                            onChange = {() => toggleTeam1Player(p.id)}
-                                            className = "accent-lime-400"
+                                            type="checkbox"
+                                            checked={team1PlayerIds.includes(p.id)}
+                                            onChange={() => toggleTeam1Player(p.id)}
+                                            className="accent-lime-400"
                                         />
                                         {p.fullName} ({p.rating})    
                                     </label>
@@ -326,56 +361,56 @@ function RegisterMatchPage() {
                             </div>
 
                             {guestsAllowed && (
-                                <div className = "space-y-1">
+                                <div className="space-y-1">
                                     {team1Guests.map((name, i) => (
-                                        <div key = {i} className = "flex items-center justify-between bg-zinc-800 text-slate-300 text-sm px-2 py-1 rounded">
+                                        <div key={i} className="flex items-center justify-between bg-zinc-800 border border-zinc-700 text-slate-300 text-sm px-2 py-1 rounded-lg">
                                             <span>{name} (guest)</span>
                                             <button
-                                                type = "button"
-                                                onClick = {() => removeGuestFromTeam1(i)}
-                                                className = "text-red-400 hover:text-red-300 ml-2"
+                                                type="button"
+                                                onClick={() => removeGuestFromTeam1(i)}
+                                                className="text-red-400 hover:text-red-300 ml-2 cursor-pointer"
                                             >
-                                                ✕
+                                                <X size={14} />
                                             </button>
                                         </div>
                                     ))}
-                                    <div className = "flex gap-1">
+                                    <div className="flex gap-1">
                                         <input
-                                            type = "text"
-                                            placeholder = "Όνομα guest"
-                                            value = {guestNameInput1}
-                                            onChange = {(e) => setGuestNameInput1(e.target.value)}
-                                            onKeyDown = {(e) => {
+                                            type="text"
+                                            placeholder="Όνομα guest"
+                                            value={guestNameInput1}
+                                            onChange={(e) => setGuestNameInput1(e.target.value)}
+                                            onKeyDown={(e) => {
                                                 if (e.key === 'Enter') {
                                                     e.preventDefault()
                                                     addGuestToTeam1()
                                                 }
                                             }}
-                                            className = "flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm outline-none"
+                                            className="flex-1 p-1.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white text-sm outline-none focus:border-brand-accent/60 transition-colors"
                                         />
                                         <button
-                                            type = "button"
-                                            onClick = {addGuestToTeam1}
-                                            className = "bg-zinc-700 hover:bg-zinc-600 text-white text-sm px-3 rounded"
+                                            type="button"
+                                            onClick={addGuestToTeam1}
+                                            className="bg-brand-accent/10 hover:bg-brand-accent hover:text-black text-brand-accent text-sm px-3 rounded-lg cursor-pointer transition-colors flex items-center justify-center"
                                         >
-                                            +
+                                            <UserPlus size={14} />
                                         </button>
                                     </div>
                                 </div>
                             )}
                         </div>
                         <div>
-                            <label className = "text-slate-300 text-sm block mb-2">
+                            <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">
                                 Ομαδα 2 ({team2Count}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
-                            <div className = "bg-zinc-800 rounded p-2 h-40 overflow-y-auto space-y-1 mb-2">
-                                {(restrictedPlayers || players).map ((p) => (
-                                    <label key = {p.id} className = "flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
+                            <div className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-2 h-40 overflow-y-auto space-y-1 mb-2">
+                                {(restrictedPlayers || players).map((p) => (
+                                    <label key={p.id} className="flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
-                                            type = "checkbox"
-                                            checked = {team2PlayerIds.includes(p.id)}
-                                            onChange = {() => toggleTeam2Player(p.id)}
-                                            className = "accent-lime-400"
+                                            type="checkbox"
+                                            checked={team2PlayerIds.includes(p.id)}
+                                            onChange={() => toggleTeam2Player(p.id)}
+                                            className="accent-lime-400"
                                         />
                                         {p.fullName} ({p.rating})    
                                     </label>
@@ -383,78 +418,80 @@ function RegisterMatchPage() {
                             </div>
 
                             {guestsAllowed && (
-                                <div className = "space-y-1">
+                                <div className="space-y-1">
                                     {team2Guests.map((name, i) => (
-                                        <div key = {i} className = "flex items-center justify-between bg-zinc-800 text-slate-300 text-sm px-2 py-1 rounded">
+                                        <div key={i} className="flex items-center justify-between bg-zinc-800 border border-zinc-700 text-slate-300 text-sm px-2 py-1 rounded-lg">
                                             <span>{name} (guest)</span>
                                             <button
-                                                type = "button"
-                                                onClick = {() => removeGuestFromTeam2(i)}
-                                                className = "text-red-400 hover:text-red-300 ml-2"
+                                                type="button"
+                                                onClick={() => removeGuestFromTeam2(i)}
+                                                className="text-red-400 hover:text-red-300 ml-2 cursor-pointer"
                                             >
-                                                ✕
+                                                <X size={14} />
                                             </button>
                                         </div>
                                     ))}
-                                    <div className = "flex gap-1">
+                                    <div className="flex gap-1">
                                         <input
-                                            type = "text"
-                                            placeholder = "Όνομα guest"
-                                            value = {guestNameInput2}
-                                            onChange = {(e) => setGuestNameInput2(e.target.value)}
-                                            onKeyDown = {(e) => {
+                                            type="text"
+                                            placeholder="Όνομα guest"
+                                            value={guestNameInput2}
+                                            onChange={(e) => setGuestNameInput2(e.target.value)}
+                                            onKeyDown={(e) => {
                                                 if (e.key === 'Enter') {
                                                     e.preventDefault()
                                                     addGuestToTeam2()
                                                 }
                                             }}
-                                            className = "flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm outline-none"
+                                            className="flex-1 p-1.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white text-sm outline-none focus:border-brand-accent/60 transition-colors"
                                         />
                                         <button
-                                            type = "button"
-                                            onClick = {addGuestToTeam2}
-                                            className = "bg-zinc-700 hover:bg-zinc-600 text-white text-sm px-3 rounded"
+                                            type="button"
+                                            onClick={addGuestToTeam2}
+                                            className="bg-brand-accent/10 hover:bg-brand-accent hover:text-black text-brand-accent text-sm px-3 rounded-lg cursor-pointer transition-colors flex items-center justify-center"
                                         >
-                                            +
+                                            <UserPlus size={14} />
                                         </button>
                                     </div>
                                 </div>
                             )}
                         </div>
                     </div>
-                    <div className = "grid grid-cols-2 gap-4 mb-6">
+
+                    <div className="grid grid-cols-2 gap-4 mb-6">
                         <div>
-                            <label className = "text-slate-300 text-sm block mb-2">Σκορ Ομάδας 1</label>
-                            <input 
-                                type = "number"
-                                min = "0"
-                                value = {team1Score}
-                                onChange = {(e) => setTeam1Score(e.target.value)}
-                                className = "w-full p-2 rounded bg-zinc-800 text-white outline-none"
+                            <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">Σκορ Ομάδας 1</label>
+                            <input
+                                type="number"
+                                min="0"
+                                value={team1Score}
+                                onChange={(e) => setTeam1Score(e.target.value)}
+                                className="w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
                                 required
                             />
                         </div>
                         <div>
-                            <label className = "text-slate-300 text-sm block mb-2">Σκορ Ομάδας 2</label>
-                            <input 
-                                type = "number"
-                                min = "0"
-                                 value = {team2Score}
-                                onChange = {(e) => setTeam2Score(e.target.value)}
-                                className = "w-full p-2 rounded bg-zinc-800 text-white outline-none"
+                            <label className="text-brand-accent text-xs font-semibold uppercase tracking-wide block mb-2">Σκορ Ομάδας 2</label>
+                            <input
+                                type="number"
+                                min="0"
+                                value={team2Score}
+                                onChange={(e) => setTeam2Score(e.target.value)}
+                                className="w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
                                 required
                             />
                         </div>
                     </div>
-            
+
                     <button
-                         type = "submit"
-                        className = "w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold cursor-pointer"
+                        type="submit"
+                        className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black p-2.5 rounded-lg font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/40"
                     >
                         Καταγραφή Ματς
                     </button>
                 </form>
             </div>
+        </div>
         </div>
     )
 }

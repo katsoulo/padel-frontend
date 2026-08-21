@@ -14,6 +14,7 @@ import {
     Search,
     CheckCircle2,
     AlertCircle,
+    ChevronLeft,
 } from "lucide-react";
 
 // Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
@@ -125,7 +126,7 @@ function RequestMatchPage() {
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero img */}
-            <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden">
+            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
                 <img
                     src={HERO_IMAGE}
                     alt=""
@@ -135,24 +136,25 @@ function RequestMatchPage() {
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
-                <div className="relative h-full p-6 md:p-8">
-                    <div className="absolute top-3 sm:top-6 md:top-8 left-3 sm:left-6 md:left-8 right-3 sm:right-6 md:right-8 flex justify-between items-start">
+                <div className="relative h-full p-10 md:p-8">
+                    <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
                         <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                            <img src={logo} alt="elev8" className="-ml-2 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
                         </Link>
                         <Link
                             to="/dashboard"
-                            className="block text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
                         >
-                            Πίσω στο Dashboard
+                            <ChevronLeft size = {14} />
+                            Πίσω 
                         </Link>
                     </div>
 
-                    <div className="h-full flex-col flex items-center justify-center text-center">
+                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-0">
                         <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4">
                             Ζήτησε Ματς
                         </h1>
-                        <p className="text-slate-200 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
+                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
                             Βρες αντιπάλους ή συμπαίκτες για το επόμενό σου ματς
                         </p>
                     </div>

@@ -16,6 +16,7 @@ import MyCourtPage from './pages/MyCourtsPage';
 import AvailabilityPage from './pages/AvailabilityPage'
 import OpenMatchesPage from './pages/OpenMatchesPage'
 import BookingDetailPage from './pages/BookingDetailPage';
+import MyLeaguesPage from './pages/MyLeaguesPage';
 
 function App() {
   return (
@@ -66,6 +67,14 @@ function App() {
             <MyCourtBookingsPage />
           </ProtectedRoute>
         } 
+      />
+      <Route  
+        path = "/my-leagues"
+        element = {
+          <ProtectedRoute allowedRole = "OWNER">
+            <MyLeaguesPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path = "/booking-detail"

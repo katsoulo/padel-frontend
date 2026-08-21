@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Clock, Users, Check, LogOut } from "lucide-react";
+import { Plus, Clock, Users, Check, LogOut, ChevronLeft } from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png"
 
@@ -171,15 +171,16 @@ function OpenMatchesPage() {
             <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
             <div className="relative h-full p-6 md:p-8">
-                <div className="absolute top-3 sm:top-6 md:top-8 left-3 sm:left-6 md:left-8 right-3 sm:right-6 md:right-8 flex justify-between items-start">
+                <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
                     <Link to="/dashboard">
-                        <img src={logo} alt="elev8" className="h-18 sm:h-16 md:h-32 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                        <img src={logo} alt="elev8" className="-ml-2 sm:ml-0 h-20 sm:h-16 md:h-32 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
                     </Link>
                     <Link
                         to="/dashboard"
-                        className="block text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                        className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
                     >
-                        Πίσω στο Dashboard
+                        <ChevronLeft size = {14} />
+                        Πίσω 
                     </Link>
                 </div>
 

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, Plus, X } from "lucide-react";
+import { Trash2, Plus, X, ChevronLeft, CalendarClock } from "lucide-react";
+import logo from "../assets/elev8-logo.png";
+
+const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
 
 function MyCourtBookingsPage() {
     const [bookings, setBookings] = useState([])
@@ -139,24 +142,24 @@ function MyCourtBookingsPage() {
                 {player ? (
                     player.id ? (
                         <Link to={`/players/${player.id}`}>
-                            <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
+                            <div className= {`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-base sm:text-lg font-bold ${getAvatarColor(player.fullName)}`}>
                                 {getInitials(player.fullName)}
                             </div>
                         </Link>
                     ) : (
-                        <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
+                        <div className= {`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-base sm:text-lg font-bold ${getAvatarColor(player.fullName)}`}>
                             {getInitials(player.fullName)}
                         </div>
                     )
                 ) : (
                     <div
                         onClick={canOpen ? () => setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) : undefined}
-                        className={`w-14 h-14 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
+                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
                             ${canOpen
                                 ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
                                 : 'border-zinc-600 text-zinc-500'}`}
                     >
-                        <Plus size={20} />
+                        <Plus size={18} />
                     </div>
                 )}
                 {canRemove && (
@@ -170,7 +173,7 @@ function MyCourtBookingsPage() {
                     </button>
                 )}
             </div>
-            <span className="text-slate-300 text-sm truncate max-w-[100px] text-center">
+            <span className="text-slate-300 text-xs sm:text-sm truncate max-w-[80px] sm:max-w-[100px] text-center">
                 {player ? (
                     <>
                         <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
@@ -238,280 +241,318 @@ function MyCourtBookingsPage() {
 
 
 
-    return (
-        <div className = "min-h-screen bg-brand-bg p-8">
-            <div className = "flex justify-between items-center mb-8">
-                <h1 className = "text-2xl font-bold text-white">Κρατήσεις στα Γήπεδά μου</h1>
-                <Link to = "/dashboard" className="text-brand-accent">← Πίσω στο Dashboard</Link>
+            return (
+        <div className="min-h-screen bg-brand-bg">
+            {/* Hero band */}
+            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
+                <img
+                    src={HERO_IMAGE}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
+
+                <div className="relative h-full p-10 md:p-8">
+                    <div className="absolute top-1 sm:top-6 md:top-8 -left-1 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
+                        <Link to="/dashboard">
+                            <img src={logo} alt="elev8" className="-ml-4 -mt-1 sm:-ml-8 sm:-mt-5 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                        </Link>
+                        <Link
+                            to="/dashboard"
+                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                        >
+                            <ChevronLeft size={14} />
+                            Πίσω
+                        </Link>
+                    </div>
+
+                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-10">
+                        <h1 className="flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4 leading-tight">
+                            <CalendarClock className="hidden sm:block text-brand-accent shrink-0 w-8 h-8 md:w-10 md:h-10" />
+                            <span>Κρατήσεις στα Γήπεδά μου</span>
+                        </h1>
+                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
+                            Διαχειρίσου τις κρατήσεις και τα ματς σου
+                        </p>
+                    </div>
+                </div>
             </div>
 
-            {error && <p className = "text-red-400 mb-4"> {error}</p>}
-            
-            <input
-                type = "text"
-                value = {searchQuery}
-                onChange = {(e) => setSearchQuery(e.target.value)}
-                placeholder = "Αναζήτηση με γήπεδο, παίκτη ή email..."
-                className = "w-full p-2 mb-3 rounded bg-zinc-800 text-white text-sm placeholder-slate-500"
-            />
+            <div className="bg-brand-surface rounded-lg p-4 mb-6 space-y-4">
+                <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Αναζήτηση με γήπεδο, παίκτη ή email..."
+                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
+                />
 
-            <div className = "flex gap-2 mb-4 items-center">
-                <label className = "text-slate-400 text-sm">Από:</label>
-                <input
-                    type = "date"
-                    value = {dateFrom}
-                    onChange = {(e) => setDateFrom(e.target.value)}
-                    className = "p-1.5 rounded bg-zinc-800 text-white text-sm"
-                />
-                <label className = "text-slate-400 text-sm">Έως:</label>
-                <input
-                    type = "date"
-                    value = {dateTo}
-                    onChange = {(e) => setDateTo(e.target.value)}
-                    className = "p-1.5 rounded bg-zinc-800 text-white text-sm"
-                />
+                <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                        <label className="text-slate-400 text-xs font-medium">Από</label>
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            onChange={(e) => setDateFrom(e.target.value)}
+                            className="p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+                        />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <label className="text-slate-400 text-xs font-medium">Έως</label>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            onChange={(e) => setDateTo(e.target.value)}
+                            className="p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+                        />
+                    </div>
+                </div>
+
                 {(dateFrom || dateTo) && (
                     <button
-                        onClick = {() => { setDateFrom(''); setDateTo('') }}
-                        className = "text-slate-400 text-xs underline cursor-pointer"
+                        onClick={() => { setDateFrom(''); setDateTo('') }}
+                        className="text-slate-400 hover:text-white text-xs underline cursor-pointer"
                     >
-                        Καθαρισμός
+                        Καθαρισμός ημερομηνιών
                     </button>
                 )}
-            </div>
-            <div className = "flex gap-2 mb-4">
-                <button
-                    onClick = {() => setActiveTab('ready')}
-                    className = {`px-3 py-1.5 rounded text-sm font-semibold ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
-                >
-                    Έτοιμα ({ready.length})
-                </button>
-                <button
-                    onClick = {() => setActiveTab('pending')}
-                    className = {`px-3 py-1.5 rounded text-sm font-semibold ${activeTab === 'pending' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
-                >
-                    Εκκρεμή ({pending.length})
-                </button>
-                <button
-                    onClick = {() => setActiveTab('cancelled')}
-                    className = {`px-3 py-1.5 rounded text-sm font-semibold ${activeTab === 'cancelled' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
-                >
-                    Ακυρωμένα ({cancelled.length})
-                </button>
-                <button
-                    onClick = {() => setActiveTab('history')}
-                    className = {`px-3 py-1.5 rounded text-sm font-semibold ${activeTab === 'history' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 cursor-pointer'}`}
-                >
-                    Ιστορικό ({history.length})
-                </button>
-            </div>
+            
 
-            <div className = "space-y-3">
-                {visibleBookings.map((b) => {
-                    const isPastBooking = new Date(b.startTime) < now
-                    const showStatusLabel = true
+                <div className="flex gap-2.5 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <button
+                        onClick={() => setActiveTab('ready')}
+                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                    >
+                        Έτοιμα ({ready.length})
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('pending')}
+                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'pending' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                    >
+                        Εκκρεμή ({pending.length})
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('cancelled')}
+                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'cancelled' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                    >
+                        Ακυρωμένα ({cancelled.length})
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('history')}
+                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'history' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                    >
+                        Ιστορικό ({history.length})
+                    </button>
+                </div>
 
-                    const matchRequestSections = b.matchRequest && (() => {
-                        const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map((p) => p.user)].filter(Boolean)
-                        const avgRating = allCurrentPlayers.length > 0
-                            ? allCurrentPlayers.reduce((sum, p) => sum + (p.rating ?? 1000), 0) / allCurrentPlayers.length
-                            : 1000
-                        const RATING_RANGE = 100
-                        const availablePlayers = players.filter((p) =>
-                            p.id !== b.player?.id &&
-                            !b.matchRequest.participants.some((part) => part.user.id === p.id))
-                        const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
-                        const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
+                <div className="space-y-3">
+                    {visibleBookings.map((b) => {
+                        const isPastBooking = new Date(b.startTime) < now
+                        const showStatusLabel = true
 
-                        const totalSpots = b.matchRequest.playersNeeded + 1
-                        const ownTeamSize = getOwnTeamSize(b.court?.type)
-                        const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
-                        const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
-                        let slotsSection
+                        const matchRequestSections = b.matchRequest && (() => {
+                            const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map((p) => p.user)].filter(Boolean)
+                            const avgRating = allCurrentPlayers.length > 0
+                                ? allCurrentPlayers.reduce((sum, p) => sum + (p.rating ?? 1000), 0) / allCurrentPlayers.length
+                                : 1000
+                            const RATING_RANGE = 100
+                            const availablePlayers = players.filter((p) =>
+                                p.id !== b.player?.id &&
+                                !b.matchRequest.participants.some((part) => part.user.id === p.id))
+                            const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
+                            const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
 
-                        if (ownTeamSize === null) {
-                            const allPlayers = b.matchRequest.participants.map((p) => p.user)
-                            const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0) // -1 για τον booking.player που κρατάει μια θέση
-                            slotsSection = (
-                                <div className="flex items-center gap-3 flex-wrap justify-between w-full">
-                                    {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers))}
-                                    {Array.from({ length: emptyCount }).map((_, i) =>
-                                        renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
+                            const totalSpots = b.matchRequest.playersNeeded + 1
+                            const ownTeamSize = getOwnTeamSize(b.court?.type)
+                            const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
+                            const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
+                            let slotsSection
+
+                            if (ownTeamSize === null) {
+                                const allPlayers = b.matchRequest.participants.map((p) => p.user)
+                                const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0)
+                                slotsSection = (
+                                    <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-between w-full">
+                                        {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers))}
+                                        {Array.from({ length: emptyCount }).map((_, i) =>
+                                            renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
+                                        )}
+                                    </div>
+                                )
+                            } else {
+                                const team1Participants = b.matchRequest.participants.filter((p) => p.team === 1)
+                                const team2Participants = b.matchRequest.participants.filter((p) => p.team !== 1)
+
+                                const team1Players = [b.player, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                                const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
+
+                                const team2Players = team2Participants.map((p) => p.user)
+                                const team2TotalSpots = totalSpots - ownTeamSize
+                                const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
+
+                                slotsSection = (
+                                    <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8 md:gap-20 justify-center w-full">
+                                        <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                            <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Α</span>
+                                            <div className="flex items-center gap-3 sm:gap-4">
+                                                {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers))}
+                                                {Array.from({ length: team1Empty }).map((_, i) =>
+                                                    renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id, false)
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="w-24 h-px sm:w-px sm:h-28 bg-zinc-600 flex-shrink-0 sm:mt-5" />
+                                        <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                                            <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
+                                            <div className="flex items-center gap-3 sm:gap-4">
+                                                {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers))}
+                                                {Array.from({ length: team2Empty }).map((_, i) =>
+                                                    renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id, false)
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            }
+
+                            const infoSection = (
+                                <>
+                                    <p className="text-brand-accent text-sm sm:text-base font-semibold">
+                                        {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded - b.matchRequest.participants.length} παίκτες`}
+                                    </p>
+                                    <p className="text-slate-500 text-xs sm:text-sm mb-1">
+                                        {b.matchRequest.participants.length + 1}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
+                                    </p>
+                                </>
+                            )
+
+                            const teamsSection = (
+                                <div className="w-full flex flex-col">
+                                    {slotsSection}
+
+                                    {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
+                                        <div className="flex flex-wrap gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
+                                            <span className="text-slate-400 text-xs whitespace-nowrap">
+                                                {activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α:' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β:' : 'Παίκτης:'}
+                                            </span>
+                                            <select
+                                                value={selectedPlayer[b.matchRequest.id] || ''}
+                                                onChange={(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
+                                                className="flex-1 min-w-[140px] p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
+                                            >
+                                                <option value="">Επιλέξτε παίκτη</option>
+                                                {suggested.length > 0 && (
+                                                    <optgroup label="Κοντινό Elo">
+                                                        {suggested.map((p) => (
+                                                            <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
+                                                        ))}
+                                                    </optgroup>
+                                                )}
+                                                {others.length > 0 && (
+                                                    <optgroup label="Άλλοι παίκτες">
+                                                        {others.map((p) => (
+                                                            <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
+                                                        ))}
+                                                    </optgroup>
+                                                )}
+                                            </select>
+                                            <button
+                                                onClick={() => {
+                                                    const team = activeSlot[b.matchRequest.id]
+                                                    handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team)
+                                                }}
+                                                className="bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
+                                            >
+                                                Πρόσθεσε
+                                            </button>
+                                            <button
+                                                onClick={() => setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })}
+                                                className="text-slate-400 hover:text-white text-sm px-2 cursor-pointer"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                             )
-                        } else {
-                            const team1Participants = b.matchRequest.participants.filter((p) => p.team === 1)
-                            const team2Participants = b.matchRequest.participants.filter((p) => p.team !== 1)
 
-                            const team1Players = [b.player, ...team1Participants.map((p) => p.user)].filter(Boolean)
-                            const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
+                            return { infoSection, teamsSection }
+                        })()
 
-                            const team2Players = team2Participants.map((p) => p.user)
-                            const team2TotalSpots = totalSpots - ownTeamSize
-                            const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
-
-                            slotsSection = (
-                                <div className="flex items-center gap-20 flex-wrap justify-center w-full">
-                                    <div className="flex flex-col items-center gap-2 flex-shrink-0">
-                                        <span className="text-slate-400 text-sm font-semibold uppercase tracking-wide">Ομάδα Α</span>
-                                        <div className="flex items-center gap-4">
-                                            {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers))}
-                                            {Array.from({ length: team1Empty }).map((_, i) =>
-                                                renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id, false)
-                                            )}
-                                        </div>
+                        return (
+                            <div key={b.id} className="bg-brand-surface p-4 rounded-lg flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
+                                <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
+                                        {b.matchRequest && (
+                                            <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded ${
+                                                b.matchRequest.isFriendlyMatchRequest
+                                                    ? 'bg-zinc-700 text-slate-300'
+                                                    : 'bg-brand-accent/20 text-brand-accent'
+                                            }`}>
+                                                {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                            </span>
+                                        )}
                                     </div>
-                                    <div className="w-px h-28 bg-zinc-600 flex-shrink-0 mt-5" />
-                                    <div className="flex flex-col items-center gap-2 flex-shrink-0">
-                                        <span className="text-slate-400 text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
-                                        <div className="flex items-center gap-4">
-                                            {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers))}
-                                            {Array.from({ length: team2Empty }).map((_, i) =>
-                                                renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id, false)
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            )
-                        }
-
-                        const infoSection = (
-                            <>
-                                <p className="text-brand-accent text-base font-semibold">
-                                    {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded - b.matchRequest.participants.length} παίκτες`}
-                                </p>
-                                <p className="text-slate-500 text-sm mb-1">
-                                    {b.matchRequest.participants.length + 1}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
-                                </p>
-                            </>
-                        )
-
-                        const teamsSection = (
-                            <div className = "w-full flex flex-col">
-                                {slotsSection}
-
-                                {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
-                                    <div className="flex gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
-                                        <span className="text-slate-400 text-xs whitespace-nowrap">
-                                            {activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α:' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β:' : 'Παίκτης:'}
-                                        </span>
-                                        <select
-                                            value={selectedPlayer[b.matchRequest.id] || ''}
-                                            onChange={(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
-                                            className="flex-1 p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
-                                        >
-                                            <option value="">Επιλέξτε παίκτη</option>
-                                            {suggested.length > 0 && (
-                                                <optgroup label="Κοντινό Elo">
-                                                    {suggested.map((p) => (
-                                                        <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                    ))}
-                                                </optgroup>
-                                            )}
-                                            {others.length > 0 && (
-                                                <optgroup label="Άλλοι παίκτες">
-                                                    {others.map((p) => (
-                                                        <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                    ))}
-                                                </optgroup>
-                                            )}
-                                        </select>
-                                        <button
-                                            onClick={() => {
-                                                const team = activeSlot[b.matchRequest.id]
-                                                handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team)
-                                            }}
-                                            className="bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
-                                        >
-                                            Πρόσθεσε
-                                        </button>
-                                        <button
-                                            onClick={() => setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })}
-                                            className="text-slate-400 hover:text-white text-sm px-2 cursor-pointer"
-                                        >
-                                            ✕
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        )
-
-                        return { infoSection, teamsSection }
-                    })()
-
-                    return (
-                        <div key = {b.id} className = "bg-brand-surface p-4 rounded-lg flex justify-between items-center gap-4">
-                            <div>
-                                <div className = "flex items-center gap-2">
-                                    <h2 className = "text-white font-semibold text-lg"> {b.court?.name} </h2>
-                                    {b.matchRequest && (
-                                        <span className = {`text-sm font-semibold px-2 py-0.5 rounded ${
-                                            b.matchRequest.isFriendlyMatchRequest
-                                                ? 'bg-zinc-700 text-slate-300'
-                                                : 'bg-brand-accent/20 text-brand-accent'
-                                        }`}>
-                                            {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
-                                        </span>
+                                    <p className="text-slate-400 text-sm sm:text-base">
+                                        {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
+                                    </p>
+                                    <p className="text-slate-400 text-sm sm:text-base">
+                                        Παίκτης:{' '}
+                                        <Link to={`/players/${b.player?.id}`} className="text-brand-accent hover:underline">
+                                            {b.player?.fullName}
+                                        </Link>
+                                    </p>
+                                    <p className="text-slate-500 text-xs sm:text-sm">
+                                        {' '}({b.player?.email})
+                                    </p>
+                                    {showStatusLabel && (
+                                        <p className={`text-sm sm:text-base ${statusColor[b.status]}`}>{(isPastBooking ? historyStatusLabel : statusLabel)[b.status] || b.status}</p>
                                     )}
-                                </div>    
-                                <p className = "text-slate-400 text-base">
-                                    {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
-                                </p>
-                                <p className = "text-slate-400 text-base">
-                                    Παίκτης: {' '}
-                                    <Link to = {`/players/${b.player?.id}`} className = "text-brand-accent hover:underline">
-                                        {b.player?.fullName} 
-                                    </Link>
-                                </p>
-                                <p className = "text-slate-500 text-sm">
-                                    {' '}({b.player?.email})
-                                </p>
-                                {showStatusLabel && (
-                                    <p className = {`text-base ${statusColor[b.status]}`} > {(isPastBooking ? historyStatusLabel : statusLabel) [b.status] || b.status}</p>
-                                )}
+                                    {matchRequestSections && (
+                                        <div className="mt-2 pt-2 border-t border-zinc-800">
+                                            {matchRequestSections.infoSection}
+                                        </div>
+                                    )}
+                                </div>
+
                                 {matchRequestSections && (
-                                    <div className="mt-2 pt-2 border-t border-zinc-800">
-                                        {matchRequestSections.infoSection}
+                                    <div className="flex-1 flex justify-center overflow-x-auto">
+                                        {matchRequestSections.teamsSection}
                                     </div>
                                 )}
+
+                                {!isPastBooking && b.status === 'CONFIRMED' && (
+                                    <button
+                                        onClick={() => handleCancel(b.id)}
+                                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer flex-shrink-0 w-full lg:w-auto"
+                                    >
+                                        Ακύρωση
+                                    </button>
+                                )}
+                                {isPastBooking && b.status === 'CANCELLED' && (
+                                    <button
+                                        onClick={() => handleDelete(b.id)}
+                                        className="bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer flex-shrink-0 self-end lg:self-auto"
+                                        title="Διαγραφή"
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                )}
                             </div>
+                        )
+                    })}
+                </div>
 
-                            {matchRequestSections && (
-                                <div className="flex-1 flex justify-center">
-                                    {matchRequestSections.teamsSection}
-                                </div>
-                            )}
-
-                            {!isPastBooking && b.status === 'CONFIRMED' && (
-                                <button
-                                    onClick = {() => handleCancel(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer flex-shrink-0"
-                                >
-                                    Ακύρωση
-                                </button>
-                            )}
-                            {isPastBooking && b.status === 'CANCELLED' && (
-                                <button
-                                    onClick = {() => handleDelete(b.id)}
-                                    className = "bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer flex-shrink-0"
-                                    title = "Διαγραφή"
-                                >
-                                    <Trash2 size = {16} />
-                                </button>
-                            )}
-                        </div>
-                    )    
-                })}
+                {visibleBookings.length === 0 && !error && (
+                    <p className="text-slate-400 text-sm sm:text-base">
+                        {hasActiveFilters
+                            ? 'Δεν βρέθηκαν κρατήσεις που να ταιριάζουν με τα φίλτρα'
+                            : (isHistoryTab ? 'Δεν υπάρχουν παλαιότερες κρατήσεις.' : 'Δεν υπάρχουν  κρατήσεις σε αυτή τη κατηγορία.')}
+                    </p>
+                )}
             </div>
-
-            {visibleBookings.length === 0 && !error && (
-                <p className="text-slate-400">
-                    {hasActiveFilters
-                        ? 'Δεν βρέθηκαν κρατήσεις που να ταιριάζουν με τα φίλτρα'
-                        : (isHistoryTab ? 'Δεν υπάρχουν παλαιότερες κρατήσεις.' : 'Δεν υπάρχουν  κρατήσεις σε αυτή τη κατηγορία.')}
-                </p>
-            )}
         </div>
     )
 }

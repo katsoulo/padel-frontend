@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
-        MapPin, Swords, UserPlus, Users, CalendarDays, Building2, ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, Plus,ChartSpline} from "lucide-react";
+        MapPin, Swords, UserPlus, Users, CalendarDays, Building2, ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, Plus,ChartSpline, Medal} from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png";
 
@@ -335,6 +335,7 @@ function DashboardPage() {
       {to: '/my-court-bookings', icon: Building2, label: 'Κρατήσεις στα γήπεδα μου'},
       {to: '/matches/register', icon: ClipboardList, label: 'Καταγραφή Ματς'},
       {to: '/my-courts', icon: MapPin, label: 'Tα γήπεδά μου'},
+      {to: '/my-leagues', icon: Medal, label: 'Τα Πρωταθλήματά μου'},
     ]
 
     const actions = user.role === 'PLAYER' ? playerAction: (user.role === 'OWNER' ? ownerActions: [])
@@ -345,17 +346,17 @@ function DashboardPage() {
         {/* Hero band μεφωτο γηπεδου */}
         <div 
           className="relative bg-cover bg-center"
-          style={{backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(10,10,10,0.92)), url(${HERO_IMAGE})`}}
+          style={{backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55), rgba(10,10,10,0.98)), url(${HERO_IMAGE})`}}
         >
-          <div className="p-5 sm:p-8 pb-8 sm:pb-10 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
+          <div className="p-1 sm:p-8 pb-8 sm:pb-10 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
 
-            {/* Λογότυπο - μόνο tablet/desktop, αριστερή στήλη */}
+            {/* Λογότυπο - αριστερή στήλη */}
             <div className="order-1 flex-1 md:flex-1 relative flex justify-start">
               <button
                   onClick={() => window.location.reload()}
                   className="cursor-pointer md:absolute md:left-0 md:top-1/2 md:-translate-y-1/2"
               >
-                <img src={logo} alt="Elev8 Padel Club" className="h-18 sm:h-14 md:h-25 lg:h-30 w-auto object-contain" />
+                <img src={logo} alt="Elev8 Padel Club" className="-ml-5 sm:ml-0 h-22 sm:h-14 md:h-25 lg:h-30 w-auto object-contain" />
               </button>
             </div>
 
@@ -364,7 +365,7 @@ function DashboardPage() {
               <div className = "relative" ref = {notifRef}>
                 <button
                   onClick = {() => setNotifOpen((prev) => !prev)}
-                  className = "relative w-11 h-11 flex items-center justify-center text-slate-300 hover:text-brand-accent cursor-pointer"
+                  className = "relative w-11 h-11 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
                 >
                   <Bell size = {40} />
                   {unreadCount > 0 && (
@@ -465,7 +466,7 @@ function DashboardPage() {
 
             {/* Κέντρο: κείμενο */}
             <div className="order-3 md:order-2 w-full md:w-auto flex flex-col items-center text-center">
-              <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white">
+              <h1 className="text-2xl sm:text-3xl md:text-3xl lg:text-4xl font-bold text-white">
                 Καλώς ήρθες, {user.fullName} {/*<span className="text-brand-accent">({user.role})</span>*/}
               </h1>
               <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
