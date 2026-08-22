@@ -481,65 +481,82 @@ function MyCourtBookingsPage() {
                         })()
 
                         return (
-                            <div key={b.id} className="bg-brand-surface p-4 rounded-lg flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
-                                <div>
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                        <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
-                                        {b.matchRequest && (
-                                            <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded ${
-                                                b.matchRequest.isFriendlyMatchRequest
-                                                    ? 'bg-zinc-700 text-slate-300'
-                                                    : 'bg-brand-accent/20 text-brand-accent'
-                                            }`}>
-                                                {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
-                                            </span>
+                            <div 
+                                key={b.id} 
+                                className="group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                            >
+                                {/*Status accent bar */}
+                                <div className = {`absolute left-0 top-0 bottom-0 w-1 ${
+                                    b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
+                                }`}
+                                 />
+                                <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col lg:flex-row lg:justify-between lg:items-centermgap-4">
+                                    <div>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
+                                            {b.matchRequest && (
+                                                <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-full border ${
+                                                    b.matchRequest.isFriendlyMatchRequest
+                                                        ? 'bg-zinc-700 text-slate-300 border-white/10'
+                                                        : 'bg-brand-accent/10 text-brand-accent border-brand-accent/20'
+                                                }`}>
+                                                    {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-slate-400 text-sm sm:text-base mt-1">
+                                            {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
+                                        </p>
+                                        <p className="text-slate-400 text-sm sm:text-base">
+                                            Παίκτης:{' '}
+                                            <Link to={`/players/${b.player?.id}`} className="text-brand-accent hover:underline">
+                                                {b.player?.fullName}
+                                            </Link>
+                                        </p>
+                                        <p className="text-slate-500 text-xs sm:text-sm">
+                                            {' '}({b.player?.email})
+                                        </p>
+                                        {showStatusLabel && (
+                                            <div className =  "flex items-center gap-1.5 mt-1">
+                                                <span className = {`w-1.5 h-1.5 rounded-full ${
+                                                    b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
+                                                }`} />
+                                                <p className ={`text-sm sm:text-base font-medium ${statusColor[b.status]}`}>
+                                                    {(isPastBooking ? historyStatusLabel : statusLabel)[b.status] || b.status}
+                                                </p>
+                                            </div>
+                                        )}
+                                        {matchRequestSections && (
+                                            <div className="mt-2 pt-2 border-t border-zinc-800">
+                                                {matchRequestSections.infoSection}
+                                            </div>
                                         )}
                                     </div>
-                                    <p className="text-slate-400 text-sm sm:text-base">
-                                        {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
-                                    </p>
-                                    <p className="text-slate-400 text-sm sm:text-base">
-                                        Παίκτης:{' '}
-                                        <Link to={`/players/${b.player?.id}`} className="text-brand-accent hover:underline">
-                                            {b.player?.fullName}
-                                        </Link>
-                                    </p>
-                                    <p className="text-slate-500 text-xs sm:text-sm">
-                                        {' '}({b.player?.email})
-                                    </p>
-                                    {showStatusLabel && (
-                                        <p className={`text-sm sm:text-base ${statusColor[b.status]}`}>{(isPastBooking ? historyStatusLabel : statusLabel)[b.status] || b.status}</p>
-                                    )}
+
                                     {matchRequestSections && (
-                                        <div className="mt-2 pt-2 border-t border-zinc-800">
-                                            {matchRequestSections.infoSection}
+                                        <div className="flex-1 flex justify-center overflow-x-auto mb-6">
+                                            {matchRequestSections.teamsSection}
                                         </div>
                                     )}
+
+                                    {!isPastBooking && b.status === 'CONFIRMED' && (
+                                        <button
+                                            onClick={() => handleCancel(b.id)}
+                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-300 hover:text-white border border-white/10 hover:border-brand-accent px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer flex-shrink-0 w-full lg:w-auto self-stretch lg:self-center"
+                                        >
+                                            Ακύρωση
+                                        </button>
+                                    )}
+                                    {isPastBooking && b.status === 'CANCELLED' && (
+                                        <button
+                                            onClick={() => handleDelete(b.id)}
+                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-400 hover:text-white border border-transparent hover:border-brand-accent p-2.5 rounded-lg transition-colors cursor-pointer felx-shrink-0 self-end lg:self-center"
+                                            title="Διαγραφή"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    )}
                                 </div>
-
-                                {matchRequestSections && (
-                                    <div className="flex-1 flex justify-center overflow-x-auto">
-                                        {matchRequestSections.teamsSection}
-                                    </div>
-                                )}
-
-                                {!isPastBooking && b.status === 'CONFIRMED' && (
-                                    <button
-                                        onClick={() => handleCancel(b.id)}
-                                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm cursor-pointer flex-shrink-0 w-full lg:w-auto"
-                                    >
-                                        Ακύρωση
-                                    </button>
-                                )}
-                                {isPastBooking && b.status === 'CANCELLED' && (
-                                    <button
-                                        onClick={() => handleDelete(b.id)}
-                                        className="bg-red-600 hover:bg-red-700 text-white p-2 rounded cursor-pointer flex-shrink-0 self-end lg:self-auto"
-                                        title="Διαγραφή"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                )}
                             </div>
                         )
                     })}
