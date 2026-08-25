@@ -1,7 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
-        MapPin, Swords, UserPlus, Users, CalendarDays, Building2, ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, Plus,ChartSpline, Medal} from "lucide-react";
+        MapPin, Swords, UserPlus, Users, CalendarDays, Building2, 
+        ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, 
+        Plus,ChartSpline, Medal, PhoneCall} from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png";
 
@@ -332,6 +334,7 @@ function DashboardPage() {
     ]
 
     const ownerActions = [
+      {to: '/bookings/new', icon: PhoneCall, label: 'Νέα Κράτηση'},
       {to: '/my-court-bookings', icon: Building2, label: 'Κρατήσεις στα γήπεδα μου'},
       {to: '/matches/register', icon: ClipboardList, label: 'Καταγραφή Ματς'},
       {to: '/my-courts', icon: MapPin, label: 'Tα γήπεδά μου'},

@@ -224,15 +224,17 @@ function MyCourtBookingsPage() {
             if (bookingDate > to) return false
         }
 
-        if (searchQuery.trim()) {
+       if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase()
             const matches = 
                 b.court?.name?.toLowerCase().includes(q)  ||
                 b.player?.fullName?.toLowerCase().includes(q) ||
-                b.player?.email?.toLowerCase().includes(q)
+                b.player?.email?.toLowerCase().includes(q) ||
+                b.guestName?.toLowerCase().includes(q) ||
+                b.guestPhone?.toLowerCase().includes(q)
             if (!matches) return (false)
         }
-
+        
         return true
     })
 
@@ -284,7 +286,7 @@ function MyCourtBookingsPage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Αναζήτηση με γήπεδο, παίκτη ή email..."
+                    placeholder="Αναζήτηση με γήπεδο, παίκτη, τηλέφωνο ή email..."
                     className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
                 />
 
@@ -507,12 +509,31 @@ function MyCourtBookingsPage() {
                                         <p className="text-slate-400 text-sm sm:text-base mt-1">
                                             {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
                                         </p>
-                                        <p className="text-slate-400 text-sm sm:text-base">
-                                            Παίκτης:{' '}
-                                            <Link to={`/players/${b.player?.id}`} className="text-brand-accent hover:underline">
-                                                {b.player?.fullName}
-                                            </Link>
-                                        </p>
+                                        {b.player ? (
+                                            <>
+                                                <p className="text-slate-400 text-sm sm:text-base">
+                                                    Παίκτης:{' '}
+                                                    <Link to={`/players/${b.player.id}`} className="text-brand-accent hover:underline">
+                                                        {b.player.fullName}
+                                                    </Link>
+                                                </p>
+                                                <p className="text-slate-500 text-xs sm:text-sm">
+                                                    {' '}({b.player.email})
+                                                </p>
+                                            </>
+                                        ) : b.guestName ? (
+                                            <>
+                                                <p className="text-slate-400 text-sm sm:text-base">
+                                                    Πελάτης: <span className="text-brand-accent">{b.guestName}</span>
+                                                    <span className="text-slate-500 text-xs ml-1.5">(τηλεφωνική)</span>
+                                                </p>
+                                                {b.guestPhone && (
+                                                    <p className="text-slate-500 text-xs sm:text-sm">
+                                                        {' '}({b.guestPhone})
+                                                    </p>
+                                                )}
+                                            </>
+                                        ) : null}
                                         <p className="text-slate-500 text-xs sm:text-sm">
                                             {' '}({b.player?.email})
                                         </p>

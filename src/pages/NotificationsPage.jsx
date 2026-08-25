@@ -10,8 +10,7 @@ import logo from "../assets/elev8-logo.png";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
-// Χαρτογράφηση τύπου ειδοποίησης -> icon / χρώμα / ετικέτα φίλτρου
-// Πρέπει να ταιριάζει ακριβώς με το enum NotificationType στο schema.prisma
+//τύπος ειδοποίησης icon/χρώμα/ετικέτα φίλτρου
 const NOTIFICATION_TYPES = {
     JOIN_REQUEST: {
         label: 'Αιτήματα Παικτών', icon: UserPlus,

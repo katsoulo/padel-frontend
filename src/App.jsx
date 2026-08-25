@@ -13,6 +13,7 @@ import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import RegisterMatchPage from './pages/RegisterMatchPage';
 import MyCourtPage from './pages/MyCourtsPage';
+import CreateBookingPage from "./pages/CreateBookingPage";
 import AvailabilityPage from './pages/AvailabilityPage'
 import OpenMatchesPage from './pages/OpenMatchesPage'
 import BookingDetailPage from './pages/BookingDetailPage';
@@ -68,6 +69,14 @@ function App() {
             <MyCourtBookingsPage />
           </ProtectedRoute>
         } 
+      />
+      <Route  
+        path = "/bookings/new"
+        element = {
+          <ProtectedRoute allowedRole = "OWNER">
+            <CreateBookingPage />
+          </ProtectedRoute>
+        }
       />
       <Route  
         path = "/my-leagues"
