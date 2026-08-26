@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Plus, Clock, Users, Check, LogOut, ChevronLeft } from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png"
+import Avatar from "../components/Avatar";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -121,14 +122,10 @@ function OpenMatchesPage() {
             {player ? (
                 player.id ? (
                     <Link to={`/players/${player.id}`}>
-                        <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
-                            {getInitials(player.fullName)}
-                        </div>
+                        <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-12 h-12 sm:w-16 sm:h-16" textSize="text-base sm:text-lg" />
                     </Link>
                 ) : (
-                    <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ${getAvatarColor(player.fullName)}`}>
-                        {getInitials(player.fullName)}
-                    </div>
+                    <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
                 )
             ) : (
                 <div

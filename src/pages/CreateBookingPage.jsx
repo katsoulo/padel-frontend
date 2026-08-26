@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
 import { ChevronLeft, PhoneCall, Search, X, Check } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
+import Avatar from "../components/Avatar";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -20,8 +21,8 @@ function CreateBookingPage() {
     const [startTime, setStartTime] = useState('')
     const [duration, setDuration] = useState('60')
 
-    // Τρόπος καταχώρησης πελάτη: registered user ή ελεύθερο όνομα (τηλεφωνική κράτηση χωρίς λογαριασμό)
-    const [customerMode, setCustomerMode] = useState('registered') // 'registered' | 'guest'
+    //registered user ή ελεύθερο όνομα (τηλεφωνική κράτηση χωρίς λογαριασμό)
+    const [customerMode, setCustomerMode] = useState('registered') // 'registered' || 'guest'
     const [playerSearch, setPlayerSearch] = useState('')
     const [selectedPlayer, setSelectedPlayer] = useState(null)
     const [guestName, setGuestName] = useState('')
@@ -264,9 +265,7 @@ function CreateBookingPage() {
                                 {selectedPlayer ? (
                                     <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-zinc-800 border border-brand-accent/30">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-9 h-9 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center text-sm font-bold flex-shrink-0">
-                                                {getInitials(selectedPlayer.fullName)}
-                                            </div>
+                                            <Avatar name={selectedPlayer.fullName} avatarUrl={selectedPlayer.avatarUrl} size="w-9 h-9" />
                                             <div>
                                                 <p className="text-white text-sm font-medium">{selectedPlayer.fullName}</p>
                                                 <p className="text-slate-500 text-xs">{selectedPlayer.email}</p>
@@ -299,9 +298,7 @@ function CreateBookingPage() {
                                                         onClick={() => { setSelectedPlayer(p); setPlayerSearch('') }}
                                                         className="w-full flex items-center gap-3 px-3 py-2.5 bg-zinc-800 hover:bg-zinc-700 cursor-pointer text-left transition-colors"
                                                     >
-                                                        <div className="w-8 h-8 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center text-xs font-bold flex-shrink-0">
-                                                            {getInitials(p.fullName)}
-                                                        </div>
+                                                        <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-8 h-8" textSize="text-xs" />
                                                         <div className="min-w-0">
                                                             <p className="text-white text-sm truncate">{p.fullName}</p>
                                                             <p className="text-slate-500 text-xs truncate">{p.email}</p>

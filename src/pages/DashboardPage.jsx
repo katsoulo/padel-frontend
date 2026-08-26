@@ -5,6 +5,7 @@ import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
         ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, 
         Plus,ChartSpline, Medal, PhoneCall} from "lucide-react";
 import apiClient from "../api/client";
+import Avatar from "../components/Avatar";
 import logo from "../assets/elev8-logo.png";
 
 
@@ -32,7 +33,7 @@ function DashboardPage() {
     const menuRef = useRef(null)
     const notifRef = useRef(null)
     const galleryRef = useRef(null)
-    const [lightboxImage, setLightboxImage] = useState(null)
+    const [lightboxIndex, setLightboxIndex] = useState(null)
     const [nextMatch, setNextMatch] = useState(null)
     const [nextOpenMatch, setNextOpenMatch] = useState(null)
     const [stats, setStats] = useState(null)
@@ -81,22 +82,30 @@ function DashboardPage() {
     //Δειχνει modal με τις υπενθυμισεις ματς(μια φορα ανα λογκιν)
     useEffect(() => {
       if (notifications.length === 0) return
-      if (sessionStorage.getItem('reminderModalShown')) return
 
       const now = new Date()
       const reminders = notifications.filter(
         (n) => 
           !n.isRead &&
-        n.booking &&
-        (/ώρ/.test(n.message) || /αύριο/i.test(n.message)) &&
-        new Date(n.booking.startTime) > now
-      )
+          n.booking &&
+          (/ώρ/.test(n.message) || /αύριο/i.test(n.message)) &&
+          new Date(n.booking.startTime) > now
+        )
 
-      if (reminders.length > 0) {
-        setReminderNotifs(reminders)
-        setShowReminderModal(true)
-      }
-      sessionStorage.setItem('reminderModalShown', 'true')
+        if (reminders.length === 0) return
+
+        const shownIds = JSON.parse(sessionStorage.getItem('shownReminderIds') || '[]')
+        const newReminders = reminders.filter((n) => !shownIds.includes(n.id))
+        
+        if (newReminders.length > 0) {
+          setReminderNotifs(newReminders)
+          setShowReminderModal(true)
+          sessionStorage.setItem(
+            'shownReminderIds',
+            JSON.stringify([...shownIds, ...newReminders.map((n) => n.id)])
+          )
+        }
+        
     }, [notifications])
 
     //Μετακινει το carousel(φωτογραφιες) αριστερα δεξια(με λουπα φωτογραφιων)
@@ -125,12 +134,15 @@ function DashboardPage() {
 
     //Κλεινει το lightbox(κλικ σε φωτογραφια) με το κουμπι Esc
     useEffect (() => {
-      const handleEscape = (e) => {
-        if (e.key === 'Escape') setLightboxImage(null)
+      const handleKeyDown = (e) => {
+        if (lightboxIndex === null) return
+        if (e.key === 'Escape') setLightboxIndex(null)
+        if (e.key === 'ArrowRight') showNextImage()
+        if (e.key === 'ArrowLeft') showPrevImage()
       }
-      document.addEventListener('keydown', handleEscape)
-      return () => document.removeEventListener('keydown', handleEscape)
-    },[])
+      document.addEventListener('keydown', handleKeyDown)
+      return () => document.removeEventListener('keydown', handleKeyDown)
+    },[lightboxIndex])
 
     //Φερνει το επόμενο ματς το πιο οντινο ατς μςς ανοιχτη θεση και τα στατιστικα του παικτη(μονο για ρολο PLAYER)
     useEffect(() => {
@@ -181,9 +193,7 @@ function DashboardPage() {
       return (
         <div key = {key} className = "flex flex-col items-center gap-1 flex-shrink-0">
           {player ? (
-            <div className = {`w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full flex items-center justify-center text-white text-xs sm:text-sm font-bold ${getAvatarColor(player.fullName)}`}>
-              {getInitials(player.fullName)}
-            </div>
+            <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14" textSize="text-xs sm:text-sm" />
           ) : (
             <div className = "w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
               <Plus size = {14} />
@@ -313,7 +323,7 @@ function DashboardPage() {
     //Δειχνουμε μονο τις 5 πιο πρόσφατες στο dropdown
     const recentNotifications = notifications.slice(0, 5)
 
-    //Αction card αντικατασταση για τα κουμπια
+    //Αction card αντικατασταση απο κουμπια
     const ActionCard = ({to, icon: Icon, label}) => (
       <Link 
         to = {to}
@@ -343,6 +353,13 @@ function DashboardPage() {
 
     const actions = user.role === 'PLAYER' ? playerAction: (user.role === 'OWNER' ? ownerActions: [])
     
+    //Πηγαίνει στην επόμενη/προηγούμενη φωτογραφία μέσα στο lightbox, με κυκλική περιήγηση
+    const showNextImage = () => {
+        setLightboxIndex((prev) => (prev + 1) % GALLERY_IMAGES.length)
+    }
+    const showPrevImage = () => {
+        setLightboxIndex((prev) => (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length)
+    }
 
     return (
       <div className="min-h-screen bg-brand-bg">
@@ -435,9 +452,9 @@ function DashboardPage() {
               <div className = "relative" ref = {menuRef}>
                 <button
                   onClick = {() => setMenuOpen((prev) => !prev)} 
-                  className = "w-11 h-11 rounded-full bg-brand-accent text-black font-bold text-base flex items-center justify-center cursor-pointer hover:bg-brand-accent-hover"
+                  className = "cursor-pointer hover:opacity-80 transition-opacity"
                 >
-                  {getInitials(user.fullName)} 
+                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-11 h-11" textSize="text-base" />
                 </button>
 
                 {menuOpen && (
@@ -608,9 +625,9 @@ function DashboardPage() {
                     ref = {galleryRef}
                     className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
                   >
-                    {GALLERY_IMAGES.map((src) => (
+                    {GALLERY_IMAGES.map((src, index) => (
                       <div key = {src} 
-                        onClick = {() => setLightboxImage(src)}
+                        onClick = {() => setLightboxIndex(index)}
                         className="flex-shrink-0 w-[85%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
                       >
                         <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
@@ -675,34 +692,60 @@ function DashboardPage() {
                   </div>
 
                   <button
-                    onClick = {() => setShowReminderModal(false)}
-                    className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
+                      onClick = {() => {
+                          reminderNotifs.forEach((n) => {
+                              apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
+                          })
+                          setNotifications((prev) =>
+                              prev.map((x) =>
+                                  reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
+                              )
+                          )
+                          setShowReminderModal(false)
+                      }}
+                      className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
                   >
-                    Tο είδα
+                      Tο είδα
                   </button>
                 </div>
               </div>
             )}
 
             {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}
-            {lightboxImage && (
-              <div  
-                onClick = {() => setLightboxImage(null)}
-                className = "fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-8 cursor-pointer"
-              >
-                <button
-                  onClick = {() => setLightboxImage(null)}
-                  className = "absolute top-2 right-6 text-white hover:text-brand-accent cursor-pointer"
+            {/*Lightbox μεγενθυμενη φωτο - κλεινει με κλικ εξω/Χ/Esc, navigation με βελη ή κλικ */}
+            {lightboxIndex !== null && (
+                <div  
+                    onClick = {() => setLightboxIndex(null)}
+                    className = "fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-8 cursor-pointer"
                 >
-                  <X size = {32} />
-                </button>
-                <img  
-                  src = {lightboxImage}
-                  alt = "Elev8 Padel Club"
-                  onClick = {(e) => e.stopPropagation()}
-                  className = "max-w-full max-h-full rounded-xl object-contain"
-                />
-              </div>
+                    <button
+                        onClick = {() => setLightboxIndex(null)}
+                        className = "absolute top-2 right-6 text-white hover:text-brand-accent cursor-pointer"
+                    >
+                        <X size = {32} />
+                    </button>
+
+                    <button
+                        onClick = {(e) => { e.stopPropagation(); showPrevImage() }}
+                        className = "absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
+                    >
+                        <ChevronLeft size = {20} />
+                    </button>
+
+                    <img  
+                        src = {GALLERY_IMAGES[lightboxIndex]}
+                        alt = "Elev8 Padel Club"
+                        onClick = {(e) => e.stopPropagation()}
+                        className = "max-w-full max-h-full rounded-xl object-contain"
+                    />
+
+                    <button
+                        onClick = {(e) => { e.stopPropagation(); showNextImage() }}
+                        className = "absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
+                    >
+                        <ChevronRight size = {20} />
+                    </button>
+                </div>
             )}
         </div>
       </div>

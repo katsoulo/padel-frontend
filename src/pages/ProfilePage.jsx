@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import apiClient from "../api/client";
+import { Pencil, Check, X as XIcon, Camera, Lock } from "lucide-react";
 
 function ProfilePage() {
     const {id} = useParams()
@@ -17,6 +18,28 @@ function ProfilePage() {
     const navigate =useNavigate()
     const [activeTab, setActiveTab] = useState('COMPETITIVE')
 
+    //Επεξεργασία ονοματεπώνυμου/τηλεφώνου (μόνο για το δικό μου προφίλ)
+    const [isEditing, setIsEditing] = useState(false)
+    const [editFullName, setEditFullName] = useState('')
+    const [editPhone, setEditPhone] = useState('')
+    const [savingProfile, setSavingProfile] = useState(false)
+    const [profileError, setProfileError] = useState('')
+
+    //Avatar upload
+    const [avatarFile, setAvatarFile] = useState(null)
+    const [avatarPreview, setAvatarPreview] = useState(null)
+    const [uploadingAvatar, setUploadingAvatar] = useState(false)
+    const [avatarError, setAvatarError] = useState('')
+
+    //Αλλαγή κωδικού
+    const [showPasswordForm, setShowPasswordForm] = useState(false)
+    const [currentPassword, setCurrentPassword] = useState('')
+    const [newPassword, setNewPassword] = useState('')
+    const [confirmPassword, setConfirmPassword] = useState('')
+    const [passwordError, setPasswordError] = useState('')
+    const [passwordSuccess, setPasswordSuccess] = useState('')
+    const [changingPassword, setChangingPassword] = useState(false)
+
     useEffect (() => {
         setLoading(true)
         Promise.all ([
@@ -31,6 +54,8 @@ function ProfilePage() {
                     (a, b) => new Date(b.match.playedAt) - new Date(a.match.playedAt)
                 )
                 setMatches(sorted)
+                setEditFullName(userRes.data.fullName)
+                setEditPhone(loggedInUser.phone || '')
             })
             .catch(() => setError(' Δεν ηταν δυνατη η φόρτωση του προφίλ'))
             .finally(() => setLoading(false))
@@ -41,6 +66,134 @@ function ProfilePage() {
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit', hour12: false,
         })
+    }
+
+    //Πλήρες URL της avatar εικόνας (αποθηκεύεται relative path στη βάση)
+    const getAvatarFullUrl = (avatarUrl) => {
+        if (!avatarUrl) return null
+        return `${apiClient.defaults.baseURL}${avatarUrl}`
+    }
+
+    const getInitials = (name) => {
+        if (!name) return '?'
+        return name.split(' ').filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 2).join('')
+    }
+
+    //--- Επεξεργασία ονόματος/τηλεφώνου ---
+    const startEditing = () => {
+        setEditFullName(player.fullName)
+        setEditPhone(loggedInUser.phone || '')
+        setProfileError('')
+        setIsEditing(true)
+    }
+
+    const cancelEditing = () => {
+        setIsEditing(false)
+        setProfileError('')
+    }
+
+    const saveProfile = async () => {
+        setProfileError('')
+        if (!editFullName.trim()) {
+            setProfileError('Το όνομα δεν μπορεί να είναι κενό')
+            return
+        }
+
+        setSavingProfile(true)
+        try {
+            const res = await apiClient.patch('/users/me', {
+                fullName: editFullName.trim(),
+                phone: editPhone.trim(),
+            })
+
+            setPlayer((prev) => ({ ...prev, fullName: res.data.fullName }))
+
+            //Ενημέρωση localStorage ώστε να ενημερωθεί άμεσα παντού στο app
+            const updatedLocalUser = { ...loggedInUser, fullName: res.data.fullName, phone: res.data.phone }
+            localStorage.setItem('user', JSON.stringify(updatedLocalUser))
+
+            setIsEditing(false)
+        } catch (err) {
+            setProfileError(err.response?.data?.message || 'Σφάλμα κατά την ενημέρωση προφίλ')
+        } finally {
+            setSavingProfile(false)
+        }
+    }
+
+    //--- Avatar upload ---
+    const handleAvatarSelect = (e) => {
+        const file = e.target.files[0]
+        if (!file) return
+        setAvatarFile(file)
+        setAvatarPreview(URL.createObjectURL(file))
+        setAvatarError('')
+    }
+
+    const cancelAvatarSelection = () => {
+        setAvatarFile(null)
+        setAvatarPreview(null)
+        setAvatarError('')
+    }
+
+    const handleAvatarUpload = async () => {
+        if (!avatarFile) return
+        setAvatarError('')
+        setUploadingAvatar(true)
+        try {
+            const formData = new FormData()
+            formData.append('avatar', avatarFile)
+
+            const res = await apiClient.post('/users/me/avatar', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            })
+
+            setPlayer((prev) => ({ ...prev, avatarUrl: res.data.avatarUrl }))
+            const updatedLocalUser = { ...loggedInUser, avatarUrl: res.data.avatarUrl }
+            localStorage.setItem('user', JSON.stringify(updatedLocalUser))
+
+            setAvatarFile(null)
+            setAvatarPreview(null)
+        } catch (err) {
+            setAvatarError(err.response?.data?.message || 'Σφάλμα κατά το ανέβασμα εικόνας')
+        } finally {
+            setUploadingAvatar(false)
+        }
+    }
+
+    //--- Αλλαγή κωδικού ---
+    const handlePasswordChange = async (e) => {
+        e.preventDefault()
+        setPasswordError('')
+        setPasswordSuccess('')
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            setPasswordError('Συμπλήρωσε όλα τα πεδία')
+            return
+        }
+        if (newPassword !== confirmPassword) {
+            setPasswordError('Οι νέοι κωδικοί δεν ταιριάζουν')
+            return
+        }
+        if (newPassword.length < 8) {
+            setPasswordError('Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες')
+            return
+        }
+
+        setChangingPassword(true)
+        try {
+            await apiClient.patch('/auth/change-password', {
+                currentPassword, newPassword, confirmPassword,
+            })
+            setPasswordSuccess('Ο κωδικός ενημερώθηκε επιτυχώς!')
+            setCurrentPassword('')
+            setNewPassword('')
+            setConfirmPassword('')
+            setTimeout(() => { setShowPasswordForm(false); setPasswordSuccess('') }, 1500)
+        } catch (err) {
+            setPasswordError(err.response?.data?.message || 'Σφάλμα κατά την αλλαγή κωδικού')
+        } finally {
+            setChangingPassword(false)
+        }
     }
 
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
@@ -69,10 +222,180 @@ function ProfilePage() {
 
             {/*Βασικά στοιχεία*/}
             <div className = "bg-brand-surface p-6 rounded-lg mb-6">
-                <h2 className = "text-white text-xl font-semibold">{player.fullName}</h2>
-                {isOwnProfile && <p className = "text-slate-400 text-sm">{loggedInUser.email}</p>}
-                <p className = "text-brand-accent text-sm mt-1">Ρόλος: {player.role}</p>
+
+                {/*Avatar - μόνο στο δικό μου προφίλ επιτρέπεται upload */}
+                {isOwnProfile && (
+                    <div className = "flex items-center gap-4 mb-4">
+                        <div className = "relative">
+                            {avatarPreview || player.avatarUrl ? (
+                                <img
+                                    src = {avatarPreview || getAvatarFullUrl(player.avatarUrl)}
+                                    alt = "Avatar"
+                                    className = "w-20 h-20 rounded-full object-cover"
+                                />
+                            ) : (
+                                <div className = "w-20 h-20 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center text-2xl font-bold">
+                                    {getInitials(player.fullName)}
+                                </div>
+                            )}
+                            <label className = "absolute -bottom-1 -right-1 bg-brand-accent text-black rounded-full p-1.5 cursor-pointer hover:bg-brand-accent-hover">
+                                <Camera size = {14} />
+                                <input
+                                    type = "file"
+                                    accept = "image/jpeg,image/png,image/webp"
+                                    onChange = {handleAvatarSelect}
+                                    className = "hidden"
+                                />
+                            </label>
+                        </div>
+
+                        {avatarFile && (
+                            <div className = "flex flex-col gap-1">
+                                <button
+                                    onClick = {handleAvatarUpload}
+                                    disabled = {uploadingAvatar}
+                                    className = "text-sm bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-50 text-black font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
+                                >
+                                    {uploadingAvatar ? 'Ανέβασμα...' : 'Αποθήκευση φωτογραφίας'}
+                                </button>
+                                <button
+                                    onClick = {cancelAvatarSelection}
+                                    disabled = {uploadingAvatar}
+                                    className = "text-xs text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                    Ακύρωση
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+                {avatarError && <p className = "text-red-400 text-sm mb-3">{avatarError}</p>}
+
+                {isEditing ? (
+                    <div className = "space-y-3">
+                        <div>
+                            <label className = "text-slate-400 text-xs block mb-1">Ονοματεπώνυμο</label>
+                            <input
+                                type = "text"
+                                value = {editFullName}
+                                onChange = {(e) => setEditFullName(e.target.value)}
+                                className = "w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
+                            />
+                        </div>
+                        <div>
+                            <label className = "text-slate-400 text-xs block mb-1">Τηλέφωνο</label>
+                            <input
+                                type = "tel"
+                                value = {editPhone}
+                                onChange = {(e) => setEditPhone(e.target.value)}
+                                placeholder = "π.χ. 6912345678"
+                                className = "w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
+                            />
+                        </div>
+
+                        {profileError && (
+                            <p className = "text-red-400 text-sm">{profileError}</p>
+                        )}
+
+                        <div className = "flex gap-2">
+                            <button
+                                onClick = {saveProfile}
+                                disabled = {savingProfile}
+                                className = "flex items-center gap-1.5 bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-50 text-black font-semibold px-4 py-2 rounded-lg cursor-pointer transition-colors"
+                            >
+                                <Check size = {16} />
+                                {savingProfile ? 'Αποθήκευση...' : 'Αποθήκευση'}
+                            </button>
+                            <button
+                                onClick = {cancelEditing}
+                                disabled = {savingProfile}
+                                className = "flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-slate-300 px-4 py-2 rounded-lg cursor-pointer transition-colors"
+                            >
+                                <XIcon size = {16} />
+                                Ακύρωση
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className = "flex justify-between items-start">
+                        <div>
+                            <h2 className = "text-white text-xl font-semibold">{player.fullName}</h2>
+                            {isOwnProfile && <p className = "text-slate-400 text-sm">{loggedInUser.email}</p>}
+                            {isOwnProfile && (
+                                <p className = "text-slate-400 text-sm">
+                                    {loggedInUser.phone || <span className = "text-slate-500 italic">Δεν έχει οριστεί τηλέφωνο</span>}
+                                </p>
+                            )}
+                            <p className = "text-brand-accent text-sm mt-1">Ρόλος: {player.role}</p>
+                        </div>
+                        {isOwnProfile && (
+                            <button
+                                onClick = {startEditing}
+                                className = "flex items-center gap-1.5 text-slate-400 hover:text-brand-accent text-sm cursor-pointer transition-colors"
+                            >
+                                <Pencil size = {14} />
+                                Επεξεργασία
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
+
+            {/*Αλλαγή κωδικού - μόνο στο δικό μου προφίλ*/}
+            {isOwnProfile && (
+                <div className = "bg-brand-surface p-6 rounded-lg mb-6">
+                    <button
+                        onClick = {() => setShowPasswordForm((prev) => !prev)}
+                        className = "flex items-center gap-2 text-slate-300 hover:text-brand-accent text-sm font-semibold cursor-pointer"
+                    >
+                        <Lock size = {16} />
+                        Αλλαγή Κωδικού
+                    </button>
+
+                    {showPasswordForm && (
+                        <form onSubmit = {handlePasswordChange} className = "mt-4 space-y-3 max-w-sm">
+                            <div>
+                                <label className = "text-slate-400 text-xs block mb-1">Τρέχων κωδικός</label>
+                                <input
+                                    type = "password"
+                                    value = {currentPassword}
+                                    onChange = {(e) => setCurrentPassword(e.target.value)}
+                                    className = "w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
+                                />
+                            </div>
+                            <div>
+                                <label className = "text-slate-400 text-xs block mb-1">Νέος κωδικός</label>
+                                <input
+                                    type = "password"
+                                    value = {newPassword}
+                                    onChange = {(e) => setNewPassword(e.target.value)}
+                                    className = "w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
+                                />
+                            </div>
+                            <div>
+                                <label className = "text-slate-400 text-xs block mb-1">Επιβεβαίωση νέου κωδικού</label>
+                                <input
+                                    type = "password"
+                                    value = {confirmPassword}
+                                    onChange = {(e) => setConfirmPassword(e.target.value)}
+                                    className = "w-full p-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-white outline-none focus:border-brand-accent/60 transition-colors"
+                                />
+                            </div>
+
+                            {passwordError && <p className = "text-red-400 text-sm">{passwordError}</p>}
+                            {passwordSuccess && <p className = "text-brand-accent text-sm">{passwordSuccess}</p>}
+
+                            <button
+                                type = "submit"
+                                disabled = {changingPassword}
+                                className = "bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-50 text-black font-semibold px-4 py-2 rounded-lg cursor-pointer transition-colors"
+                            >
+                                {changingPassword ? 'Ενημέρωση...' : 'Αλλαγή Κωδικού'}
+                            </button>
+                        </form>
+                    )}
+                </div>
+            )}
 
             {/*Στατιστικα*/}
             {stats && (

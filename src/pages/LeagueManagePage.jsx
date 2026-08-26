@@ -101,7 +101,7 @@ function LeagueManagePage() {
 
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center">
-                <h1 className="text-4xl sm:text-4xl font-bold text-white">{league?.name || "..."}</h1>
+                <h1 className="text-3xl sm:text-4xl font-bold text-white">{league?.name || "..."}</h1>
                 {league?.sportType && (
                   <span className="text-brand-accent text-base sm:sm font-semibold uppercase tracking-wide">{league.sportType}</span>
                 )}

@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 import AvailabilityModal from "./AvailabilityModal";
 
-const HERO_IMAGE = "https://scontent.fath3-3.fna.fbcdn.net/v/t39.30808-6/472775349_633876762401224_7612740653958062313_n.jpg?stp=dst-jpg_tt6&cstp=mx1053x1226&ctp=s1053x1226&_nc_cat=105&ccb=1-7&_nc_sid=cc71e4&_nc_ohc=YzWER4l0IwAQ7kNvwGE0974&_nc_oc=AdoSxGrVjayZe3DtVmrNRMPQJPHwmx5aEaKz2PP475IJbjZxW3ZmkdZTGlWbPle2X8BJtqRbbBipouTRCzPQoBgK&_nc_zt=23&_nc_ht=scontent.fath3-3.fna&_nc_gid=nXu553nWrpu5FSRW104PLg&_nc_ss=7b2a8&oh=00_AQGhdH7KPicbgpkAS7NJj0D_0ZRB-6PCgiknA36YPtcQxA&oe=6A8CCBC8";
+const HERO_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsN4YNzux0jy6_HR7mwLS5XVyHjzyzuOr-AvgrzMlbpXpLbWECgSqdDPM&s=10";
 
 const COURT_IMAGES = {
     "padel court 1": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQiMeCenStJI4p9D_jaV7i3U5JfR06Dlfuxp0rR_th4jQ&s=10",

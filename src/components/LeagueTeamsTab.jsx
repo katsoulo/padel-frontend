@@ -174,8 +174,8 @@ function TeamModal({ leagueId, team, onClose, onSaved }) {
           <p className="text-slate-400 text-xs">Φόρτωση καπετάνιων...</p>
         ) : (
           <>
-            <CaptainSearchInput label="Καπετάνιος 1 — προαιρετικό" value={captain1} onChange={setCaptain1} />
-            <CaptainSearchInput label="Καπετάνιος 2 — προαιρετικό" value={captain2} onChange={setCaptain2} />
+            <CaptainSearchInput label="Παικτης 1 " value={captain1} onChange={setCaptain1} />
+            <CaptainSearchInput label="Παικτης 2 " value={captain2} onChange={setCaptain2} />
           </>
         )}
 

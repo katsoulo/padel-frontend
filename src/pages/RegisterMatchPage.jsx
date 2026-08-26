@@ -65,11 +65,21 @@ function RegisterMatchPage() {
             setTeam1PlayerIds(team1Users.map((p) => p.id))
             setTeam2PlayerIds(team2Users.map((p) => p.id))
             setRestrictedPlayers([...team1Users, ...team2Users])
-        } else {
+        } else if (booking.player) {
+            // Registered player - κανονική ροή όπως πριν
             const actualPlayers = [booking.player]
             setTeam1PlayerIds([])
             setTeam2PlayerIds([])
             setRestrictedPlayers(actualPlayers)
+        } else {
+            // Guest booking (τηλεφωνική, χωρίς λογαριασμό) - δεν υπάρχει registered player
+            setTeam1PlayerIds([])
+            setTeam2PlayerIds([])
+            setRestrictedPlayers([]) // κανείς registered player δεν είναι "κλειδωμένος"
+            if (booking.guestName) {
+                setTeam1Guests([booking.guestName]) // προσυμπλήρωση του guest name στην Ομάδα 1
+            }
+            setMatchType('FRIENDLY') // guests επιτρέπονται μόνο σε φιλικά ματς
         }
     }
 
@@ -347,7 +357,7 @@ function RegisterMatchPage() {
                                 Ομαδα 1 ({team1Count}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
                             <div className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-2 h-40 overflow-y-auto space-y-1 mb-2">
-                                {(restrictedPlayers || players).map((p) => (
+                                {(restrictedPlayers || players).filter(Boolean).map((p) => (
                                     <label key={p.id} className="flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
                                             type="checkbox"
@@ -404,7 +414,7 @@ function RegisterMatchPage() {
                                 Ομαδα 2 ({team2Count}{!isFlexibleTeamSize && `/${teamSize}`})
                             </label>
                             <div className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-2 h-40 overflow-y-auto space-y-1 mb-2">
-                                {(restrictedPlayers || players).map((p) => (
+                                {(restrictedPlayers || players).filter(Boolean).map((p) => (
                                     <label key={p.id} className="flex items-center gap-2 text-white text-sm p-1 rounded hover:bg-zinc-700 cursor-pointer">
                                         <input
                                             type="checkbox"

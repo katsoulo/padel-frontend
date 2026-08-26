@@ -3,6 +3,7 @@ import { ChevronLeft, Plus, Clock, User, LogOut, Trophy } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 import apiClient from "../api/client";
 import { useState, useEffect } from "react";
+import Avatar from "../components/Avatar";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -211,14 +212,10 @@ function BookingDetailPage() {
                                 {player ? (
                                     player.id ? (
                                         <Link to={`/players/${player.id}`}>
-                                            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-sm sm:text-base font-bold ${getAvatarColor(player.fullName)}`}>
-                                                {getInitials(player.fullName)}
-                                            </div>
+                                            <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
                                         </Link>
                                     ) : (
-                                        <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-sm sm:text-base font-bold ${getAvatarColor(player.fullName)}`}>
-                                            {getInitials(player.fullName)}
-                                        </div>
+                                        <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
                                     )
                                 ) : (
                                     <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
@@ -336,9 +333,7 @@ function BookingDetailPage() {
                                     const content = (
                                         <div className = "py-3 flex items-center justify-between gap-2">
                                             <div className = "flex items-center gap-2.5">
-                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold ${getAvatarColor(player?.fullName)}`}>
-                                                    {getInitials(player?.fullName)}
-                                                </div>
+                                                <Avatar name={player?.fullName} avatarUrl={player?.avatarUrl} size="w-8 h-8" textSize="text-xs" />
                                                 <span className="text-slate-200 font-medium text-sm">
                                                     {player?.fullName}
                                                 </span>
