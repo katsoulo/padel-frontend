@@ -240,7 +240,7 @@ function MyCourtBookingsPage() {
 
 
 
-            return (
+    return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero band */}
             <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
@@ -284,10 +284,10 @@ function MyCourtBookingsPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Αναζήτηση με γήπεδο, παίκτη, τηλέφωνο ή email..."
-                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
+                    className="relative z-10 w-full p-3 rounded-lg bg-zinc-800 text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
                 />
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="relative z-10 grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1">
                         <label className="text-slate-400 text-xs font-medium">Από</label>
                         <input
@@ -318,7 +318,7 @@ function MyCourtBookingsPage() {
                 )}
             
 
-                <div className="flex gap-2.5 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+                <div className="relative z-10 flex gap-2.5 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
                     <button
                         onClick={() => setActiveTab('ready')}
                         className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}

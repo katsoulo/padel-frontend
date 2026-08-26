@@ -1,11 +1,6 @@
 //Κεντρικο axios instance για επικοινωνια με το backend
 import axios from "axios";
 
-//const apiClient = axios.create({
-//    baseURL: "http://localhost:3000",
-//    withCredentials: true, 
-//});
-
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://192.168.1.3:3000',
   withCredentials: true,
@@ -19,5 +14,30 @@ apiClient.interceptors.request.use((config) => {
     }
     return config;
 })
+
+//Interceptor για το global loading state (συνδεεται απο το App.jsx)
+let loadingHandlers = null;
+
+export function attachLoadingInterceptors(startRequest, endRequest) {
+  // Αν εχει ηδη συνδεθει (π.χ. λογω React StrictMode double-render), δεν το ξανακανουμε
+  if (loadingHandlers) return;
+  loadingHandlers = { startRequest, endRequest };
+
+  apiClient.interceptors.request.use((config) => {
+    startRequest();
+    return config;
+  }, (error) => {
+    endRequest();
+    return Promise.reject(error);
+  });
+
+  apiClient.interceptors.response.use((response) => {
+    endRequest();
+    return response;
+  }, (error) => {
+    endRequest();
+    return Promise.reject(error);
+  });
+}
 
 export default apiClient;

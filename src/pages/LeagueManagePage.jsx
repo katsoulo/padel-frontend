@@ -111,7 +111,7 @@ function LeagueManagePage() {
         </div>
         
         {/* Content container με padding ώστε να μην κολλάνε τα στοιχεία στις άκρες */}
-      <div className="px-4 sm:px-6 md:px-8">
+      <div className="relative z-10 px-4 sm:px-6 md:px-8">
         {/* Tabs */}
         <div className="flex gap-5 justify-center border-b border-zinc-800 mt-6 mb-5 overflow-x-auto">
           {visibleTabs.map((t) => (

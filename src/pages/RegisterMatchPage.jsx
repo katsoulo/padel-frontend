@@ -255,7 +255,7 @@ function RegisterMatchPage() {
                 </div>
             </div>
 
-            <div className="p-4 sm:p-8 pt-6 flex flex-col items-center">
+            <div className="relative z-10 p-4 sm:p-8 pt-6 flex flex-col items-center">
                 <div className="w-full max-w-lg">
 
                     {recentBookings.length > 0 && (

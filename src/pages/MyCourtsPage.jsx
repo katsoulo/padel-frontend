@@ -106,7 +106,7 @@ function MyCourtPage() {
             {error && <p className = "text-red-400 mb-4">{error}</p>}
 
             {/*Φορμα δημιουργια γηπέδου*/}        
-            <form onSubmit = {handleCreate} className = "bg-brand-surface p-6 rounded-lg mb-8">
+            <form onSubmit = {handleCreate} className = "relative z-10 bg-brand-surface p-6 rounded-lg mb-8">
                 <h2 className = "text-white font-semibold mb-4">Νεο Γήπεδο</h2>
                 <div className = "grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">       
                     <input  
@@ -146,7 +146,7 @@ function MyCourtPage() {
             </form>
 
             {/*Λιστα με ποια γηπεδα υπαρχουν*/}
-            <div className = "space-y-3">
+            <div className = "space-y-3 relative z-10">
                 {courts.map((court) => (
                     <div key = {court.id} className = "bg-brand-surface p-4 rounded-lg">
                         {editingId === court.id ? (
@@ -156,7 +156,7 @@ function MyCourtPage() {
                                     type = "text"
                                     value = {editName}
                                     onChange = {(e) => setEditName(e.target.value)}
-                                    className = "p-2 rounded bg-zinc-800 text-ehite outline-none"
+                                    className = "p-2 rounded bg-zinc-800 text-white outline-none"
                                 />
                                 <select
                                     value = {editType}
@@ -192,7 +192,7 @@ function MyCourtPage() {
                                 <>
                                     <button 
                                         onClick = {() => handleUpdate(court.id)}
-                                        className = "bg-brand-accent hover:bg-zinc-600 text-white px-3 py-1.5 rounded text-sm"
+                                        className = "bg-brand-accent hover:bg-zinc-600 text-black px-3 py-1.5 rounded text-sm"
                                     >
                                         Αποθήκευση
                                     </button>

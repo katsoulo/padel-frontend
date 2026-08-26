@@ -142,7 +142,7 @@ function CreateBookingPage() {
                 </div>
             </div>
 
-            <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+            <div className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 py-8">
 
                 {error && (
                     <div className="mb-4 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">

@@ -163,9 +163,9 @@ function BookingDetailPage() {
                 <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
                 <div className="relative h-full p-6 md:p-8">
-                    <div className="absolute top-3 sm:top-6 md:top-8 left-3 sm:left-6 md:left-8 right-6 md:right-8 flex justify-between items-start">
+                    <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 md:right-8 flex justify-between items-start">
                         <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                            <img src={logo} alt="elev8" className="-ml-4 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
                         </Link>
                         <button
                             onClick = {() => navigate(-1)}
@@ -185,8 +185,8 @@ function BookingDetailPage() {
             </div>
 
             {/* Περιεχόμενο */}
-            <div className="p-3 sm:p-8 flex flex-col items-center">
-                <div className="w-full max-w-5xl"> {/*ΑΛΛΑΓΗ 1ηmax-w-lg σε max-w-5xl*/}
+            <div className="relative z-10 p-3 sm:p-8 flex flex-col items-center">
+                <div className="w-full max-w-5xl"> 
 
                     {/* Βασικα στοιχεια γηπεδου/ωρας */}
                     <div className="bg-brand-surface border border-zinc-800 ring-1   ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg mb-4 text-center flex flex-col items-center">

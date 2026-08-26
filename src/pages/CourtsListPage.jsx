@@ -77,7 +77,7 @@ function CourtsListPage() {
                 </div>
             </div>
 
-            <div className = "max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+            <div className = "relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pb-16">
 
                 {error && <p className = "text-red-400 mb-4">{error}</p>}
 

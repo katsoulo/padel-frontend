@@ -221,7 +221,7 @@ function ProfilePage() {
             </div>
 
             {/*Βασικά στοιχεία*/}
-            <div className = "bg-brand-surface p-6 rounded-lg mb-6">
+            <div className = "relative z-10 bg-brand-surface p-6 rounded-lg mb-6">
 
                 {/*Avatar - μόνο στο δικό μου προφίλ επιτρέπεται upload */}
                 {isOwnProfile && (
@@ -343,7 +343,7 @@ function ProfilePage() {
 
             {/*Αλλαγή κωδικού - μόνο στο δικό μου προφίλ*/}
             {isOwnProfile && (
-                <div className = "bg-brand-surface p-6 rounded-lg mb-6">
+                <div className = "relative z-10 bg-brand-surface p-6 rounded-lg mb-6">
                     <button
                         onClick = {() => setShowPasswordForm((prev) => !prev)}
                         className = "flex items-center gap-2 text-slate-300 hover:text-brand-accent text-sm font-semibold cursor-pointer"
@@ -399,7 +399,7 @@ function ProfilePage() {
 
             {/*Στατιστικα*/}
             {stats && (
-                <div className = "grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <div className = "relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                     <div className = "bg-brand-surface p-4 rounded-lg text-center">
                         <p className = "text-slate-400 text-xs mb-1">Elo Rating</p>
                         <p className = "text-brand-accent text-2xl font-bold">{player.rating}</p>
@@ -422,7 +422,7 @@ function ProfilePage() {
             {/*Ιστορικό ματς*/}
             <h2 className = "text-white text-lg font-semibold mb-3">Ιστορικό Ματς</h2>
 
-            <div className = "grid grid-cols-2 gap-2 mb-3 max-w-xs">
+            <div className = "relative z-10 grid grid-cols-2 gap-2 mb-3 max-w-xs">
                 <button
                     onClick = {() => setActiveTab('COMPETITIVE')}
                     className = {`p-2 rounded font-semibold text-sm cursor-pointer ${
@@ -459,7 +459,7 @@ function ProfilePage() {
                         : 'Δεν υπάρχουν φιλικά ματς ακόμα'}
                 </p>
             ) : (
-                <div className = "space-y-3">
+                <div className = "relative z-10 space-y-3">
                     {filteredMatches.map((participation) => {
                         const {match} = participation
                         const myTeam = participation.team

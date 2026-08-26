@@ -2,8 +2,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
         MapPin, Swords, UserPlus, Users, CalendarDays, Building2, 
-        ClipboardList,Trophy, X, Award, Percent, AlarmClockCheck, 
-        Plus,ChartSpline, Medal, PhoneCall} from "lucide-react";
+        ClipboardList, Podium, X, Award, Percent, AlarmClockCheck, 
+        Plus, ChartSpline, Trophy, PhoneCall} from "lucide-react";
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import logo from "../assets/elev8-logo.png";
@@ -348,7 +348,7 @@ function DashboardPage() {
       {to: '/my-court-bookings', icon: Building2, label: 'Κρατήσεις στα γήπεδα μου'},
       {to: '/matches/register', icon: ClipboardList, label: 'Καταγραφή Ματς'},
       {to: '/my-courts', icon: MapPin, label: 'Tα γήπεδά μου'},
-      {to: '/my-leagues', icon: Medal, label: 'Τα Πρωταθλήματά μου'},
+      {to: '/my-leagues', icon: Trophy, label: 'Τα Πρωταθλήματά μου'},
     ]
 
     const actions = user.role === 'PLAYER' ? playerAction: (user.role === 'OWNER' ? ownerActions: [])
@@ -365,7 +365,7 @@ function DashboardPage() {
       <div className="min-h-screen bg-brand-bg">
         {/* Hero band μεφωτο γηπεδου */}
         <div 
-          className="relative bg-cover bg-center"
+          className="relative z-20 bg-cover bg-center"
           style={{backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55), rgba(10,10,10,0.98)), url(${HERO_IMAGE})`}}
         >
           <div className="p-1 sm:p-8 pb-8 sm:pb-10 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
@@ -396,7 +396,7 @@ function DashboardPage() {
                 </button>
 
                 {notifOpen && (
-                  <div className = "fixed left-1/2 top-20 z-50 w-[calc(100vw-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg bg-brand-surface shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:z-10 sm:mt-2 sm:w-80 sm:translate-x-0">
+                  <div className = "fixed left-1/2 top-20 z-50 w-[calc(100vw-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:z-10 sm:mt-2 sm:w-80 sm:translate-x-0">
                     <div className = "flex justify-between items-center px-4 py-3 border-b border-zinc-700">
                       <p className = "text-white text-sm font-semibold">Ειδοποιήσεις</p>
                       {unreadCount > 0 && (
@@ -458,7 +458,7 @@ function DashboardPage() {
                 </button>
 
                 {menuOpen && (
-                  <div className = "absolute right-0 mt-2 w-56 bg-brand-surface rounded-lg shadow-lg overflow-hidden z-10">
+                  <div className = "absolute right-0 mt-2 w-56 bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 rounded-lg shadow-lg overflow-hidden z-10">
                     <div className = "px-4 py-3 border-b border-zinc-700">
                       <p className = "text-white text-sm font-semibold truncate">{user.fullName}</p>
                       <p className = "text-slate-400 text-xs truncate">{user.email}</p>
@@ -495,13 +495,13 @@ function DashboardPage() {
           </div>
         </div>  
             
-        <div className="p-8 pt-6 max-w-[10000-px] mx-auto">
+        <div className="relative z-10 p-8 pt-6 max-w-[10000-px] mx-auto">
           {/*Quick actions ως καρτες με εικονιδιο*/}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-10">
               {actions.map((a) => (
                 <ActionCard key= {a.to} to={a.to} icon={a.icon} label={a.label} />
               ))}
-              <ActionCard to ="/leaderboard" icon= {Trophy} label ="Kατάταξη" />
+              <ActionCard to ="/leaderboard" icon= {Podium} label ="Kατάταξη" />
             </div>
               {/*Επόμενο ματς + πιο κοντινο ανοιχτο αιτημα + mini στατιστικα (Μονο για PLAYER) */}
               {user.role === 'PLAYER' && ( 
@@ -598,7 +598,7 @@ function DashboardPage() {
                     </div>
                     <div className="flex items-center justify-around flex-1">
                       <div className = "flex flex-col items-center gap-1">
-                        <Trophy className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
+                        <Podium className = "text-brand-accent w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
                         <span className = "text-white text-sm sm:text-base lg:text-2xl font-bold">{currentRating}</span>
                         <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Rating</span>
                       </div>

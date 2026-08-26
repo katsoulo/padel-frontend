@@ -17,3 +17,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     cursor: pointer;
     margin-right: 4px;
 }
+
+/* ---------- RegisterPage ---------- */
+.field-input {
+  width: 100%;
+  background: #202226;
+  border: 1px solid #2b2c30;
+  border-radius: 8px;
+  padding: 12px 13px;
+  color: #f4f4f1;
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.field-input::placeholder { color: #6b6d73; }
+.field-input:focus {
+  border-color: var(--color-brand-accent);
+  box-shadow: 0 0 0 3px rgba(163,230,53,0.14);
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(10px); }
+}
+@keyframes dash {
+  to { stroke-dashoffset: -200; }
+}
+@keyframes infinity-dash {
+  to { stroke-dashoffset: -460; }
+}
+.animate-bob { animation: bob 2.4s ease-in-out infinite; }
+.animate-dash { animation: dash 6s linear infinite; }
+.animate-infinity-dash { animation: infinity-dash 2.6s linear infinite; }
+

@@ -174,7 +174,7 @@ function MyBookingsPage() {
             <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16">
 
                 {/*Kαρτελες Επερχομενες και Ιστορικο*/}
-                <div className = "inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 mb-6 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">
+                <div className = "relative z-10 inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 mb-6 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">
                     <button
                         onClick={() => setShowPast(false)}
                         className={`px-4 sm:px-5 py-2 rounded-md text-sm sm:text-base font-semibold transition-colors cursor-pointer ${!showPast ? 'bg-brand-accent text-black' : 'text-slate-400 hover:text-white'}`}

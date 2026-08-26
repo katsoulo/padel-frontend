@@ -1,4 +1,5 @@
-import { Routes, Route} from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
@@ -20,154 +21,177 @@ import BookingDetailPage from './pages/BookingDetailPage';
 import MyLeaguesPage from './pages/MyLeaguesPage';
 import LeagueManagePage from "./pages/LeagueManagePage";
 
+import { LoadingProvider, useLoading } from './context/LoadingContext';
+import { attachLoadingInterceptors } from './api/client';
+import InfinityPageLoader from './components/InfinityPageLoader';
+import DiagonalLinesBackground from './components/DiagonalLinesBackground'; 
+
+function AppRoutes() {
+  const { isLoading, startRequest, endRequest } = useLoading();
+
+  useEffect(() => {
+    attachLoadingInterceptors(startRequest, endRequest);
+  }, [startRequest, endRequest]);
+
+  return (
+    <>
+      <DiagonalLinesBackground />
+      <InfinityPageLoader show={isLoading} />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path='/dashboard'
+          element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>} />
+        <Route
+          path="/courts"
+          element={
+            <ProtectedRoute>
+              <CourtsListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/courts/:id/book"
+          element={
+            <ProtectedRoute>
+              <BookingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-bookings"
+          element={
+            <ProtectedRoute>
+              <MyBookingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-court-bookings"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <MyCourtBookingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bookings/new"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <CreateBookingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-leagues"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <MyLeaguesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/booking-detail"
+          element={
+            <ProtectedRoute>
+              <BookingDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/matches/request"
+          element={
+            <ProtectedRoute>
+              <RequestMatchPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/players/:id"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/leaderboard"
+          element={
+            <ProtectedRoute>
+              <LeaderboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-courts"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <MyCourtPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/matches/register"
+          element={
+            <ProtectedRoute>
+              <RegisterMatchPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/courts/:id/availability"
+          element={
+            <ProtectedRoute>
+              <AvailabilityPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/matches/open"
+          element={
+            <ProtectedRoute>
+              <OpenMatchesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/leagues/:id/manage"
+          element={
+            <ProtectedRoute>
+              <LeagueManagePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/" element={<LoginPage />} />
+      </Routes>
+    </>
+  );
+}
+
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path='/dashboard' 
-        element = {
-        <ProtectedRoute>
-          <DashboardPage />
-        </ProtectedRoute>} />
-      <Route
-        path = "/courts"
-        element = {
-          <ProtectedRoute>
-            <CourtsListPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/courts/:id/book"
-        element = {
-          <ProtectedRoute>
-            <BookingPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/my-bookings"
-        element = {
-          <ProtectedRoute>
-            <MyBookingsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/notifications"
-        element = {
-          <ProtectedRoute>
-            <NotificationsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/my-court-bookings"
-        element = {
-          <ProtectedRoute allowedRole = "OWNER">
-            <MyCourtBookingsPage />
-          </ProtectedRoute>
-        } 
-      />
-      <Route  
-        path = "/bookings/new"
-        element = {
-          <ProtectedRoute allowedRole = "OWNER">
-            <CreateBookingPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route  
-        path = "/my-leagues"
-        element = {
-          <ProtectedRoute allowedRole = "OWNER">
-            <MyLeaguesPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/booking-detail"
-        element = {
-          <ProtectedRoute>
-            <BookingDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/matches/request"
-        element = {
-          <ProtectedRoute>
-            <RequestMatchPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/profile"
-        element = {
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/players/:id"
-        element = {
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route 
-        path = "/leaderboard"
-        element = {
-          <ProtectedRoute>
-            <LeaderboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/my-courts"
-        element = {
-          <ProtectedRoute allowedRole="OWNER">
-            <MyCourtPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/matches/register"
-        element = {
-          <ProtectedRoute>
-            <RegisterMatchPage />
-          </ProtectedRoute>
-        }
-      /> 
-      <Route
-        path = "/courts/:id/availability"
-        element = {
-          <ProtectedRoute>
-            <AvailabilityPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path = "/matches/open"
-        element = {
-          <ProtectedRoute>
-            <OpenMatchesPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route  
-        path = "/leagues/:id/manage"
-        element = {
-          <ProtectedRoute>
-            <LeagueManagePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/" element={<LoginPage />} />
-    </Routes>
+    <LoadingProvider>
+      <AppRoutes />
+    </LoadingProvider>
   );
 }
 
