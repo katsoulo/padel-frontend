@@ -1,11 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, Plus, X, ChevronLeft, CalendarClock } from "lucide-react";
+import { Trash2, Plus, X, ChevronLeft, CalendarClock, BellRing, Phone } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 import Avatar from "../components/Avatar";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
+
+// Πόσο συχνά ξανακάνουμε fetch τις κρατήσεις αυτόματα (σε ms) ώστε ο owner
+// να βλέπει τις απαντήσεις επιβεβαίωσης των παικτών χωρίς να κάνει manual reload
+const AUTO_REFRESH_INTERVAL = 120000 // 2 λεπτα
+
+// Μεταδεδομένα (χρώμα/ετικέτα) για κάθε κατάσταση επιβεβαίωσης παρουσίας παίκτη
+const CONFIRMATION_META = {
+    PENDING:   { color: 'bg-amber-400',   label: 'Σε αναμονή' },
+    CONFIRMED: { color: 'bg-emerald-400', label: 'Επιβεβαίωσε' },
+    DECLINED:  { color: 'bg-red-400',     label: 'Δεν θα έρθει' },
+}
+
+// Βρίσκει το confirmation record ενός συγκεκριμένου παίκτη (userId) μέσα σε μια κράτηση.
+// Επιστρέφει null αν δεν έχει ζητηθεί ποτέ επιβεβαίωση γι' αυτόν τον παίκτη σε αυτή την κράτηση.
+const getConfirmationFor = (booking, userId) => {
+    if (!userId || !booking.confirmations) return null
+    return booking.confirmations.find((c) => c.userId === userId) || null
+}
 
 function MyCourtBookingsPage() {
     const [bookings, setBookings] = useState([])
@@ -18,22 +36,43 @@ function MyCourtBookingsPage() {
     const [dateFrom, setDateFrom] = useState('')
     const [dateTo, setDateTo] = useState('')
     const [activeSlot, setActiveSlot] = useState({}) // { [matchRequestId]: team | 'free' }
+    const [confirmingBookingId, setConfirmingBookingId] = useState(null) // ποιο αίτημα επιβεβαίωσης είναι σε εξέλιξη (loading state κουμπιού)
 
-    const loadBookings = () => {
-        setLoading(true)
+    // Κρατάμε ref για να ξέρουμε αν είναι το πρώτο load (δείχνουμε skeleton)
+    // ή ένα σιωπηλό auto-refresh (δεν δείχνουμε skeleton, μόνο ενημερώνουμε δεδομένα)
+    const isFirstLoad = useRef(true)
+
+    // silent = true σημαίνει «φόρτωσε στο παρασκήνιο χωρίς να δείξεις loading spinner»
+    // το χρησιμοποιούμε στο auto-refresh ώστε να μην τρεμοπαίζει η οθόνη κάθε 30''
+    const loadBookings = (silent = false) => {
+        if (!silent) setLoading(true)
         apiClient
             .get('/bookings/my-court-bookings')
             .then((res) => {
                 const sorted = [...res.data].sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
                 setBookings(sorted)
+                setError('')
             })
-            .catch(() => setError('Δεν ηταν δυνατή η φόρτωση κρατήσεων'))
-            .finally(() => setLoading(false))
+            .catch(() => {
+                // Σε σιωπηλό refresh δεν πειράζουμε το error state για να μην πετάγεται
+                // μήνυμα λάθους κάθε φορά που αποτυγχάνει ένα background poll
+                if (!silent) setError('Δεν ηταν δυνατή η φόρτωση κρατήσεων')
+            })
+            .finally(() => {
+                if (!silent) setLoading(false)
+                isFirstLoad.current = false
+            })
     }
 
     useEffect(() => {
+        // Αρχικό (κανονικό) φόρτωμα με loading spinner
         loadBookings()
         apiClient.get('/users').then((res) => setPlayers(res.data.filter((u) => u.role === 'PLAYER')))
+
+        // Auto-refresh: κάθε 30'' ξαναφέρνουμε σιωπηλά τις κρατήσεις,
+        // ώστε να ενημερώνονται τα badges επιβεβαίωσης χωρίς χειροκίνητο reload
+        const interval = setInterval(() => loadBookings(true), AUTO_REFRESH_INTERVAL)
+        return () => clearInterval(interval)
     }, [])
 
     const handleCancel = async (bookingId) => {
@@ -43,6 +82,21 @@ function MyCourtBookingsPage() {
             loadBookings()
         } catch (err) {
             setError(err.response?.data?.message || 'Σφάλμα κατά την ακύρωση')
+        }
+    }
+
+    // Ο owner ζητάει επιβεβαίωση παρουσίας από όλους τους registered παίκτες μιας κράτησης
+    // (δημιουργεί BookingConfirmation PENDING + notification σε καθέναν, backend side)
+    const handleRequestConfirmation = async (bookingId) => {
+        setError('')
+        setConfirmingBookingId(bookingId)
+        try {
+            await apiClient.post(`/bookings/${bookingId}/request-confirmation`)
+            loadBookings(true) // σιωπηλό refresh για να φανούν αμέσως τα badges PENDING
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά το αίτημα επιβεβαίωσης')
+        } finally {
+            setConfirmingBookingId(null)
         }
     }
 
@@ -136,8 +190,11 @@ function MyCourtBookingsPage() {
         return null
     }
 
-    //Ενα κυκλο-θεση παικτη, γεματος με avatar ή κενος
-    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove) => (
+    // Ενα κυκλο-θεση παικτη, γεματος με avatar ή κενος.
+    // Το `confirmation` (αν υπάρχει) δείχνει την κατάσταση επιβεβαίωσης παρουσίας
+    // αυτού του παίκτη ως έγχρωμο δοτάκι πάνω-δεξιά στο avatar, και το τηλέφωνό
+    // του από κάτω αν είναι ακόμα σε αναμονή ή δήλωσε πως δεν θα έρθει
+    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove, confirmation) => (
         <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
             <div className = "relative">
                 {player ? (
@@ -169,12 +226,35 @@ function MyCourtBookingsPage() {
                         <X size = {12} />
                     </button>
                 )}
+                {/* Δοτάκι κατάστασης επιβεβαίωσης παρουσίας - φαίνεται μόνο αν έχει ζητηθεί ποτέ επιβεβαίωση */}
+                {confirmation && (
+                    <span
+                        title={CONFIRMATION_META[confirmation.status]?.label}
+                        className={`absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-brand-surface ${CONFIRMATION_META[confirmation.status]?.color}`}
+                    />
+                )}
             </div>
             <span className="text-slate-300 text-xs sm:text-sm truncate max-w-[80px] sm:max-w-[100px] text-center">
                 {player ? (
                     <>
                         <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
                         {player.rating !== undefined && <span className = "block text-slate-300">({player.rating})</span>}
+                        {/* Μικρό κλικαρίσιμο εικονίδιο τηλεφώνου φαίνεται όσο υπάρχει ενεργό
+                           αίτημα επιβεβαίωσης, χρωματισμένο ανάλογα με την κατάσταση. Το tel: link
+                           ανοίγει κατευθείαν κλήση όταν πατηθεί από κινητό */}
+                        {confirmation && player.phone && (
+                            <a
+                                href={`tel:${player.phone}`}
+                                onClick={(e) => e.stopPropagation()} 
+                                title={`${CONFIRMATION_META[confirmation.status]?.label} — ${player.phone}`}
+                                className={`flex items-center justify-center gap-0.5 mt-0.5 ${
+                                    confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300'
+                                    : confirmation.status === 'CONFIRMED' ? 'text-emerald-400 hover:text-emerald-300'
+                                    : 'text-amber-400 hover:text-amber-300'
+                                }`}>
+                                    <Phone size={11} />
+                            </a>
+                        )}
                     </>    
                 ) : (
                     <span className="text-slate-500">Ελεύθερη</span>
@@ -184,11 +264,12 @@ function MyCourtBookingsPage() {
     )
 
 
-    const statusLabel = {CONFIRMED: 'Επιβεβαιωμένη', CANCELLED: 'Ακυρωμένη'}
+    const statusLabel = {CONFIRMED: 'Ενεργή Κράτηση', CANCELLED: 'Ακυρωμένη'}
     const historyStatusLabel = {CONFIRMED: 'Ολοκληρώθηκε', CANCELLED: 'Ακυρωμένη'}
     const statusColor = {CONFIRMED: 'text-brand-accent', CANCELLED:'text-red-400'}
 
-    if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
+    // Skeleton μόνο στο πρώτο φόρτωμα - στα σιωπηλά auto-refresh δεν ξαναδείχνουμε αυτή την οθόνη
+    if (loading && isFirstLoad.current) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
 
     //Ελεγχος οταν τελειωσει ο αγωνας να παει στο ιστορικο
     const now = new Date()
@@ -316,8 +397,22 @@ function MyCourtBookingsPage() {
                         Καθαρισμός ημερομηνιών
                     </button>
                 )}
-            
+                
+                {/* Banner προειδοποίησης όταν υπάρχει τουλάχιστον 1 εκκρεμής κράτηση, ώστε
+                να μην περνάει απαρατήρητη - ορατό ανεξαρτήτως ποιο tab είναι ενεργό */}
 
+                {pending.length > 0 && (
+                    <div
+                        onClick = {() => setActiveTab('pending')}
+                        className = "mb-4 px-4 py-3 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 text-sm sm:text-base flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-400/15 transition-colors"
+                    >
+                        <span>
+                            ⚠️ Έχεις {pending.length} {pending.length === 1 ? 'εκκρεμή κράτηση' : 'εκκρεμείς κρατήσεις'} που {pending.length === 1 ? 'χρειάζεται' : 'χρειάζονται'} προσθήκη παικτών
+                        </span>
+                        <span className = "font-semibold whitespace-nowrap"> Δες τη →</span>
+                    </div>
+                )}
+            
                 <div className="relative z-10 flex gap-2.5 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
                     <button
                         onClick={() => setActiveTab('ready')}
@@ -350,6 +445,9 @@ function MyCourtBookingsPage() {
                         const isPastBooking = new Date(b.startTime) < now
                         const showStatusLabel = true
 
+                        // Confirmation status του βασικού player (single-player κράτηση, χωρίς matchRequest)
+                        const playerConfirmation = getConfirmationFor(b, b.player?.id)
+
                         const matchRequestSections = b.matchRequest && (() => {
                             const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map((p) => p.user)].filter(Boolean)
                             const avgRating = allCurrentPlayers.length > 0
@@ -373,7 +471,8 @@ function MyCourtBookingsPage() {
                                 const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0)
                                 slotsSection = (
                                     <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-between w-full">
-                                        {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers))}
+                                        {/* Περνάμε και το confirmation status κάθε παίκτη ώστε να φαίνεται το badge */}
+                                        {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
                                         {Array.from({ length: emptyCount }).map((_, i) =>
                                             renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
                                         )}
@@ -395,7 +494,7 @@ function MyCourtBookingsPage() {
                                         <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                             <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Α</span>
                                             <div className="flex items-center gap-3 sm:gap-4">
-                                                {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers))}
+                                                {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers, getConfirmationFor(b, p.id)))}
                                                 {Array.from({ length: team1Empty }).map((_, i) =>
                                                     renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id, false)
                                                 )}
@@ -405,7 +504,7 @@ function MyCourtBookingsPage() {
                                         <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                             <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
                                             <div className="flex items-center gap-3 sm:gap-4">
-                                                {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers))}
+                                                {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
                                                 {Array.from({ length: team2Empty }).map((_, i) =>
                                                     renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id, false)
                                                 )}
@@ -414,6 +513,15 @@ function MyCourtBookingsPage() {
                                     </div>
                                 )
                             }
+                            // Β: Συγκεντρωτική λίστα όλων των παικτών (όλων των ομάδων/χωρίς ομάδα) που
+                            // έχουν ενεργό αίτημα επιβεβαίωσης παρουσίας αλλά ΔΕΝ έχουν επιβεβαιώσει ακόμα
+                            // (PENDING) ή δήλωσαν πως δεν θα έρθουν (DECLINED) - για γρήγορη κλήση χωρίς
+                            // να χρειάζεται να ψάχνει ο owner avatar-avatar
+                            const needCallList = allCurrentPlayers
+                                .map((p) => ({ player: p, confirmation: getConfirmationFor(b, p.id) }))
+                                .filter(({player, confirmation}) =>
+                                    (confirmation?.status === 'PENDING' || confirmation?.status === 'DECLINED') && player.phone
+                                )
 
                             const infoSection = (
                                 <>
@@ -429,6 +537,29 @@ function MyCourtBookingsPage() {
                             const teamsSection = (
                                 <div className="w-full flex flex-col">
                                     {slotsSection}
+
+                                    {/* Β: Συγκεντρωτική λίστα τηλεφώνων για γρήγορη κλήση - μόνο όσοι
+                                        δεν έχουν επιβεβαιώσει ή δήλωσαν πως δεν θα έρθουν */}
+                                    {needCallList.length > 0 && (
+                                        <div className = "mt-3 pt-3 border-t border-zinc-800 flex flex-col gap-1.5">
+                                            <span className = "text-slate-500 text-xs font-semibold uppercase tracking-wide">
+                                                Χρειάζονται κλήση
+                                            </span>
+                                            {needCallList.map(({player, confirmation}) => (
+                                                <a
+                                                    key={player.id}
+                                                    href={`tel:${player.phone}`}
+                                                    className = {`flex items-center gap-1.5 text-xs sm:text-sm w-fit ${
+                                                        confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300' : 'text-amber-400 hover:text-amber-300'
+                                                    }`}
+                                                >
+                                                    <Phone size={12} />
+                                                    {player.fullName} - {player.phone}
+                                                    <span className = "text-slate-500">({CONFIRMATION_META[confirmation.status]?.label})</span>
+                                                </a>
+                                            ))}
+                                        </div>
+                                    )}
 
                                     {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
                                         <div className="flex flex-wrap gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
@@ -489,7 +620,7 @@ function MyCourtBookingsPage() {
                                     b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
                                 }`}
                                  />
-                                <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col lg:flex-row lg:justify-between lg:items-centermgap-4">
+                                <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
                                     <div>
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
@@ -508,15 +639,32 @@ function MyCourtBookingsPage() {
                                         </p>
                                         {b.player ? (
                                             <>
-                                                <p className="text-slate-400 text-sm sm:text-base">
+                                                <p className="text-slate-400 text-sm sm:text-base flex items-center gap-1.5 flex-wrap">
                                                     Παίκτης:{' '}
                                                     <Link to={`/players/${b.player.id}`} className="text-brand-accent hover:underline">
                                                         {b.player.fullName}
                                                     </Link>
+                                                    {/* Μικρό δοτάκι κατάστασης επιβεβαίωσης, δίπλα στο όνομα, μόνο για single-player κρατήσεις */}
+                                                    {playerConfirmation && (
+                                                        <span
+                                                            title={CONFIRMATION_META[playerConfirmation.status]?.label}
+                                                            className={`w-2 h-2 rounded-full ${CONFIRMATION_META[playerConfirmation.status]?.color}`}
+                                                        />
+                                                    )}
                                                 </p>
                                                 <p className="text-slate-500 text-xs sm:text-sm">
                                                     {' '}({b.player.email})
                                                 </p>
+                                                {/* Τηλέφωνο φαίνεται εδώ όταν ο παίκτης δεν έχει ακόμα επιβεβαιώσει παρουσία */}
+                                                {playerConfirmation && b.player.phone && (
+                                                    <p className={`text-xs sm:text-sm ${
+                                                        playerConfirmation.status === 'DECLINED' ? 'text-red-400' 
+                                                        : playerConfirmation.status === 'CONFIRMED' ? 'text-emerald-400'
+                                                        : 'text-amber-400'
+                                                    }`}>
+                                                        📞 {b.player.phone} — {CONFIRMATION_META[playerConfirmation.status]?.label}
+                                                    </p>
+                                                )}
                                             </>
                                         ) : b.guestName ? (
                                             <>
@@ -531,9 +679,7 @@ function MyCourtBookingsPage() {
                                                 )}
                                             </>
                                         ) : null}
-                                        <p className="text-slate-500 text-xs sm:text-sm">
-                                            {' '}({b.player?.email})
-                                        </p>
+                                    
                                         {showStatusLabel && (
                                             <div className =  "flex items-center gap-1.5 mt-1">
                                                 <span className = {`w-1.5 h-1.5 rounded-full ${
@@ -557,13 +703,24 @@ function MyCourtBookingsPage() {
                                         </div>
                                     )}
 
+                                    {/* Κουμπιά ενεργειών: Ζήτησε επιβεβαίωση + Ακύρωση, μόνο για επερχόμενες επιβεβαιωμένες κρατήσεις */}
                                     {!isPastBooking && b.status === 'CONFIRMED' && (
-                                        <button
-                                            onClick={() => handleCancel(b.id)}
-                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-300 hover:text-white border border-white/10 hover:border-brand-accent px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer flex-shrink-0 w-full lg:w-auto self-stretch lg:self-center"
-                                        >
-                                            Ακύρωση
-                                        </button>
+                                        <div className="flex flex-col gap-2 w-full lg:w-auto flex-shrink-0 self-stretch lg:self-center">
+                                            <button
+                                                onClick={() => handleRequestConfirmation(b.id)}
+                                                disabled={confirmingBookingId === b.id}
+                                                className="flex items-center justify-center gap-1.5 bg-brand-accent/10 hover:bg-brand-accent/20 text-brand-accent border border-brand-accent/30 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <BellRing size={15} />
+                                                {confirmingBookingId === b.id ? 'Αποστολή...' : 'Ζήτησε επιβεβαίωση'}
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancel(b.id)}
+                                                className="bg-zinc-800 hover:bg-zinc-700 text-slate-300 hover:text-white border border-white/10 hover:border-brand-accent px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                                            >
+                                                Ακύρωση
+                                            </button>
+                                        </div>
                                     )}
                                     {isPastBooking && b.status === 'CANCELLED' && (
                                         <button

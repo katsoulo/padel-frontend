@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import apiClient from "../api/client";
-import { Pencil, Check, X as XIcon, Camera, Lock } from "lucide-react";
+import { Pencil, Check, X as XIcon, Camera, Lock, User, Mail, Phone } from "lucide-react";
 
 function ProfilePage() {
     const {id} = useParams()
@@ -9,6 +9,8 @@ function ProfilePage() {
     //Αν δεν υπαρχει :id στο  URL(/profile) δειχνουμε τον ιδιο τον χρηστη
     const targetId = id || loggedInUser.id
     const isOwnProfile = String(targetId) === String(loggedInUser.id)
+    // Μόνο ο owner βλέπει email/τηλέφωνο σε προφίλ ΑΛΛΩΝ παικτών (privacy για απλούς παίκτες)
+    const isOwnerViewer = loggedInUser.role === 'OWNER'
 
     const [player, setPlayer] = useState(null)
     const [stats, setStats] = useState(null)
@@ -224,7 +226,9 @@ function ProfilePage() {
             <div className = "relative z-10 bg-brand-surface p-6 rounded-lg mb-6">
 
                 {/*Avatar - μόνο στο δικό μου προφίλ επιτρέπεται upload */}
-                {isOwnProfile && (
+                {/* Η φωτογραφία φαίνεται σε ΟΛΟΥΣ (και σε προφίλ άλλων παικτών).
+                    Το κουμπί upload (camera icon) εμφανίζεται ΜΟΝΟ στο δικό μου προφίλ */}
+                    
                     <div className = "flex items-center gap-4 mb-4">
                         <div className = "relative">
                             {avatarPreview || player.avatarUrl ? (
@@ -238,18 +242,20 @@ function ProfilePage() {
                                     {getInitials(player.fullName)}
                                 </div>
                             )}
-                            <label className = "absolute -bottom-1 -right-1 bg-brand-accent text-black rounded-full p-1.5 cursor-pointer hover:bg-brand-accent-hover">
-                                <Camera size = {14} />
-                                <input
-                                    type = "file"
-                                    accept = "image/jpeg,image/png,image/webp"
-                                    onChange = {handleAvatarSelect}
-                                    className = "hidden"
-                                />
-                            </label>
+                            {isOwnProfile && (
+                                <label className = "absolute -bottom-1 -right-1 bg-brand-accent text-black rounded-full p-1.5 cursor-pointer hover:bg-brand-accent-hover">
+                                    <Camera size = {14} />
+                                    <input
+                                        type = "file"
+                                        accept = "image/jpeg,image/png,image/webp"
+                                        onChange = {handleAvatarSelect}
+                                        className = "hidden"
+                                    />
+                                </label>
+                            )}
                         </div>
 
-                        {avatarFile && (
+                        {isOwnProfile && avatarFile && (
                             <div className = "flex flex-col gap-1">
                                 <button
                                     onClick = {handleAvatarUpload}
@@ -268,8 +274,7 @@ function ProfilePage() {
                             </div>
                         )}
                     </div>
-                )}
-                {avatarError && <p className = "text-red-400 text-sm mb-3">{avatarError}</p>}
+                {isOwnProfile && avatarError && <p className = "text-red-400 text-sm mb-3">{avatarError}</p>}
 
                 {isEditing ? (
                     <div className = "space-y-3">
@@ -319,12 +324,44 @@ function ProfilePage() {
                 ) : (
                     <div className = "flex justify-between items-start">
                         <div>
-                            <h2 className = "text-white text-xl font-semibold">{player.fullName}</h2>
-                            {isOwnProfile && <p className = "text-slate-400 text-sm">{loggedInUser.email}</p>}
+                            <h2 className = "text-white text-xl font-semibold flex items-center gap-1.5">
+                                <User size = {18} className = "text-brand-accent -ml-0.5" />
+                                {player.fullName}
+                            </h2>
+                            {isOwnProfile && ( 
+                                <p className = "text-slate-400 text-sm flex items-center gap-1.5 mt-1.5">
+                                    <Mail size = {14} />
+                                    {loggedInUser.email}
+                                </p>
+                            )}
                             {isOwnProfile && (
-                                <p className = "text-slate-400 text-sm">
+                                <p className = "text-slate-400 text-sm flex items-center gap-1.5 mt-1.5">
+                                    <Phone size = {14} />
                                     {loggedInUser.phone || <span className = "text-slate-500 italic">Δεν έχει οριστεί τηλέφωνο</span>}
                                 </p>
+                            )}
+                            {/* Ο owner βλέπει email & τηλέφωνο και σε προφίλ ΑΛΛΩΝ παικτών, ώστε να μπορεί
+                                να επικοινωνήσει μαζί τους απευθείας. Οι απλοί παίκτες δεν τα βλέπουν
+                                (privacy) όταν κοιτάζουν το προφίλ κάποιου άλλου */}
+                            {!isOwnProfile && isOwnerViewer && (
+                                <>
+                                    <p className = "text-slate-300 text-sm flex items-center gap-1.5 mt-1.5">
+                                        <Mail size = {14}  className = "text-brand-accent" />
+                                        {player.email}
+                                    </p>
+                                    {player.phone ? (
+                                        //Κλικαρισιμο τηλεφωνο σε πηγανει κατευθειαν να κανεις κληση (σε κινητο)
+                                        <a href = {`tel:${player.phone}`} className = "text-brand-accent hover:underline text-sm flex items-center gap-1.5 mt-1.5 w-fit">
+                                            <Phone size = {14} />
+                                            {player.phone}
+                                        </a>
+                                    ) : (
+                                        <p className = "text-slate-400 text-sm flex items-center gap-1.5 mt-1.5">
+                                            <Phone size = {14} />
+                                            {player.phone || <span className = "text-slate-500 italic">Δεν έχει οριστεί τηλέφωνο</span>}
+                                        </p>
+                                    )}
+                                </>
                             )}
                             <p className = "text-brand-accent text-sm mt-1">Ρόλος: {player.role}</p>
                         </div>

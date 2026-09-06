@@ -5,6 +5,7 @@ import logo from "../assets/elev8-logo.png";
 import {
     MapPin,
     Calendar,
+    CalendarArrowDown,
     Clock,
     Users,
     Swords,
@@ -15,6 +16,7 @@ import {
     CheckCircle2,
     AlertCircle,
     ChevronLeft,
+    ChevronDown,
 } from "lucide-react";
 
 // Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
@@ -83,7 +85,7 @@ function RequestMatchPage() {
         setTeammates((prev) => prev.filter((t) => t.id !== id));
     };
 
-    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+    const hours = Array.from({ length: 14 }, (_, i) => String(i + 9).padStart(2, '0'));
     const minutes = ['00', '15', '30', '45'];
     const durations = [
         { value: '60', label: '1 ώρα' },
@@ -186,27 +188,33 @@ function RequestMatchPage() {
                             <MapPin size={16} className="text-brand-accent" />
                             Γήπεδο
                         </label>
-                        <select
-                            value={courtId}
-                            onChange={(e) => {
-                                const id = e.target.value;
-                                setCourtId(id);
-                                const court = courts.find((c) => String(c.id) === id);
-                                const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL';
-                                setIsFriendlyMatchRequest(!!flexible);
-                                setPlayersNeeded('1');
-                                setTeammates([]);
-                            }}
-                            className="w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                            required
-                        >
-                            <option value="">Επίλεξε γήπεδο</option>
-                            {courts.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name} ({c.type})
-                                </option>
-                            ))}
-                        </select>
+                        <div className="relative">
+                            <select
+                                value={courtId}
+                                onChange={(e) => {
+                                    const id = e.target.value;
+                                    setCourtId(id);
+                                    const court = courts.find((c) => String(c.id) === id);
+                                    const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL';
+                                    setIsFriendlyMatchRequest(!!flexible);
+                                    setPlayersNeeded('1');
+                                    setTeammates([]);
+                                }}
+                                className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                required
+                            >
+                                <option value="">Επίλεξε γήπεδο</option>
+                                {courts.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name} ({c.type})
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown
+                                size={16}
+                                className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
+                            />
+                        </div>
                     </div>
 
                     {/* Ημερομηνία & Ώρα */}
@@ -222,10 +230,10 @@ function RequestMatchPage() {
                                     value={date}
                                     onChange={(e) => setDate(e.target.value)}
                                     min={new Date().toISOString().split('T')[0]}
-                                    className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 focus:border-brand-accent"
+                                    className="w-full appearance-none rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-full focus:border-brand-accent"
                                     required
                                 />
-                                <Calendar
+                                <CalendarArrowDown
                                     size={16}
                                     className="pointer-events-none absolute inset-y-0 right-3 my-auto text-brand-accent"
                                 />
@@ -238,30 +246,42 @@ function RequestMatchPage() {
                                 Ώρα
                             </label>
                             <div className="flex gap-2">
-                                <select
-                                    value={hour}
-                                    onChange={(e) => setHour(e.target.value)}
-                                    className="w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                    required
-                                >
-                                    <option value="">--</option>
-                                    {hours.map((h) => (
-                                        <option key={h} value={h}>
-                                            {h}
-                                        </option>
-                                    ))}
-                                </select>
-                                <select
-                                    value={minute}
-                                    onChange={(e) => setMinute(e.target.value)}
-                                    className="w-20 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                >
-                                    {minutes.map((m) => (
-                                        <option key={m} value={m}>
-                                            {m}
-                                        </option>
-                                    ))}
-                                </select>
+                                <div className="relative w-full">
+                                    <select
+                                        value={hour}
+                                        onChange={(e) => setHour(e.target.value)}
+                                        className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                        required
+                                    >
+                                        <option value="">--</option>
+                                        {hours.map((h) => (
+                                            <option key={h} value={h}>
+                                                {h}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown    
+                                        size={16}
+                                        className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
+                                    />
+                                </div>
+                                <div className="relative w-20">
+                                    <select
+                                        value={minute}
+                                        onChange={(e) => setMinute(e.target.value)}
+                                        className="w-20 appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                    >
+                                        {minutes.map((m) => (
+                                            <option key={m} value={m}>
+                                                {m}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown
+                                        size={16}
+                                        className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -1,8 +1,10 @@
 //Κεντρικο axios instance για επικοινωνια με το backend
 import axios from "axios";
 
+const getDefaultBaseURL = () => `http://${window.location.hostname}:3000`;
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://192.168.1.3:3000',
+  baseURL: import.meta.env.VITE_API_URL || getDefaultBaseURL(),
   withCredentials: true,
 })
 

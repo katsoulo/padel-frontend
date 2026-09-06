@@ -16,6 +16,11 @@ function LoginPage() {
       const response = await apiClient.post('/auth/login', { email, password })
       localStorage.setItem('token', response.data.token)
       localStorage.setItem('user', JSON.stringify(response.data.user))
+
+      // Ενημερώνουμε το global AttendanceConfirmModal πως μόλις έγινε login,
+      // ώστε να ελέγξει αμέσως για τυχόν εκκρεμές αίτημα επιβεβαίωσης παρουσίας
+      // αντί να περιμένει το επόμενο προγραμματισμένο interval (έως 2 λεπτά)
+      window.dispatchEvent(new Event('auth-changed'))
       navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.message || 'Αποτυχία σύνδεσης. Παρακαλώ δοκιμάστε ξανά.')

@@ -34,6 +34,15 @@ const NOTIFICATION_TYPES = {
     LEAGUE_MATCH_SCHEDULED: {
         label: 'Πρωτάθλημα', icon: Trophy,
     },
+    ATTENDANCE_CONFIRM_REQUEST: { 
+        label: 'Επιβεβαίωση Παρουσίας', icon: CalendarClock, needsAttention: true
+     },
+    ATTENDANCE_CONFIRMED: {
+         label: 'Επιβεβαιώσεις Παρουσίας', icon: CalendarCheck2, needsAttention: true
+        },
+    ATTENDANCE_DECLINED: {
+         label: 'Δηλώσεις Απουσίας', icon: CalendarX2 , needsAttention: true
+        },
     GENERAL: {
         label: 'Γενικά', icon: Bell,
     },

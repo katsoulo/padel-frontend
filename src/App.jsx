@@ -24,7 +24,10 @@ import LeagueManagePage from "./pages/LeagueManagePage";
 import { LoadingProvider, useLoading } from './context/LoadingContext';
 import { attachLoadingInterceptors } from './api/client';
 import InfinityPageLoader from './components/InfinityPageLoader';
-import DiagonalLinesBackground from './components/DiagonalLinesBackground'; 
+import DiagonalLinesBackground from './components/DiagonalLinesBackground';
+// Global popup που ελέγχει περιοδικά για εκκρεμή αιτήματα επιβεβαίωσης παρουσίας
+// (owner -> player) και εμφανίζεται πάνω από ΟΠΟΙΑΔΗΠΟΤΕ σελίδα, όχι μόνο στις ειδοποιήσεις
+import AttendanceConfirmModal from './components/AttendanceConfirmModal';
 
 function AppRoutes() {
   const { isLoading, startRequest, endRequest } = useLoading();
@@ -37,6 +40,8 @@ function AppRoutes() {
     <>
       <DiagonalLinesBackground />
       <InfinityPageLoader show={isLoading} />
+      {/* Mounted μία φορά εδώ, κάνει μόνο του polling - δεν χρειάζεται να μπει σε καμία σελίδα ξεχωριστά */}
+      <AttendanceConfirmModal />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
