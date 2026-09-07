@@ -306,6 +306,24 @@ function BookingDetailPage() {
                                 </p>
 
                                 {slotsSection}
+                                {/* Κουμπί Ακύρωσης / Αποχώρησης */}
+                                {showActionButton && (
+                                    <div className="mt-6 pt-4 border-t border-zinc-800">
+                                        <button
+                                            onClick={item.isJoined ? handleLeave : handleCancel} disabled={actionLoading} className="w-full flex items-center justify-center gap-2 text-slate-300 hover:border-brand-accent/60 border border-zinc-800 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                                        >
+                                            <LogOut size={16} />
+                                            {actionLoading
+                                                ? 'Επεξεργασία...'
+                                                : item.isJoined
+                                                    ? 'Αποχώρηση από το Ματς'
+                                                    : 'Ακύρωση Κράτησης'}
+                                        </button>
+                                        {actionError && (
+                                            <p className="text-red-400 text-sm text-center mt-2">{actionError}</p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )
                     })()}
@@ -319,79 +337,61 @@ function BookingDetailPage() {
                         </div>
                     )}
                     {/* Στατιστικα Παικτων */}
-                {matchRequest && (
-                    <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg flex flex-col justify-between">
-                        <div>
-                            <h2 className="text-white text-lg font-semibold flex items-center gap-2 mb-4">
-                                <Trophy size={18} className="text-brand-accent" />
-                                Στατιστικά Παικτών
-                            </h2>
+                    {matchRequest && (
+                        <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg flex flex-col justify-between">
+                            <div>
+                                <h2 className="text-white text-lg font-semibold flex items-center gap-2 mb-4">
+                                    <Trophy size={18} className="text-brand-accent" />
+                                    Στατιστικά Παικτών
+                                </h2>
 
-                            <div className="divide-y divide-zinc-800">
-                                {joinedPlayers.map((player) => {
-                                    const stats = playerStats[player?.id]
-                                    const content = (
-                                        <div className = "py-3 flex items-center justify-between gap-2">
-                                            <div className = "flex items-center gap-2.5">
-                                                <Avatar name={player?.fullName} avatarUrl={player?.avatarUrl} size="w-8 h-8" textSize="text-xs" />
-                                                <span className="text-slate-200 font-medium text-sm">
-                                                    {player?.fullName}
-                                                </span>
-                                            </div>
+                                <div className="divide-y divide-zinc-800">
+                                    {joinedPlayers.map((player) => {
+                                        const stats = playerStats[player?.id]
+                                        const content = (
+                                            <div className = "py-3 flex items-center justify-between gap-2">
+                                                <div className = "flex items-center gap-2.5">
+                                                    <Avatar name={player?.fullName} avatarUrl={player?.avatarUrl} size="w-8 h-8" textSize="text-xs" />
+                                                    <span className="text-slate-200 font-medium text-sm">
+                                                        {player?.fullName}
+                                                    </span>
+                                                </div>
 
-                                            <div>
-                                                {stats ? (
-                                                    <div className="text-right">
-                                                        <span className="text-sm text-slate-300 font-semibold block">
-                                                            {stats.wins}Ν - {stats.losses}Η
-                                                        </span>
-                                                        <span className="text-xs text-brand-accent block">
-                                                            {stats.winRate}% Νίκες
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-xs text-slate-500">Μη διαθέσιμα</span>
-                                                )}
+                                                <div>
+                                                    {stats ? (
+                                                        <div className="text-right">
+                                                            <span className="text-sm text-slate-300 font-semibold block">
+                                                                {stats.wins}Ν - {stats.losses}Η
+                                                            </span>
+                                                            <span className="text-xs text-brand-accent block">
+                                                                {stats.winRate}% Νίκες
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-xs text-slate-500">Μη διαθέσιμα</span>
+                                                    )}
+                                                </div>
                                             </div>
-                                        </div>
-                                    )
-                                    return player?.id ? (
-                                        <Link
-                                            key = {player.id}
-                                            to = {`/players/${player.id}`}
-                                            className = "block hover:bg-zinc-800/60 transition-colors -mx-2 px-2 rounded"
-                                        >
-                                            {content}
-                                        </Link>
-                                    ) : (
-                                        <div key = {player?.id ?? Math.random()}>
-                                            {content}
-                                        </div>
-                                    )
-                                })}
+                                        )
+                                        return player?.id ? (
+                                            <Link
+                                                key = {player.id}
+                                                to = {`/players/${player.id}`}
+                                                className = "block hover:bg-zinc-800/60 transition-colors -mx-2 px-2 rounded"
+                                            >
+                                                {content}
+                                            </Link>
+                                        ) : (
+                                            <div key = {player?.id ?? Math.random()}>
+                                                {content}
+                                            </div>
+                                        )
+                                    })}
+                                </div>
                             </div>
                         </div>
+                    )}
 
-                        {/* Κουμπί Ακύρωσης / Αποχώρησης */}
-                        {showActionButton && (
-                            <div className="mt-6 pt-4 border-t border-zinc-800">
-                                <button
-                                    onClick={item.isJoined ? handleLeave : handleCancel} disabled={actionLoading} className="w-full flex items-center justify-center gap-2 text-slate-300 hover:border-brand-accent/60 border border-zinc-800 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
-                                >
-                                    <LogOut size={16} />
-                                    {actionLoading
-                                        ? 'Επεξεργασία...'
-                                        : item.isJoined
-                                            ? 'Αποχώρηση από το Ματς'
-                                            : 'Ακύρωση Κράτησης'}
-                                </button>
-                                {actionError && (
-                                    <p className="text-red-400 text-sm text-center mt-2">{actionError}</p>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
                     {actionError && (
                         <p className="text-red-400 text-sm text-center mt-2">{actionError}</p>
                     )}
