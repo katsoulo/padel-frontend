@@ -4,58 +4,74 @@ import apiClient from "../api/client";
 import {
     CheckCheck, ChevronRight, ChevronLeft, Bell, UserPlus,
     Users, UserMinus, CalendarX2, CalendarCheck2, CalendarClock,
-    Trophy, BellOff
+    Trophy, BellOff, AlertCircle, CalendarDays
 } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
-//τύπος ειδοποίησης icon/χρώμα/ετικέτα φίλτρου
+// ---- Ομαδοποίηση τύπων ειδοποίησης σε λιγότερα, λογικά groups ----
+// Κάθε τύπος κρατάει icon/label δικό του (για το ουδέτερο badge στην κάρτα)
+// αλλά ανήκει σε ένα από τα παρακάτω GROUPS, που είναι αυτό που εμφανίζεται στα tabs.
 const NOTIFICATION_TYPES = {
     JOIN_REQUEST: {
         label: 'Αιτήματα Παικτών', icon: UserPlus,
-        needsAttention: true,
+        needsAttention: true, group: 'ACTION',
     },
-    PLAYER_JOINED: {
-        label: 'Συμμετοχές', icon: Users,
-    },
-    PLAYER_LEFT: {
-        label: 'Αποχωρήσεις', icon: UserMinus,
+    ATTENDANCE_CONFIRM_REQUEST: {
+        label: 'Επιβεβαίωση Παρουσίας', icon: CalendarClock,
+        needsAttention: true, group: 'ACTION',
     },
     BOOKING_CONFIRMED: {
-        label: 'Επιβεβαιώσεις', icon: CalendarCheck2,
+        label: 'Επιβεβαιώσεις', icon: CalendarCheck2, group: 'BOOKINGS',
     },
     BOOKING_CANCELLED: {
-        label: 'Ακυρώσεις', icon: CalendarX2,
+        label: 'Ακυρώσεις', icon: CalendarX2, group: 'BOOKINGS',
     },
     BOOKING_REMINDER: {
-        label: 'Υπενθυμίσεις', icon: CalendarClock,
+        label: 'Υπενθυμίσεις', icon: CalendarClock, group: 'BOOKINGS',
+    },
+    PLAYER_JOINED: {
+        label: 'Συμμετοχές', icon: Users, group: 'PLAYERS',
+    },
+    PLAYER_LEFT: {
+        label: 'Αποχωρήσεις', icon: UserMinus, group: 'PLAYERS',
+    },
+    ATTENDANCE_CONFIRMED: {
+        label: 'Επιβεβαιώσεις Παρουσίας', icon: CalendarCheck2,
+        needsAttention: true, group: 'PLAYERS',
+    },
+    ATTENDANCE_DECLINED: {
+        label: 'Δηλώσεις Απουσίας', icon: CalendarX2,
+        needsAttention: true, group: 'PLAYERS',
     },
     LEAGUE_MATCH_SCHEDULED: {
-        label: 'Πρωτάθλημα', icon: Trophy,
+        label: 'Πρωτάθλημα', icon: Trophy, group: 'LEAGUE',
     },
-    ATTENDANCE_CONFIRM_REQUEST: { 
-        label: 'Επιβεβαίωση Παρουσίας', icon: CalendarClock, needsAttention: true
-     },
-    ATTENDANCE_CONFIRMED: {
-         label: 'Επιβεβαιώσεις Παρουσίας', icon: CalendarCheck2, needsAttention: true
-        },
-    ATTENDANCE_DECLINED: {
-         label: 'Δηλώσεις Απουσίας', icon: CalendarX2 , needsAttention: true
-        },
     GENERAL: {
-        label: 'Γενικά', icon: Bell,
+        label: 'Γενικά', icon: Bell, group: 'GENERAL',
     },
 }
 const DEFAULT_TYPE = NOTIFICATION_TYPES.GENERAL
 const getTypeMeta = (type) => NOTIFICATION_TYPES[type] || DEFAULT_TYPE
+
+// Meta για τα ίδια τα groups (αυτό εμφανίζεται στα tabs φιλτραρίσματος)
+const GROUPS = {
+    ACTION: { label: 'Εκκρεμότητες', icon: AlertCircle },
+    BOOKINGS: { label: 'Κρατήσεις', icon: CalendarDays },
+    PLAYERS: { label: 'Παίκτες', icon: Users },
+    LEAGUE: { label: 'Πρωτάθλημα', icon: Trophy },
+    GENERAL: { label: 'Γενικά', icon: Bell },
+}
+const GROUP_ORDER = ['ACTION', 'BOOKINGS', 'PLAYERS', 'LEAGUE', 'GENERAL']
+const getGroupOfType = (type) => getTypeMeta(type).group || 'GENERAL'
 
 function NotificationsPage() {
     const [notifications, setNotifications] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const navigate = useNavigate()
-    const [activeTab, setActiveTab] = useState('ALL')
+    const [activeTab, setActiveTab] = useState('ALL') // 'ALL' ή ένα από τα GROUP_ORDER
 
     useEffect(() => {
         apiClient
@@ -86,6 +102,20 @@ function NotificationsPage() {
         return formatDateTime(iso)
     }
 
+    // Ετικέτα ενότητας ημερομηνίας (Σήμερα / Χθες / Παλιότερα) για τα date headers στη λίστα
+    const getDateSectionLabel = (iso) => {
+        const date = new Date(iso)
+        const now = new Date()
+        const isToday = date.toDateString() === now.toDateString()
+        const yesterday = new Date(now)
+        yesterday.setDate(now.getDate() - 1)
+        const isYesterday = date.toDateString() === yesterday.toDateString()
+
+        if (isToday) return 'Σήμερα'
+        if (isYesterday) return 'Χθες'
+        return 'Παλιότερα'
+    }
+
     const handleClick = (n) => {
         if (!n.isRead) {
             apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
@@ -104,23 +134,31 @@ function NotificationsPage() {
         navigate('/booking-detail', { state: { item } })
     }
 
-    // Μόνο οι τύποι που όντως υπάρχουν στα δεδομένα, με τη σειρά εμφάνισης του enum
-    const presentTypes = Object.keys(NOTIFICATION_TYPES).filter((type) =>
-        notifications.some((n) => n.type === type)
+    // Μόνο τα groups που όντως έχουν έστω μία ειδοποίηση, με τη σειρά του GROUP_ORDER
+    const presentGroups = GROUP_ORDER.filter((group) =>
+        notifications.some((n) => getGroupOfType(n.type) === group)
     )
 
     const filteredNotifications = notifications.filter((n) => {
         if (activeTab === 'ALL') return true
-        return n.type === activeTab
+        return getGroupOfType(n.type) === activeTab
     })
+
+    // Ταξινόμηση κατά ημερομηνία (πιο πρόσφατα πρώτα) ώστε τα date headers να βγαίνουν σωστά
+    const sortedNotifications = [...filteredNotifications].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    )
 
     const unreadCount = notifications.filter((n) => !n.isRead).length
 
     if (loading) return <p className="text-slate-400 p-8">Φόρτωση...</p>
 
+    // Χτίζουμε τη λίστα με ενδιάμεσα date headers, όποτε αλλάζει η ενότητα ημερομηνίας
+    let lastDateSection = null
+
     return (
         <div className="min-h-screen bg-brand-bg">
-            {/* Hero band */}
+            {/* Πάνω εικόνα (hero) με τίτλο σελίδας */}
             <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden mb-4">
                 <img src={HERO_IMAGE} alt="" className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
@@ -160,7 +198,7 @@ function NotificationsPage() {
                     </div>
                 )}
 
-                {/* Header row: unread count + mark all read */}
+                {/* Γραμμή με πλήθος μη αναγνωσμένων + κουμπί μαρκαρίσματος όλων ως διαβασμένα */}
                 {unreadCount > 0 && (
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4">
                         <p className="text-slate-400 text-sm">
@@ -179,7 +217,7 @@ function NotificationsPage() {
                     </div>
                 )}
 
-                {/* Φίλτρα κατά τύπο ειδοποίησης */}
+                {/* Φίλτρα κατά GROUP (όχι πλέον κατά raw type) */}
                 <div className="flex gap-2 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     <button
                         onClick={() => setActiveTab('ALL')}
@@ -189,16 +227,18 @@ function NotificationsPage() {
                     >
                         Όλες ({notifications.length})
                     </button>
-                    {presentTypes.map((type) => {
-                        const meta = getTypeMeta(type)
+                    {presentGroups.map((group) => {
+                        // Το count υπολογίζεται πάνω στο ΣΥΝΟΛΟ των notifications (όχι στα ήδη φιλτραρισμένα),
+                        // ώστε ο αριθμός δίπλα σε κάθε tab να μένει σταθερός ανεξάρτητα ποιο tab είναι ενεργό
+                        const meta = GROUPS[group]
                         const Icon = meta.icon
-                        const count = notifications.filter((n) => n.type === type).length
+                        const count = notifications.filter((n) => getGroupOfType(n.type) === group).length
                         return (
                             <button
-                                key={type}
-                                onClick={() => setActiveTab(type)}
+                                key={group}
+                                onClick={() => setActiveTab(group)}
                                 className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors cursor-pointer ${
-                                    activeTab === type ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                    activeTab === group ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                 }`}
                             >
                                 <Icon size={15} />
@@ -208,7 +248,7 @@ function NotificationsPage() {
                     })}
                 </div>
 
-                {/* Loading skeleton */}
+                {/* Σκελετός φόρτωσης (skeleton) όσο περιμένουμε την απάντηση του API */}
                 {loading && (
                     <div className="space-y-3">
                         {[0, 1, 2].map((i) => (
@@ -223,51 +263,64 @@ function NotificationsPage() {
 
                 {!loading && (
                     <div className="space-y-3">
-                        {filteredNotifications.map((n) => {
+                        {sortedNotifications.map((n) => {
                             const isClickable = Boolean(n.booking)
                             const meta = getTypeMeta(n.type)
                             const Icon = meta.icon
+
+                            // Αν αλλάζει η ενότητα ημερομηνίας σε σχέση με την προηγούμενη κάρτα, βάζουμε header
+                            const sectionLabel = getDateSectionLabel(n.createdAt)
+                            const showHeader = sectionLabel !== lastDateSection
+                            lastDateSection = sectionLabel
+
                             return (
-                                <div
-                                    key={n.id}
-                                    onClick={() => handleClick(n)}
-                                    className={`group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden transition-all ring-1 ring-white/5 ${
-                                        isClickable ? 'cursor-pointer hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : ''
-                                    }`}
-                                >
-                                    {/* Unread accent bar - πάντα brand accent, δεν διαφοροποιείται ανά τύπο */}
-                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${n.isRead ? 'bg-transparent' : 'bg-brand-accent'}`} />
+                                // Το wrapper div εδώ χρειάζεται για να χωράει το προαιρετικό date header πάνω από κάθε κάρτα
+                                <div key={n.id}>
+                                    {showHeader && (
+                                        <p className="text-slate-500 text-xs font-semibold uppercase tracking-wide mb-2 mt-4 first:mt-0">
+                                            {sectionLabel}
+                                        </p>
+                                    )}
+                                    <div
+                                        onClick={() => handleClick(n)}
+                                        className={`group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden transition-all ring-1 ring-white/5 ${
+                                            isClickable ? 'cursor-pointer hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : ''
+                                        }`}
+                                    >
+                                        {/* Unread accent bar - πάντα brand accent, δεν διαφοροποιείται ανά τύπο */}
+                                        <div className={`absolute left-0 top-0 bottom-0 w-1 ${n.isRead ? 'bg-transparent' : 'bg-brand-accent'}`} />
 
-                                    <div className="p-4 sm:p-5 pl-5 sm:pl-6 flex items-start gap-4">
-                                        {/* Ουδέτερο icon badge για όλους τους τύπους */}
-                                        <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center border ${
-                                            meta.needsAttention
-                                                ? 'bg-brand-accent/10 border-brand-accent/20'
-                                                : 'bg-zinc-800 border-white/10'
-                                        }`}>
-                                            <Icon size={18} className={meta.needsAttention ? 'text-brand-accent' : 'text-slate-400'} />
-                                        </div>
-
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                                                <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">
-                                                    {meta.label}
-                                                </span>
-                                                {!n.isRead && (
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
-                                                )}
+                                        <div className="p-4 sm:p-5 pl-5 sm:pl-6 flex items-start gap-4">
+                                            {/* Ουδέτερο icon badge για όλους τους τύπους */}
+                                            <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center border ${
+                                                meta.needsAttention
+                                                    ? 'bg-brand-accent/10 border-brand-accent/20'
+                                                    : 'bg-zinc-800 border-white/10'
+                                            }`}>
+                                                <Icon size={18} className={meta.needsAttention ? 'text-brand-accent' : 'text-slate-400'} />
                                             </div>
-                                            <p className={`text-sm sm:text-base leading-relaxed ${n.isRead ? 'text-slate-400' : 'text-white'}`}>
-                                                {n.message}
-                                            </p>
-                                            <div className="flex justify-between items-center mt-2">
-                                                <p className="text-slate-500 text-xs">{formatRelative(n.createdAt)}</p>
-                                                {isClickable && (
-                                                    <p className="text-brand-accent text-xs inline-flex items-center gap-0.5">
-                                                        Δες λεπτομέρειες
-                                                        <ChevronRight size={13} />
-                                                    </p>
-                                                )}
+
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-2 flex-wrap mb-1">
+                                                    <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">
+                                                        {meta.label}
+                                                    </span>
+                                                    {!n.isRead && (
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
+                                                    )}
+                                                </div>
+                                                <p className={`text-sm sm:text-base leading-relaxed ${n.isRead ? 'text-slate-400' : 'text-white'}`}>
+                                                    {n.message}
+                                                </p>
+                                                <div className="flex justify-between items-center mt-2">
+                                                    <p className="text-slate-500 text-xs">{formatRelative(n.createdAt)}</p>
+                                                    {isClickable && (
+                                                        <p className="text-brand-accent text-xs inline-flex items-center gap-0.5">
+                                                            Δες λεπτομέρειες
+                                                            <ChevronRight size={13} />
+                                                        </p>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>

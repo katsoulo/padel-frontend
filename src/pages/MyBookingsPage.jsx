@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, ChevronLeft, Calendar, Clock, Users, LogOut, X, CalendarX2 } from "lucide-react";
+import { Trash2, ChevronLeft, ChevronRight, Calendar, Clock, Users, LogOut, X, CalendarX2 } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 
 
@@ -218,6 +218,12 @@ function MyBookingsPage() {
                             onClick = {() => navigate('/booking-detail', {state: {item} })}
                             className = "group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden cursor-pointer transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:shadow-lg hover:shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                         >
+
+                            {/* Ένδειξη πάνω-δεξιά ότι η κάρτα είναι clickable*/}
+                            <span className = "absolute top-4 sm:top-3.5 right-3 sm:right-5 text-brand-accent text-xs inline-flex items-center gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
+                                Δες λεπτομέριες
+                                <ChevronRight size = {13} />
+                            </span>
                             {/* Status accent bar */}
                             <div className = {`absolute left-0 top-0 bottom-0 w-1 ${status.dot}`} />
 

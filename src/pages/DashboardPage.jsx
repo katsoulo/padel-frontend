@@ -88,7 +88,7 @@ function DashboardPage() {
         (n) => 
           !n.isRead &&
           n.booking &&
-          (/ώρ/.test(n.message) || /αύριο/i.test(n.message)) &&
+          n.type === 'BOOKING_REMINDER' &&
           new Date(n.booking.startTime) > now
         )
 
@@ -174,9 +174,13 @@ function DashboardPage() {
 
           setNextMatch(combined[0] || null)
 
-          //Το πιο κοντινο ΑΝΟΙΧΤΟ αιτημα, οπουδηποτε (ακομα κι αν δεν συμμετεχω)
+          //Το πιο κοντινο ΑΝΟΙΧΤΟ αιτημα που δεν συμμετεχω η εχω δημιουργησει
           const upcomingOpen = openRes.data
-            .filter((r) => r.status === 'OPEN' && new Date(r.requestedTime) >= now)
+            .filter((r) => {
+              const isCreator = r.creator?.id === user.id || r.creator === user.id
+              const isParticipant = r.participants?.some((p) => p.user?.id === user.id || p.userId === user.id)
+              return r.status === 'OPEN' && new Date(r.requestedTime) >= now && !isCreator && !isParticipant
+            })
             .sort((a, b) => new Date(a.requestedTime) - new Date(b.requestedTime))
           setNextOpenMatch(upcomingOpen[0] || null)
 
@@ -324,23 +328,32 @@ function DashboardPage() {
     const recentNotifications = notifications.slice(0, 5)
 
     //Αction card αντικατασταση απο κουμπια
-    const ActionCard = ({to, icon: Icon, label}) => (
+    const ActionCard = ({to, icon: Icon, label, subtitle}) => (
       <Link 
         to = {to}
-        className = "group flex flex-col items-center justify-center gap-3 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 text-center"
+        className = "group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 min-h-[100px] sm:min-h-0"
       >
-        <div className = "w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors">
-          <Icon size = {26} className = "sm:w-8 sm:h-8" />     
-        </div>  
-        <span className = "text-white text-sm sm:text-base font-semibold"> {label} </span>
+        <div className = "w-14 h-14 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0">
+          <Icon size = {26} className = "sm:w-6 sm:h-6 md:w-7 md:h-7" />     
+        </div>
+        <div className = "flex flex-col items-center justify-center gap-1.5 flex-1 text-center">  
+          <span className = "text-white text-base sm:text-lg font-semibold"> {label} </span>
+          {/* Μικρός υπότιτλος-επεξήγηση κάτω από τον τίτλο*/}
+          {subtitle && (
+            <>
+              <span className = "w-40 h-px bg-brand-accent" />
+              <span className = "text-slate-400 text-[11px] sm:text-xs font-normal leading-snug"> {subtitle} </span>
+            </>
+          )}
+        </div>
       </Link>
     ) 
 
     const playerAction = [
-      {to: '/courts', icon: MapPin, label: 'Δες Γήπεδα'},
-      {to: '/matches/request', icon: Swords, label:'Zήτησε Ματς'},
-      {to: '/matches/open', icon: Users, label: 'Ανοιχτές θέσεις'},
-      {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου'},
+      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
+      {to: '/matches/request', icon: Swords, label:'Zήτησε Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
+      {to: '/matches/open', icon: Users, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
+      {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
     ]
 
     const ownerActions = [
@@ -387,7 +400,7 @@ function DashboardPage() {
                   onClick = {() => setNotifOpen((prev) => !prev)}
                   className = "relative w-11 h-11 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
                 >
-                  <Bell size = {40} />
+                  <Bell size = {43} />
                   {unreadCount > 0 && (
                     <span className = "absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-brand-bg">
                       {unreadCount > 9 ? '9+' : unreadCount}
@@ -454,7 +467,7 @@ function DashboardPage() {
                   onClick = {() => setMenuOpen((prev) => !prev)} 
                   className = "cursor-pointer hover:opacity-80 transition-opacity"
                 >
-                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-11 h-11" textSize="text-base" />
+                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-13 h-13" textSize="text-base" />
                 </button>
 
                 {menuOpen && (
@@ -495,16 +508,8 @@ function DashboardPage() {
           </div>
         </div>  
             
-        <div className="relative z-10 p-8 pt-6 max-w-[10000-px] mx-auto">
-          {/*Quick actions ως καρτες με εικονιδιο*/}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-10">
-              {actions.map((a) => (
-                <ActionCard key= {a.to} to={a.to} icon={a.icon} label={a.label} />
-              ))}
-              <ActionCard to ="/leaderboard" icon= {Podium} label ="Kατάταξη" />
-            </div>
-              {/*Επόμενο ματς + πιο κοντινο ανοιχτο αιτημα + mini στατιστικα (Μονο για PLAYER) */}
-              {user.role === 'PLAYER' && ( 
+        <div className = "relative z-10 p-8 pt-6 max-w-[10000-px] mx-auto">
+          {user.role === 'PLAYER' && (
                 <div className = "grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 items-stretch">
                   {/*Το δικο μου επομενο ματς - με avatar οπως στο BookingDetailPage */}
                   <div 
@@ -564,7 +569,7 @@ function DashboardPage() {
                                 <UserPlus size={20} />
                             </div>
                             <div className="text-center">
-                                <p className="text-slate-400 text-xs sm:text-sm uppercase tracking-wide">Kανε JOIN  και Παιξε!</p>
+                                <p className="text-slate-100 text-xs sm:text-sm uppercase tracking-wide">Kανε JOIN  και Παιξε!</p>
                                 <p className="text-white text-sm sm:text-base lg:text-lg font-semibold truncate">{nextOpenMatch.court?.name}</p>
                                 <p className="text-slate-400 text-xs sm:text-sm mb-2">{formatRelative(nextOpenMatch.requestedTime)}</p>
                                 <div className = "flex justify-center">
@@ -617,136 +622,143 @@ function DashboardPage() {
                 </div>
               )}
 
-              {/*Gallery με λωριδα απο φωτο του καλπμ*/}
-              <div>
-                <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγαταστάσεις μας</h2>
-                <div className = "relative group">
-                  <div 
-                    ref = {galleryRef}
-                    className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                  >
-                    {GALLERY_IMAGES.map((src, index) => (
-                      <div key = {src} 
-                        onClick = {() => setLightboxIndex(index)}
-                        className="flex-shrink-0 w-[85%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
-                      >
-                        <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
-                      </div>
-                    ))}
-                  </div>
-
-                  <button   
-                    onClick = {() => scrollGallery('left')}
-                    className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                  >
-                    <ChevronLeft size = {20} />  
-                  </button>
-                  <button   
-                    onClick = {() => scrollGallery('right')}
-                    className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                  >
-                    <ChevronRight size = {20} />  
-                  </button>                    
+              {/*Quick actions ως καρτες με εικονιδιο*/}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-10">
+                  {actions.map((a) => (
+                    <ActionCard key= {a.to} to={a.to} icon={a.icon} label={a.label} subtitle={a.subtitle} />
+                  ))}
+                  <ActionCard to ="/leaderboard" icon= {Podium} label ="Kατάταξη" subtitle="Δες τη θέση σου!" />
                 </div>
-              </div>
-            
-            {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
-            {showReminderModal && (
-              <div  
-                onClick = {() => setShowReminderModal(false)}
-                className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 cursor-pointer"
-              >
-                <div
-                  onClick = {(e) => e.stopPropagation()}
-                  className = "w-full max-w-sm bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl shadow-lg shadow-black/40 cursor-default overflow-hidden"
-                >
-                  <div className = "flex items-center justify-between px-5 py-4 border-b border-zinc-800">
-                    <div className = "flex items-center gap-2 text-brand-accent">
-                      <AlarmClockCheck size = {20} />
-                      <p className = "font-semibold text-white">Υπενθύμιση Ματς</p>
+                {/*Gallery με λωριδα απο φωτο του καλπμ*/}
+                <div>
+                  <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγαταστάσεις μας</h2>
+                  <div className = "relative group">
+                    <div 
+                      ref = {galleryRef}
+                      className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                    >
+                      {GALLERY_IMAGES.map((src, index) => (
+                        <div key = {src} 
+                          onClick = {() => setLightboxIndex(index)}
+                          className="flex-shrink-0 w-[92%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
+                        >
+                          <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                        </div>
+                      ))}
                     </div>
-                    <button
-                      onClick = {() => setShowReminderModal(false)}
-                      className = "text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X size = {20} />
-                    </button>
-                  </div>
-                  <div className = "max-h-80 overflow-y-auto divide-y divide-zinc-800">
-                    {reminderNotifs.map((n) => (
-                      <div
-                        key = {n.id}
-                        onClick = {() => {
-                          setShowReminderModal(false)
-                          handleNotifClick(n)
-                        }}
-                        className = "px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
-                      >
-                        {n.booking?.court?.name && (
-                          <p className = "text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
-                        )}
-                        <p className = "text-slate-300 text-sm leading-snug">{n.message}</p>
-                        <p className = "text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
-                      </div>
-                    ))}
-                  </div>
 
-                  <button
-                      onClick = {() => {
-                          reminderNotifs.forEach((n) => {
-                              apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
-                          })
-                          setNotifications((prev) =>
-                              prev.map((x) =>
-                                  reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
-                              )
-                          )
-                          setShowReminderModal(false)
-                      }}
-                      className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
+                    <button   
+                      onClick = {() => scrollGallery('left')}
+                      className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                    >
+                      <ChevronLeft size = {20} />  
+                    </button>
+                    <button   
+                      onClick = {() => scrollGallery('right')}
+                      className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                    >
+                      <ChevronRight size = {20} />  
+                    </button>                    
+                  </div>
+                </div>
+            
+                {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
+                {showReminderModal && (
+                  <div  
+                    onClick = {() => setShowReminderModal(false)}
+                    className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 cursor-pointer"
                   >
-                      Tο είδα
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}
-            {/*Lightbox μεγενθυμενη φωτο - κλεινει με κλικ εξω/Χ/Esc, navigation με βελη ή κλικ */}
-            {lightboxIndex !== null && (
-                <div  
-                    onClick = {() => setLightboxIndex(null)}
-                    className = "fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-8 cursor-pointer"
-                >
-                    <button
-                        onClick = {() => setLightboxIndex(null)}
-                        className = "absolute top-2 right-6 text-white hover:text-brand-accent cursor-pointer"
+                    <div
+                      onClick = {(e) => e.stopPropagation()}
+                      className = "w-full max-w-sm bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl shadow-lg shadow-black/40 cursor-default overflow-hidden"
                     >
-                        <X size = {32} />
-                    </button>
+                      <div className = "flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+                        <div className = "flex items-center gap-2 text-brand-accent">
+                          <AlarmClockCheck size = {20} />
+                          <p className = "font-semibold text-white">Υπενθύμιση Ματς</p>
+                        </div>
+                        <button
+                          onClick = {() => setShowReminderModal(false)}
+                          className = "text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          <X size = {20} />
+                        </button>
+                      </div>
+                      <div className = "max-h-80 overflow-y-auto divide-y divide-zinc-800">
+                        {reminderNotifs.map((n) => (
+                          <div
+                            key = {n.id}
+                            onClick = {() => {
+                              setShowReminderModal(false)
+                              handleNotifClick(n)
+                            }}
+                            className = "px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
+                          >
+                            {n.booking?.court?.name && (
+                              <p className = "text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
+                            )}
+                            <p className = "text-slate-300 text-sm leading-snug">{n.message}</p>
+                            <p className = "text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
+                          </div>
+                        ))}
+                      </div>
 
-                    <button
-                        onClick = {(e) => { e.stopPropagation(); showPrevImage() }}
-                        className = "absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
-                    >
-                        <ChevronLeft size = {20} />
-                    </button>
+                      <button
+                          onClick = {() => {
+                              reminderNotifs.forEach((n) => {
+                                  apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
+                              })
+                              setNotifications((prev) =>
+                                  prev.map((x) =>
+                                      reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
+                                  )
+                              )
+                              setShowReminderModal(false)
+                          }}
+                          className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                          Tο είδα
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                    <img  
-                        src = {GALLERY_IMAGES[lightboxIndex]}
-                        alt = "Elev8 Padel Club"
-                        onClick = {(e) => e.stopPropagation()}
-                        className = "max-w-full max-h-full rounded-xl object-contain"
-                    />
+                {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}
+                {/*Lightbox μεγενθυμενη φωτο - κλεινει με κλικ εξω/Χ/Esc, navigation με βελη ή κλικ */}
+                {lightboxIndex !== null && (
+                  <div  
+                      onClick = {() => setLightboxIndex(null)}
+                      className = "fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-8 cursor-pointer"
+                  >
+                      <button
+                          onClick = {() => setLightboxIndex(null)}
+                          className = "absolute top-2 right-6 text-white hover:text-brand-accent cursor-pointer"
+                      >
+                          <X size = {32} />
+                      </button>
 
-                    <button
-                        onClick = {(e) => { e.stopPropagation(); showNextImage() }}
-                        className = "absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
-                    >
-                        <ChevronRight size = {20} />
-                    </button>
-                </div>
-            )}
+                      <button
+                          onClick = {(e) => { e.stopPropagation(); showPrevImage() }}
+                          className = "absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
+                      >
+                          <ChevronLeft size = {20} />
+                      </button>
+
+                      <img  
+                          src = {GALLERY_IMAGES[lightboxIndex]}
+                          alt = "Elev8 Padel Club"
+                          onClick = {(e) => e.stopPropagation()}
+                          className = "max-w-full max-h-full rounded-xl object-contain"
+                      />
+
+                      <button
+                          onClick = {(e) => { e.stopPropagation(); showNextImage() }}
+                          className = "absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 bg-black/20 hover:bg-black/80 text-white rounded-full p-2 sm:p-3 cursor-pointer"
+                      >
+                          <ChevronRight size = {20} />
+                       </button>
+                  </div>
+                )}
         </div>
       </div>
     )

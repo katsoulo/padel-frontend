@@ -1,23 +1,8 @@
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png";
-import {
-    MapPin,
-    Calendar,
-    CalendarArrowDown,
-    Clock,
-    Users,
-    Swords,
-    Handshake,
-    UserPlus,
-    X,
-    Search,
-    CheckCircle2,
-    AlertCircle,
-    ChevronLeft,
-    ChevronDown,
-} from "lucide-react";
+import {MapPin, Calendar, CalendarArrowDown, Clock, Users, Swords, Handshake, UserPlus, X, Search, CheckCircle2, AlertCircle, ChevronLeft, ChevronDown, Sparkles, ArrowRight} from "lucide-react";
 
 // Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
 const HERO_IMAGE =
@@ -38,6 +23,11 @@ function RequestMatchPage() {
     const [teammateQuery, setTeammateQuery] = useState('');
     const [teammateResults, setTeammateResults] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [suggestions, setSuggestions] = useState([]);
+    const [dismissedKey, setDismissedKey] = useState(null);
+    const suggestionsRef = useRef(null);
+    const navigate = useNavigate();
+
 
     useEffect(() => {
         apiClient.get('/courts/list').then((res) => setCourts(res.data));
@@ -56,6 +46,48 @@ function RequestMatchPage() {
         }, 300);
         return () => clearTimeout(timeout);
     }, [teammateQuery]);
+
+    // Μοναδικό "κλειδί" που αντιπροσωπεύει τον τρέχοντα συνδυασμό κριτηρίων του χρήστη.
+    // Είναι null όσο δεν έχουν συμπληρωθεί τα βασικά πεδία (courtId, date, hour, playersNeeded).
+    const suggestionKey = courtId && date && hour && playersNeeded
+    ? `${courtId}-${date}-${hour}-${minute}-${playersNeeded}-${teammates.length}`
+    : null;
+
+    //Effect που κάνει το API call για προτάσεις παρόμοιων ανοιχτών ματς κάθε φορά που αλλάζει κάποιο από τα κριτήρια (γήπεδο, ημερομηνία, ώρα, παίκτες, συμπαίκτες).
+    useEffect(() => {
+        if (!courtId || !date || !hour || !playersNeeded) {
+            setSuggestions([]);
+            return;
+        }
+        const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString();
+        // Αν επιλέχθηκε "team" (ολόκληρη αντίπαλη ομάδα για 5χ5) το μεταφράζουμε σε 8 παίκτες.
+        const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded);
+        // Προσθέτουμε και τους ήδη επιλεγμένους συμπαίκτες στον συνολικό αριθμό θέσεων που χρειαζόμαστε.
+        const totalNeeded = playersNeededValue + teammates.length;
+
+        //Debounce 500ms: περιμένουμε να "ηρεμήσει" ο χρήστης πριν κάνουμε request ώστε να μην πυροδοτείται νέο API call σε κάθε αλλαγή/click.
+        const timeout = setTimeout(() => {
+            apiClient
+                .get('/matches/open/suggestions', {
+                    params: { courtId, requestedTime, playersNeeded: totalNeeded },
+                })
+                .then((res) => setSuggestions(res.data))
+                .catch(() => setSuggestions([]));
+        }, 500);
+
+        return () => clearTimeout(timeout);
+    }, [courtId, date, hour, minute, playersNeeded, teammates]);
+
+    //Effect που κάνει αυτόματο scroll στο banner προτάσεων μόλις εμφανιστεί ώστε να το δει σίγουρα ο χρήστης
+    useEffect(() => {
+        if (
+            suggestions.length > 0 &&               //υπάρχουν προτάσεις να δείξουμε 
+            suggestionKey !== dismissedKey &&       //ο χρήστης δεν το έχει ήδη κλείσει για αυτόν τον συνδυασμό
+            suggestionsRef.current                  //το DOM element υπάρχει ήδη (έχει γίνει render)
+        ) {
+            suggestionsRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [suggestions]);      //τρέχει μόνο όταν αλλάζουν οι προτάσεις
 
     // Βρίσκουμε το επιλεγμένο γήπεδο για να ξέρουμε τι τύπος είναι
     const selectedCourt = courts.find((c) => String(c.id) === courtId);
@@ -446,6 +478,61 @@ function RequestMatchPage() {
                             </button>
                         )}
                     </div>
+
+                    {suggestions.length > 0 && suggestionKey !== dismissedKey && (
+                        <div ref={suggestionsRef} className="relative">
+                            <div className="absolute -inset-0.5 rounded-xl bg-brand-accent/40 blur-sm animate-pulse" />
+                            <div className="relative rounded-xl border-2 border-brand-accent bg-brand-surface p-4">
+                                <button
+                                    type="button"
+                                    onClick={() => setDismissedKey(suggestionKey)}
+                                    className="absolute top-2 right-2 text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                    <X size={16} />
+                                </button>
+                                <div className="flex items-start gap-2 pr-6">
+                                    <Sparkles size={18} className="text-brand-accent shrink-0 mt-0.5" />
+                                    <div className="flex-1">
+                                        <p className="text-sm font-semibold text-white">
+                                            {suggestions.length === 1
+                                                ? 'Βρέθηκε παρόμοιο ανοιχτό ματς!'
+                                                : `Βρέθηκαν ${suggestions.length} παρόμοια ανοιχτά ματς!`}
+                                        </p>
+                                        <div className="mt-2 space-y-2">
+                                            {suggestions.slice(0, 3).map((m) => {
+                                                const totalSpots = m.playersNeeded + 1;
+                                                const openSpots = totalSpots - (m.participants.length + 1);
+                                                return (
+                                                    <div
+                                                        key={m.id}
+                                                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-black/20 p-2.5"
+                                                    >
+                                                        <div className="text-xs text-slate-300">
+                                                            <span className="font-medium text-white">{m.court.name}</span>
+                                                            {' · '}
+                                                            {new Date(m.requestedTime).toLocaleString('el-GR', {
+                                                                weekday: 'short', day: 'numeric', month: 'short',
+                                                                hour: '2-digit', minute: '2-digit',
+                                                            })}
+                                                            {' · '}
+                                                            {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate(`/matches/open?highlight=${m.id}`)}
+                                                            className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
+                                                        >
+                                                            Δες το ματς <ArrowRight size={12} />
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Διάρκεια */}
                     <div>

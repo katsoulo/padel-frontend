@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { Plus, Clock, Users, Check, LogOut, ChevronLeft } from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png"
@@ -14,6 +14,10 @@ function OpenMatchesPage() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const user = JSON.parse(localStorage.getItem('user'))
+    const [searchParams] = useSearchParams()
+    const highlightId = searchParams.get('highlight') // string ή null
+    const [highlightActive, setHighlightActive] = useState(true) // ελέγχει αν δείχνουμε ακόμα το pulse
+    const navigate = useNavigate()
 
     const loadRequests = () => {
         setLoading(true)
@@ -33,26 +37,63 @@ function OpenMatchesPage() {
         loadRequests()
     }, [])
 
+    // Μόλις φορτώσουν τα requests (και υπάρχει ?highlight=id στο URL), κάνουμε scroll
+    // στη συγκεκριμένη κάρτα και ενεργοποιούμε προσωρινό pulse styling.
+    useEffect(() => {
+        if (loading || !highlightId) return
+
+        // Μικρό delay ώστε να έχει προλάβει να γίνει render η κάρτα πριν το scrollIntoView
+        const scrollTimeout = setTimeout(() => {
+            const el = document.getElementById(`match-${highlightId}`)
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            }
+        }, 100)
+
+        return () => {
+            clearTimeout(scrollTimeout)
+            //clearTimeout(pulseTimeout)
+        }
+    }, [loading, highlightId])
+
     const handleJoin =  async (requestId, team) => {
         setError('')
         try {
             await apiClient.post(`/matches/open/${requestId}/join`, team ? {team} : {})
-            //ξαναφορτωωνουμε τη λιστα,για να φανει η ενημερωμεενη κατασταση των θεσεων
-            loadRequests()
+            //με το που μπεις σε ματσ σε παει στην σελιδα των κρατησεων
+            navigate('/my-bookings')
         } catch (err) {
             setError(err.response?.data?.message || 'Σφάλμα κατα τη συμμετοχη')
         }
     }
 
     const handleLeave = async (requestId) => {
-    setError('')
-    try {
-        await apiClient.post(`/matches/open/${requestId}/leave`)
-        loadRequests()
-    } catch (err) {
-        setError(err.response?.data?.message || 'Σφάλμα κατα την αποχώρηση')
+        setError('')
+        try {
+            await apiClient.post(`/matches/open/${requestId}/leave`)
+            loadRequests()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατα την αποχώρηση')
+        }
     }
-}
+
+    // Το "Πίσω" γίνεται context-aware: αν ήρθαμε εδώ από πρόταση παρόμοιου ματς
+    // (?highlight=id) και ο χρήστης ΔΕΝ έχει μπει σε αυτό, τον στέλνουμε πίσω στο
+    // "Ζήτησε Ματς" ώστε να συνεχίσει το δικό του αίτημα, αντί για dashboard.
+    const handleBack = () => {
+        if (highlightId) {
+            const match = requests.find((r) => r.id === Number(highlightId))
+            const joinedHighlighted = match && (
+                match.creator?.id === user.id ||
+                match.participants.some((p) => p.user?.id === user.id)
+            )
+            if (!joinedHighlighted) {
+                navigate('/matches/request')
+                return
+            }
+        }
+        navigate('/dashboard')
+    }
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
@@ -172,13 +213,14 @@ function OpenMatchesPage() {
                     <Link to="/dashboard">
                         <img src={logo} alt="elev8" className="-ml-2 sm:ml-0 h-20 sm:h-16 md:h-32 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
                     </Link>
-                    <Link
-                        to="/dashboard"
-                        className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
+                    <button
+                        type = "button"
+                        onClick = {handleBack}
+                        className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap cursor-pointer"
                     >
                         <ChevronLeft size = {14} />
                         Πίσω 
-                    </Link>
+                    </button>
                 </div>
 
                 <div className="h-full flex-col flex items-center justify-center text-center">
@@ -200,6 +242,7 @@ function OpenMatchesPage() {
 
             <div className="space-y-4">
                 {requests.map((req) => {
+                    const isHighlighted = highlightId && Number(highlightId) === req.id && highlightActive
                     // Συνολικες θεσεις = δημιουργος + οσοι χρειάζονται
                     const totalSpots = req.playersNeeded + 1
                     const filledSpots = req.participants.length + 1
@@ -270,9 +313,13 @@ function OpenMatchesPage() {
                     return (
                         <div
                             key={req.id}
+                            id={`match-${req.id}`}
+                            onClick={isHighlighted ? () => setHighlightActive(false) : undefined}
                             className={
-                                `bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ${
-                                    isAlmostFull ? 'ring-brand-accent/60' : 'ring-brand-accent/10'
+                                `bg-brand-surface border ${
+                                    isHighlighted ? 'border-brand-accent animate-pulse' : 'border-zinc-800'
+                                } hover:border-brand-accent/60 ring-1 ${
+                                    isHighlighted ? 'ring-2 ring-brand-accent' : isAlmostFull ? 'ring-brand-accent/60' : 'ring-brand-accent/10'
                                 } rounded-xl p-4 sm:p-5 shadow-md shadow-black/20 transition-all duration-200 
                                 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
                         >
