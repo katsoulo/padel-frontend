@@ -155,6 +155,14 @@ function OpenMatchesPage() {
         return null //Ελευθερο τυπο (5χ5) δεν εχει σταθερη διαχωριση ομαδων
     }
 
+    //Μετατρεπει εναν participant (registered ή guest) σε αντικειμενο "player-like" για εμφανιση
+    const toPlayerLike = (p) => {
+        if (!p) return null
+        if (p.user) return p.user
+        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined }
+        return null
+    }
+
     //Ενας κυκλος-θεση παικτη (γεματος με avatar, η κενος με "+")
     //canJoin: αν επιτρεπεται να μπει ο τρεχων χρηστης πατωντας αυτη τη θεση
     //team: 1 ή 2 (μονο για Τενις/Παντελ) - ποια ομαδα αντιστοιχει σε αυτη τη θεση
@@ -263,7 +271,7 @@ function OpenMatchesPage() {
 
                     if (ownTeamSize === null) {
                         // Ελευθερος τυπος γηπεδου (π.χ. 5χ5) - χωρις σταθερη διαιρεση ομαδων
-                        const allPlayers = [req.creator, ...req.participants.map((p) => p.user)].filter(Boolean)
+                        const allPlayers = [req.creator, ...req.participants.map(toPlayerLike)].filter(Boolean)
                         const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
 
                         slotsSection = (
@@ -276,10 +284,10 @@ function OpenMatchesPage() {
                         )
                     } else {
                         // Τενις/Παντελ - σταθερος διαχωρισμος σε 2 ομαδες, με βαση το αποθηκευμενο team
-                        const team1Players = [req.creator, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                        const team1Players = [req.creator, ...team1Participants.map(toPlayerLike)].filter(Boolean)
                         const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
 
-                        const team2Players = team2Participants.map((p) => p.user).filter(Boolean)
+                        const team2Players = team2Participants.map(toPlayerLike).filter(Boolean)
                         const team2TotalSpots = totalSpots - ownTeamSize
                         const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 

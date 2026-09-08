@@ -512,7 +512,7 @@ function RequestMatchPage() {
                                                             {' · '}
                                                             {new Date(m.requestedTime).toLocaleString('el-GR', {
                                                                 weekday: 'short', day: 'numeric', month: 'short',
-                                                                hour: '2-digit', minute: '2-digit',
+                                                                hour: '2-digit', minute: '2-digit', hour12: false,
                                                             })}
                                                             {' · '}
                                                             {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες

@@ -219,26 +219,30 @@ function MyBookingsPage() {
                             className = "group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden cursor-pointer transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:shadow-lg hover:shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                         >
 
-                            {/* Ένδειξη πάνω-δεξιά ότι η κάρτα είναι clickable*/}
-                            <span className = "absolute top-4 sm:top-3.5 right-3 sm:right-5 text-brand-accent text-xs inline-flex items-center gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
-                                Δες λεπτομέριες
-                                <ChevronRight size = {13} />
-                            </span>
                             {/* Status accent bar */}
                             <div className = {`absolute left-0 top-0 bottom-0 w-1 ${status.dot}`} />
 
                             <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div className = "min-w-0">
-                                    <div className = "flex items-center gap-2 flex-wrap mb-2">
-                                        <h2 className = "text-white text-base  sm:text-lg font-semibold leading-tight">
-                                            {item.courtName}
-                                        </h2>
-                                        {item.isJoined && (
-                                            <span className = "inline-flex items-center gap-1 text-xs sm:text-sm font-medium bg-brand-accent/10 text-brand-accent px-2.5 py-1 rounded-full border border-brand-accent/20">
-                                                <Users size = {13} />
-                                                Συμμετέχεις
-                                            </span>
-                                        )}
+                                    <div className = "flex items-center justify-between gap-2 mb-2">
+                                        <div className = "flex items-center gap-2 flex-wrap min-w-0">
+                                            <h2 className = "text-white text-base sm:text-lg font-semibold leading-tight">
+                                                {item.courtName}
+                                            </h2>
+                                            {item.isJoined && (
+                                                <span className = "inline-flex items-center gap-1 text-xs sm:text-sm font-medium bg-brand-accent/10 text-brand-accent px-2.5 py-1 rounded-full border border-brand-accent/20">
+                                                    <Users size = {13} />
+                                                    Συμμετέχεις
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {/* Ένδειξη ότι η κάρτα είναι clickable - πλήρες κείμενο σε desktop, μόνο βελάκι σε mobile */}
+                                        <span className = "hidden sm:inline-flex items-center gap-0.5 text-brand-accent text-xs opacity-80 group-hover:opacity-100 transition-opacity shrink-0 whitespace-nowrap">
+                                            Δες λεπτομέριες
+                                            <ChevronRight size = {13} />
+                                        </span>
+                                        <ChevronRight size = {18} className = "sm:hidden text-brand-accent shrink-0" />
                                     </div>
 
                                     <div className = "flex items-center gap-1.5 text-slate-400 text-sm sm:text-base mb-1 flex-wrap">

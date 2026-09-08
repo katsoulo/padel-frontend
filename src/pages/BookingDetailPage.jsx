@@ -71,6 +71,15 @@ function BookingDetailPage() {
         return null
     }
 
+    //Μετατρεπει εναν participant (registered ή guest) σε αντικειμενο "player-like" για εμφανιση.
+    //Guests δεν εχουν p.user (null), εχουν μονο guestName.
+    const toPlayerLike = (p) => {
+        if (!p) return null
+        if (p.user) return p.user
+        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined }
+        return null
+    }
+
     //Aν ο χρηστης μπηκε κατευθειαν στο URL(χωρις να ερθει απο κλικ στη λιστα) δεν εχουμε δεδομενα τον στελνουμ πισω
     if (!item) {
         return(
@@ -147,7 +156,7 @@ function BookingDetailPage() {
 
     //ΔΟΚΙΜΗ
     const joinedPlayers = matchRequest 
-        ? [creatorUser, ...matchRequest.participants.map((p) => p.user)].filter(Boolean) 
+        ? [creatorUser, ...matchRequest.participants.map(toPlayerLike)].filter(Boolean) 
         : [];
 
    return (
@@ -239,7 +248,7 @@ function BookingDetailPage() {
 
                         if (ownTeamSize === null) {
                             //Ελευθερος τυπος γηπεδου (π.χ. 5χ5) - χωρις σταθερη διαιρεση ομαδων
-                            const allPlayers = [creatorUser, ...matchRequest.participants.map((p) => p.user)].filter(Boolean)
+                            const allPlayers = [creatorUser, ...matchRequest.participants.map(toPlayerLike)].filter(Boolean)
                             const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
                             slotsSection = (
                                 <div className="flex items-center gap-3 flex-wrap justify-center">
@@ -252,10 +261,10 @@ function BookingDetailPage() {
                             const team1Participants = matchRequest.participants.filter((p) => p.team === 1)
                             const team2Participants = matchRequest.participants.filter((p) => p.team !== 1)
 
-                            const team1Players = [creatorUser, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                            const team1Players = [creatorUser, ...team1Participants.map(toPlayerLike)].filter(Boolean)
                             const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
 
-                            const team2Players = team2Participants.map((p) => p.user)
+                            const team2Players = team2Participants.map(toPlayerLike).filter(Boolean)
                             const team2TotalSpots = totalSpots - ownTeamSize
                             const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 

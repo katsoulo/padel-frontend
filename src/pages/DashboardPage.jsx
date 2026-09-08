@@ -350,10 +350,10 @@ function DashboardPage() {
     ) 
 
     const playerAction = [
-      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
-      {to: '/matches/request', icon: Swords, label:'Zήτησε Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
-      {to: '/matches/open', icon: Users, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
       {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
+      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
+      {to: '/matches/open', icon: Users, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
+      {to: '/matches/request', icon: Swords, label:'Zήτησε Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
     ]
 
     const ownerActions = [

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
-import { ChevronLeft, PhoneCall, Search, X, Check } from "lucide-react";
+import { ChevronLeft, PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 import Avatar from "../components/Avatar";
 
@@ -24,6 +24,14 @@ function CreateBookingPage() {
     const [openMatch, setOpenMatch] = useState(false) // false = ολόκληρο γήπεδο, true = χρειάζονται κι άλλοι
     const [playersNeeded, setPlayersNeeded] = useState('1')
     const [isFriendlyMatch, setIsFriendlyMatch] = useState(false)
+    const [teammates, setTeammates] = useState([]) // [{type:'registered', id, fullName, avatarUrl}] ή [{type:'guest', name}]
+    const [teammateSearch, setTeammateSearch] = useState('')
+    const [teammateGuestName, setTeammateGuestName] = useState('')
+    const [dayMatches, setDayMatches] = useState([])
+    const [dayMatchesLoading, setDayMatchesLoading] = useState(false)
+    const [showDayMatches, setShowDayMatches] = useState(false)
+    const [customPlayersMode, setCustomPlayersMode] = useState(false)
+    
 
     //registered user ή ελεύθερο όνομα (τηλεφωνική κράτηση χωρίς λογαριασμό)
     const [customerMode, setCustomerMode] = useState('registered') // 'registered' || 'guest'
@@ -52,6 +60,48 @@ function CreateBookingPage() {
           )
         : []
 
+    const filteredTeammates = teammateSearch.trim()
+        ? players.filter((p) =>
+            p.id !== selectedPlayer?.id &&
+            !teammates.some((t) => t.type === 'registered' && t.id === p.id) &&
+            (p.fullName?.toLowerCase().includes(teammateSearch.toLowerCase()) ||
+             p.email?.toLowerCase().includes(teammateSearch.toLowerCase()))
+          )
+        : []
+
+    const addRegisteredTeammate = (p) => {
+        setTeammates((prev) => [...prev, { type: 'registered', id: p.id, fullName: p.fullName, avatarUrl: p.avatarUrl }])
+        setTeammateSearch('')
+    }
+
+    const addGuestTeammate = () => {
+        if (!teammateGuestName.trim()) return
+        setTeammates((prev) => [...prev, { type: 'guest', name: teammateGuestName.trim() }])
+        setTeammateGuestName('')
+    }
+
+    const removeTeammate = (index) => {
+        setTeammates((prev) => prev.filter((_, i) => i !== index))
+    }
+
+    const loadDayMatches = async () => {
+        setShowDayMatches(true)
+        setDayMatchesLoading(true)
+        try {
+            const res = await apiClient.get('/matches/open')
+            const filtered = res.data.filter((m) => {
+                const matchCourtId = m.courtId ?? m.court?.id
+                const matchLocalDate = new Date(m.requestedTime).toLocaleDateString('en-CA')
+                return String(matchCourtId) === String(courtId) && matchLocalDate === date
+            })
+            setDayMatches(filtered)
+        } catch {
+            setDayMatches([])
+        } finally {
+            setDayMatchesLoading(false)
+        }
+    }
+
     const getInitials = (name) => {
         if (!name) return '?'
         return name.split(' ').filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 2).join('')
@@ -67,7 +117,7 @@ function CreateBookingPage() {
         if (customerMode === 'guest' && !guestName.trim()) return setError('Συμπλήρωσε όνομα πελάτη')
         if (openMatch && (!playersNeeded || Number(playersNeeded) < 1)) return setError('Όρισε πόσοι παίκτες χρειάζονται ακόμα')
         
-            const startDateTime = new Date(`${date}T${startTime}`)
+        const startDateTime = new Date(`${date}T${startTime}`)
         const endDateTime = new Date(startDateTime.getTime() + Number(duration) * 60000)
 
         //δεν επιτρέπεται ώρα στο παρελθόν
@@ -93,7 +143,16 @@ function CreateBookingPage() {
                 ...(customerMode === 'registered' && openMatch && {
                     openMatch: true,
                     playersNeeded: Number(playersNeeded),
+                    // Ο owner βλέπει "πόσοι ΑΛΛΟΙ χρειάζονται" - το backend όμως θέλει το συνολικό
+                    // αριθμό θέσεων πέρα από τον δημιουργό, άρα προσθέτουμε τους ήδη δηλωμένους teammates
+                    playersNeeded: Number(playersNeeded) + teammates.length,
                     isFriendlyMatchRequest: isFriendlyMatch,
+                    ...(teammates.some((t) => t.type === 'registered') && {
+                        teammateIds: teammates.filter((t) => t.type === 'registered').map((t) => t.id),
+                    }),
+                    ...(teammates.some((t) => t.type === 'guest') && {
+                        teammateGuestNames: teammates.filter((t) => t.type === 'guest').map((t) => t.name),
+                    }),
                 }),
             })
             setSuccess(true)
@@ -104,6 +163,10 @@ function CreateBookingPage() {
             setSubmitting(false)
         }
     }
+
+    //για να βρισκουμε τυπο του γηπεδου(επιλογες στο χρειαζονται παικτες)
+    const selectedCourt = courts.find((c) => String(c.id) === String(courtId))
+    const isFlexibleCourtType = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
 
     const today = new Date().toISOString().split('T')[0] // "YYYY-MM-DD"
 
@@ -128,6 +191,12 @@ function CreateBookingPage() {
         apiClient.get(`/courts/${courtId}/availability`, { params: { date } })
             .then((res) => setAvailability(res.data.bookedSlots || []))
             .catch(() => setAvailability([]))
+    }, [courtId, date])
+
+    useEffect(() => {
+        setShowDayMatches(false)
+        setDayMatches([])
+        setCustomPlayersMode(false)
     }, [courtId, date])
 
     const formatSlotTime = (iso) =>
@@ -230,6 +299,70 @@ function CreateBookingPage() {
                         </div>
 
                         {courtId && date && (
+                            <button
+                                type="button"
+                                onClick={loadDayMatches}
+                                className="text-sm sm:text-base font-semibold text-brand-accent hover:underline cursor-pointer flex items-center gap-1.5 "
+                            >
+                                <Sparkles size={20} />
+                                Δες ανοιχτά ματς αυτής της ημέρας σε αυτό το γήπεδο
+                                <Sparkles size={20} />
+                            </button>
+                        )}
+
+                        {showDayMatches && (
+                            <div className="rounded-xl border border-brand-accent/30 bg-brand-accent/5 p-3">
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-sm font-semibold text-white">Ανοιχτά ματς αυτής της ημέρας</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowDayMatches(false)}
+                                        className="text-slate-400 hover:text-white cursor-pointer"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+
+                                {dayMatchesLoading && <p className="text-slate-400 text-xs">Φόρτωση...</p>}
+
+                                {!dayMatchesLoading && dayMatches.length === 0 && (
+                                    <p className="text-slate-400 text-xs">Δεν υπάρχουν ανοιχτά ματς αυτή τη μέρα σε αυτό το γήπεδο.</p>
+                                )}
+
+                                {!dayMatchesLoading && dayMatches.length > 0 && (
+                                    <div className="space-y-2">
+                                        {dayMatches.map((m) => {
+                                            const totalSpots = m.playersNeeded + 1
+                                            const openSpots = totalSpots - (m.participants.length + 1)
+                                            return (
+                                                <div
+                                                    key={m.id}
+                                                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-black/20 p-2.5"
+                                                >
+                                                    <div className="text-xs text-slate-300">
+                                                        {new Date(m.requestedTime).toLocaleString('el-GR', {
+                                                            hour: '2-digit', minute: '2-digit', hour12: false,
+                                                        })}
+                                                        {' · '}
+                                                        {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες
+                                                        {' · '}
+                                                        {m.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => navigate(`/matches/open?highlight=${m.id}`)}
+                                                        className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
+                                                    >
+                                                        Δες το ματς <ArrowRight size={12} />
+                                                    </button>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {courtId && date && (
                             <div>
                                 <label className="block text-slate-300 text-sm mb-1.5">Διαθεσιμότητα</label>
                                 {availability.length === 0 ? (
@@ -288,12 +421,12 @@ function CreateBookingPage() {
                                         {mins} λεπτά
                                     </button>
                                 ))}
-                                {selectedConflict && (
-                                    <p className="text-red-400 text-xs">
+                            </div>
+                            {selectedConflict && (
+                                    <p className="text-red-400 text-xs mt-2">
                                         Η επιλεγμένη ώρα συγκρούεται με ήδη κλεισμένο slot ({formatSlotTime(selectedConflict.startTime)} - {formatSlotTime(selectedConflict.endTime)}).
                                     </p>
                                 )}
-                            </div>
                         </div>
                     </div>
 
@@ -318,7 +451,7 @@ function CreateBookingPage() {
                                     customerMode === 'guest' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                 }`}
                             >
-                                Τηλεφωνική (χωρίς λογαριασμό)
+                                Xωρίς λογαριασμό
                             </button>
                         </div>
 
@@ -335,7 +468,7 @@ function CreateBookingPage() {
                                         </div>
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedPlayer(null)}
+                                            onClick={() => {setSelectedPlayer(null); setTeammates([])}}
                                             className="text-slate-400 hover:text-white cursor-pointer p-1"
                                         >
                                             <X size={16} />
@@ -394,12 +527,12 @@ function CreateBookingPage() {
 
                     {customerMode === 'registered' && selectedPlayer && (
                         <div className="bg-brand-surface rounded-xl p-4 border border-white/5 ring-1 ring-brand-accent/10">
-                            <label className="block text-slate-400 text-xs font-semibold uppercase tracking-wide mb-3">Γήπεδο</label>
+                            <label className="block text-slate-100 text-sm font-semibold uppercase tracking-wide mb-3">Επιλογές Ματς</label>
 
                             <div className="flex gap-2 mb-4">
                                 <button
                                     type="button"
-                                    onClick={() => setOpenMatch(false)}
+                                    onClick={() => {setOpenMatch(false); setTeammates([]); setTeammateGuestName('')}}
                                     className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
                                         !openMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                     }`}
@@ -420,37 +553,153 @@ function CreateBookingPage() {
                             {openMatch && (
                                 <div className="space-y-3">
                                     <div>
-                                        <label className="block text-slate-500 text-xs mb-1.5">Πόσοι παίκτες χρειάζονται ακόμα;</label>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            max="10"
-                                            value={playersNeeded}
-                                            onChange={(e) => setPlayersNeeded(e.target.value)}
-                                            className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
-                                        />
+                                        <label className="block text-slate-300 text-xs mb-1.5">Συμπαίκτες (προαιρετικό)</label>
+
+                                        {teammates.length > 0 && (
+                                            <div className="flex flex-wrap gap-2 mb-2">
+                                                {teammates.map((t, i) => (
+                                                    <span key={i} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-zinc-800 border border-brand-accent/30">
+                                                        {t.type === 'registered' ? (
+                                                            <>
+                                                                <Avatar name={t.fullName} avatarUrl={t.avatarUrl} size="w-6 h-6" textSize="text-[10px]" />
+                                                                <span className="text-white text-xs">{t.fullName}</span>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <span className="w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center text-[10px] text-slate-300">
+                                                                    {getInitials(t.name)}
+                                                                </span>
+                                                                <span className="text-white text-xs">{t.name}</span>
+                                                                <span className="text-slate-500 text-[10px]">(guest)</span>
+                                                            </>
+                                                        )}
+                                                        <button type="button" onClick={() => removeTeammate(i)} className="text-slate-400 hover:text-white cursor-pointer">
+                                                            <X size={12} />
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        <div className="relative mb-2">
+                                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                                            <input
+                                                type="text"
+                                                value={teammateSearch}
+                                                onChange={(e) => setTeammateSearch(e.target.value)}
+                                                placeholder="Αναζήτηση εγγεγραμμένου συμπαίκτη..."
+                                                className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
+                                            />
+                                            {filteredTeammates.length > 0 && (
+                                                <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-zinc-700 divide-y divide-zinc-800">
+                                                    {filteredTeammates.slice(0, 8).map((p) => (
+                                                        <button
+                                                            key={p.id}
+                                                            type="button"
+                                                            onClick={() => addRegisteredTeammate(p)}
+                                                            className="w-full flex items-center gap-3 px-3 py-2.5 bg-zinc-800 hover:bg-zinc-700 cursor-pointer text-left transition-colors"
+                                                        >
+                                                            <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-8 h-8" textSize="text-xs" />
+                                                            <div className="min-w-0">
+                                                                <p className="text-white text-sm truncate">{p.fullName}</p>
+                                                                <p className="text-slate-500 text-xs truncate">{p.email}</p>
+                                                            </div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <p className="text-slate-300 text-xs mb-1.5">Ή πρόσθεσε φίλο χωρίς λογαριασμό:</p>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={teammateGuestName}
+                                                onChange={(e) => setTeammateGuestName(e.target.value)}
+                                                placeholder="Όνομα guest συμπαίκτη"
+                                                className="flex-1 p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={addGuestTeammate}
+                                                disabled={!teammateGuestName.trim()}
+                                                className="px-4 rounded-lg bg-brand-accent text-black text-sm font-semibold hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                            >
+                                                Προσθήκη
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div className="flex gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsFriendlyMatch(false)}
-                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                                !isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                            }`}
-                                        >
-                                            Ανταγωνιστικό
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsFriendlyMatch(true)}
-                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                                isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                            }`}
-                                        >
-                                            Φιλικό
-                                        </button>
+                                    <div>
+                                        <label className="block text-slate-300 text-xs mb-1.5">
+                                            Πόσοι άλλοι παίκτες χρειάζονται ακόμα (πέρα από τους παραπάνω συμπαίκτες);
+                                        </label>
+                                        <div className="flex gap-2">
+                                            {['1', '2', '3'].map((n) => (
+                                                <button
+                                                    key={n}
+                                                    type="button"
+                                                    onClick={() => { setPlayersNeeded(n); setCustomPlayersMode(false) }}
+                                                    className={`flex-1 rounded-lg py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
+                                                        playersNeeded === n && !customPlayersMode
+                                                            ? 'bg-brand-accent text-black'
+                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                    }`}
+                                                >
+                                                    {n}
+                                                </button>
+                                            ))}
+                                            {isFlexibleCourtType && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCustomPlayersMode(true)}
+                                                    className={`flex-1 rounded-lg py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
+                                                        customPlayersMode
+                                                            ? 'bg-brand-accent text-black'
+                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                    }`}
+                                                >
+                                                    Άλλο
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {customPlayersMode && (
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="10"
+                                                value={playersNeeded}
+                                                onChange={(e) => setPlayersNeeded(e.target.value)}
+                                                placeholder="Αριθμός παικτών"
+                                                className="w-full mt-2 p-3 rounded-lg bg-zinc-800 text-white text-sm border border-brand-accent focus:outline-none"
+                                                autoFocus
+                                            />
+                                        )}
                                     </div>
-                                    <p className="text-slate-500 text-xs">Το ματς θα εμφανιστεί στις "Ανοιχτές θέσεις" για να μπουν κι άλλοι παίκτες.</p>
+                                    <div className="pt-1">
+                                        <label className="block text-slate-300 text-xs mb-1.5">Τύπος ματς</label>
+                                        <div className="flex gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsFriendlyMatch(false)}
+                                                className={`flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                                                    !isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                }`}
+                                            >
+                                                Ανταγωνιστικό
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsFriendlyMatch(true)}
+                                                className={`flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                                                    isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                }`}
+                                            >
+                                                Φιλικό
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <p className="text-slate-400 text-xs">Το ματς θα εμφανιστεί στις "Ανοιχτές θέσεις" για να μπουν κι άλλοι παίκτες.</p>
                                 </div>
                             )}
                         </div>

@@ -190,6 +190,15 @@ function MyCourtBookingsPage() {
         return null
     }
 
+    //Μετατρεπει εναν participant (registered ή guest) σε αντικειμενο "player-like" για εμφανιση.
+    //Guests δεν εχουν p.user (null), εχουν μονο guestName.
+    const toPlayerLike = (p) => {
+        if (!p) return null
+        if (p.user) return p.user
+        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined, phone: null }
+        return null
+    }
+
     // Ενα κυκλο-θεση παικτη, γεματος με avatar ή κενος.
     // Το `confirmation` (αν υπάρχει) δείχνει την κατάσταση επιβεβαίωσης παρουσίας
     // αυτού του παίκτη ως έγχρωμο δοτάκι πάνω-δεξιά στο avatar, και το τηλέφωνό
@@ -449,14 +458,14 @@ function MyCourtBookingsPage() {
                         const playerConfirmation = getConfirmationFor(b, b.player?.id)
 
                         const matchRequestSections = b.matchRequest && (() => {
-                            const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map((p) => p.user)].filter(Boolean)
+                            const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map(toPlayerLike)].filter(Boolean)
                             const avgRating = allCurrentPlayers.length > 0
                                 ? allCurrentPlayers.reduce((sum, p) => sum + (p.rating ?? 1000), 0) / allCurrentPlayers.length
                                 : 1000
                             const RATING_RANGE = 100
                             const availablePlayers = players.filter((p) =>
                                 p.id !== b.player?.id &&
-                                !b.matchRequest.participants.some((part) => part.user.id === p.id))
+                                !b.matchRequest.participants.some((part) => part.user?.id === p.id))
                             const suggested = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) <= RATING_RANGE)
                             const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
 
@@ -467,7 +476,7 @@ function MyCourtBookingsPage() {
                             let slotsSection
 
                             if (ownTeamSize === null) {
-                                const allPlayers = b.matchRequest.participants.map((p) => p.user)
+                                const allPlayers = b.matchRequest.participants.map(toPlayerLike).filter(Boolean)
                                 const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0)
                                 slotsSection = (
                                     <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-between w-full">
@@ -482,10 +491,10 @@ function MyCourtBookingsPage() {
                                 const team1Participants = b.matchRequest.participants.filter((p) => p.team === 1)
                                 const team2Participants = b.matchRequest.participants.filter((p) => p.team !== 1)
 
-                                const team1Players = [b.player, ...team1Participants.map((p) => p.user)].filter(Boolean)
+                                const team1Players = [b.player, ...team1Participants.map(toPlayerLike)].filter(Boolean)
                                 const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
 
-                                const team2Players = team2Participants.map((p) => p.user)
+                                const team2Players = team2Participants.map(toPlayerLike).filter(Boolean)
                                 const team2TotalSpots = totalSpots - ownTeamSize
                                 const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 
