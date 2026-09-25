@@ -143,8 +143,7 @@ function CreateBookingPage() {
                 ...(customerMode === 'registered' && openMatch && {
                     openMatch: true,
                     playersNeeded: Number(playersNeeded),
-                    // Ο owner βλέπει "πόσοι ΑΛΛΟΙ χρειάζονται" - το backend όμως θέλει το συνολικό
-                    // αριθμό θέσεων πέρα από τον δημιουργό, άρα προσθέτουμε τους ήδη δηλωμένους teammates
+                    // Ο owner βλέπει "πόσοι ΑΛΛΟΙ χρειάζονται" - το backend όμως θέλει το συνολικό αριθμό θέσεων πέρα από τον δημιουργό, άρα προσθέτουμε τους ήδη δηλωμένους teammates
                     playersNeeded: Number(playersNeeded) + teammates.length,
                     isFriendlyMatchRequest: isFriendlyMatch,
                     ...(teammates.some((t) => t.type === 'registered') && {
@@ -350,7 +349,7 @@ function CreateBookingPage() {
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        onClick={() => navigate(`/matches/open?highlight=${m.id}`)}
+                                                        onClick={() => navigate(`/my-court-bookings?highlightMatch=${m.id}`)}
                                                         className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
                                                     >
                                                         Δες το ματς <ArrowRight size={12} />

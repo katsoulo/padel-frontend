@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import apiClient from "../api/client";
 import { Trash2, Plus, X, ChevronLeft, CalendarClock, BellRing, Phone } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
@@ -37,6 +37,12 @@ function MyCourtBookingsPage() {
     const [dateTo, setDateTo] = useState('')
     const [activeSlot, setActiveSlot] = useState({}) // { [matchRequestId]: team | 'free' }
     const [confirmingBookingId, setConfirmingBookingId] = useState(null) // ποιο αίτημα επιβεβαίωσης είναι σε εξέλιξη (loading state κουμπιού)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [highlightedBookingId, setHighlightedBookingId] = useState(null)
+    const bookingRefs = useRef({})  //[bookinggId]: HTMElement}
+    const highlightHandledRef = useRef(false)// αποφεύγει διπλό trigger σε re-renders
+
+
 
     // Κρατάμε ref για να ξέρουμε αν είναι το πρώτο load (δείχνουμε skeleton)
     // ή ένα σιωπηλό auto-refresh (δεν δείχνουμε skeleton, μόνο ενημερώνουμε δεδομένα)
@@ -74,6 +80,30 @@ function MyCourtBookingsPage() {
         const interval = setInterval(() => loadBookings(true), AUTO_REFRESH_INTERVAL)
         return () => clearInterval(interval)
     }, [])
+
+    useEffect(() => {
+        if (highlightHandledRef.current) return
+        const highlightMatch = searchParams.get('highlightMatch')
+        if (!highlightMatch || bookings.length === 0) return
+
+        const target = bookings.find((b) => b.matchRequest && String(b.matchRequest.id) === highlightMatch)
+        if (!target) return
+
+        highlightHandledRef.current = true
+        setActiveTab(getBookingTab(target, new Date()))
+        setHighlightedBookingId(target.id)
+
+        // Καθαρίζουμε το query param ώστε ένα refresh να μην ξανατριγκάρει το highlight
+        setSearchParams({}, { replace: true })
+
+        // Scroll στην κράτηση μόλις μπει στο DOM (μετά το tab switch)
+        setTimeout(() => {
+            bookingRefs.current[target.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 100)
+
+        // Αφαιρούμε το οπτικό highlight μετά από λίγο
+        setTimeout(() => setHighlightedBookingId(null), 4000)
+    }, [bookings, searchParams])
 
     const handleCancel = async (bookingId) => {
         if (!window.confirm('Σιγουρα θέλεις να ακυρώσεις αυτή ην κράτηση;')) return
@@ -325,6 +355,14 @@ function MyCourtBookingsPage() {
         return true
     })
 
+    const getBookingTab = (b, now) => {
+        const isPast = new Date(b.endTime) < now
+        if (isPast) return 'history'
+        if (b.status === 'CANCELLED') return 'cancelled'
+        if (b.status === 'CONFIRMED' && b.matchRequest && b.matchRequest.status === 'OPEN') return 'pending'
+        return 'ready'
+    }
+
     //Αν υπάρχει ενεργό φίλτρο ψάχνουμε σε ΟΛΕΣ τις κρατησεις αγνοωντας το tab αλλιως δειχνουμε κανονικα το ενεργο tab.
     const visibleBookings =  applyFilter (tabData[activeTab])
 
@@ -470,7 +508,7 @@ function MyCourtBookingsPage() {
                             const others = availablePlayers.filter((p) => Math.abs(p.rating - avgRating) > RATING_RANGE)
 
                             const totalSpots = b.matchRequest.playersNeeded + 1
-                            const ownTeamSize = getOwnTeamSize(b.court?.type)
+                            const ownTeamSize = b.matchRequest.isFriendlyMatchRequest ? null : getOwnTeamSize(b.court?.type)
                             const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
                             const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
                             let slotsSection
@@ -621,8 +659,13 @@ function MyCourtBookingsPage() {
 
                         return (
                             <div 
-                                key={b.id} 
-                                className="group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                                key={b.id}
+                                ref={(el) => {bookingRefs.current[b.id] = el }} 
+                                className={`group relative bg-brand-surface rounded-xl border overflow-hidden transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 ring-1 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 ${
+                                    highlightedBookingId === b.id
+                                        ? 'border-brand-accent ring-2 ring-brand-accent animate-pulse'
+                                        : 'border-white/5 ring-brand-accent/20'
+                                }`}
                             >
                                 {/*Status accent bar */}
                                 <div className = {`absolute left-0 top-0 bottom-0 w-1 ${

@@ -263,7 +263,7 @@ function OpenMatchesPage() {
                     const fillPercent = Math.min(100, Math.round((filledSpots / totalSpots) * 100))
 
                     // Ομαδοποιηση με βαση το αποθηκευμενο team
-                    const ownTeamSize = getOwnTeamSize(req.court.type)
+                    const ownTeamSize = req.isFriendlyMatchRequest ? null : getOwnTeamSize(req.court.type)
                     const team1Participants = req.participants.filter((p) => p.team === 1)
                     const team2Participants = req.participants.filter((p) => p.team !== 1)
 

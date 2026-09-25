@@ -20,6 +20,7 @@ function RequestMatchPage() {
     const [duration, setDuration] = useState('60');
     const [isFriendlyMatchRequest, setIsFriendlyMatchRequest] = useState(false);
     const [teammates, setTeammates] = useState([]); // [{id, fullName}]
+    const [teammateGuestName, setTeammateGuestName] = useState('');
     const [teammateQuery, setTeammateQuery] = useState('');
     const [teammateResults, setTeammateResults] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -98,23 +99,45 @@ function RequestMatchPage() {
     const getPlayerOptions = () => {
         if (!selectedCourt) return ['1', '2', '3'];
         if (selectedCourt.type === 'TENNIS') return ['1'];
-        if (selectedCourt.type === 'PADEL') return ['1', '2', '3'];
+        if (selectedCourt.type === 'PADEL') {
+            if (isFriendlyMatchRequest) return ['1', '2', '3'];
+            const max = Math.max(3 - teammates.length, 1);
+            return Array.from({ length: max }, (_, i) => String(i + 1));
+        }
         // Ελεύθερος τύπος (5x5) μέχρι 4 ή ολόκληρη αντίπαλη ομάδα για φιλικό
         return ['1', '2', '3', '4', 'team'];
     };
+    
     const playerOptions = getPlayerOptions();
+    
+    useEffect(() => {
+        if (playersNeeded !== 'team' && !playerOptions.includes(playersNeeded)) {
+            setPlayersNeeded(playerOptions[playerOptions.length - 1] ?? '1');
+        }
+    }, [teammates.length, selectedCourt, isFriendlyMatchRequest]);
+
+    // Μόνο στο ανταγωνιστικό PADEL περιοριζόμαστε σε 1 (ο σταθερός σου συμπαίκτης).
+    // Σε φιλικό επιτρέπουμε πολλαπλούς, μέχρι ένα λογικό όριο.
+    const maxTeammates = (selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest) ? 1 : 10;
 
     // Μόνο ένας συμπαίκτης επιτρέπεται (δημιουργός + ένας ακόμα)
     const addTeammate = (user) => {
-        if (teammates.some((t) => t.id === user.id)) return;
-        if (teammates.length >= 1) return;
-        setTeammates((prev) => [...prev, user]);
+        if (teammates.some((t) => t.type === 'registered' && t.id === user.id)) return;
+        if (teammates.length >= maxTeammates) return;
+        setTeammates((prev) => [...prev, { type: 'registered', id: user.id, fullName: user.fullName }]);        
         setTeammateQuery('');
         setTeammateResults([]);
     };
 
-    const removeTeammate = (id) => {
-        setTeammates((prev) => prev.filter((t) => t.id !== id));
+    const addGuestTeammate = () => {
+        if (!teammateGuestName.trim()) return;
+        if (teammates.length >= maxTeammates) return;
+        setTeammates((prev) => [...prev, { type: 'guest', name: teammateGuestName.trim() }]);
+        setTeammateGuestName('');
+    };
+
+    const removeTeammate = (index) => {
+        setTeammates((prev) => prev.filter((_, i) => i !== index));
     };
 
     const hours = Array.from({ length: 14 }, (_, i) => String(i + 9).padStart(2, '0'));
@@ -147,7 +170,8 @@ function RequestMatchPage() {
                 playersNeeded: playersNeededToSend,
                 durationMinutes: parseInt(duration),
                 isFriendlyMatchRequest,
-                teammateIds: teammates.map((t) => t.id),
+                teammateIds: teammates.filter((t) => t.type === 'registered').map((t) => t.id),
+                teammateGuestNames: teammates.filter((t) => t.type === 'guest').map((t) => t.name),
             });
             setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".');
         } catch (err) {
@@ -359,27 +383,28 @@ function RequestMatchPage() {
                     )}
 
                     {/* Συμπαίκτης, μόνο για PADEL ανταγωνιστικό */}
-                    {selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest && (
+                    {selectedCourt && (isFriendlyMatchRequest || selectedCourt.type === 'PADEL') && (
                         <div>
                             <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
                                 <UserPlus size={16} className="text-brand-accent" />
-                                Συμπαίκτης <span className="text-slate-500">(προαιρετικό)</span>
+                                Παίκτες <span className="text-slate-500">(προαιρετικό)</span>
                             </label>
 
                             {teammates.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                    {teammates.map((t) => (
+                                <div className="flex flex-wrap gap-2 mb-2">
+                                    {teammates.map((t, i) => (
                                         <span
-                                            key={t.id}
+                                            key={i}
                                             className="flex items-center gap-2 rounded-full bg-brand-accent py-1 pl-1 pr-3 text-sm font-semibold text-black"
                                         >
                                             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/20 text-xs">
-                                                {t.fullName?.[0]?.toUpperCase()}
+                                                {(t.type === 'registered' ? t.fullName : t.name)?.[0]?.toUpperCase()}
                                             </span>
-                                            {t.fullName}
+                                            {t.type === 'registered' ? t.fullName : t.name}
+                                            {t.type === 'guest' && <span className="text-black/60 text-[10px]">(guest)</span>}
                                             <button
                                                 type="button"
-                                                onClick={() => removeTeammate(t.id)}
+                                                onClick={() => removeTeammate(i)}
                                                 className="cursor-pointer text-black/70 hover:text-black"
                                             >
                                                 <X size={14} />
@@ -389,37 +414,62 @@ function RequestMatchPage() {
                                 </div>
                             )}
 
-                            {teammates.length === 0 && (
-                                <div className="relative">
-                                    <Search
-                                        size={16}
-                                        className="pointer-events-none absolute inset-y-0 left-3 my-auto text-slate-500"
-                                    />
-                                    <input
-                                        type="text"
-                                        value={teammateQuery}
-                                        onChange={(e) => setTeammateQuery(e.target.value)}
-                                        placeholder="Αναζήτησε συμπαίκτη με όνομα..."
-                                        className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 pl-9 text-white outline-none transition-colors focus:border-brand-accent"
-                                    />
-                                    {teammateResults.length > 0 && (
-                                        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-800 shadow-lg">
-                                            {teammateResults.map((u) => (
-                                                <button
-                                                    type="button"
-                                                    key={u.id}
-                                                    onClick={() => addTeammate(u)}
-                                                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-slate-200 hover:bg-zinc-700"
-                                                >
-                                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-semibold text-white">
-                                                        {u.fullName?.[0]?.toUpperCase()}
-                                                    </span>
-                                                    <span>
-                                                        {u.fullName}{' '}
-                                                        <span className="text-xs text-slate-500">({u.rating})</span>
-                                                    </span>
-                                                </button>
-                                            ))}
+                            {teammates.length < maxTeammates && (
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <Search
+                                            size={16}
+                                            className="pointer-events-none absolute inset-y-0 left-3 my-auto text-slate-500"
+                                        />
+                                        <input
+                                            type="text"
+                                            value={teammateQuery}
+                                            onChange={(e) => setTeammateQuery(e.target.value)}
+                                            placeholder="Αναζήτησε εγγεγραμμένο συμπαίκτη..."
+                                            className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 pl-9 text-white outline-none transition-colors focus:border-brand-accent"
+                                        />
+                                        {teammateResults.length > 0 && (
+                                            <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-800 shadow-lg">
+                                                {teammateResults
+                                                    .filter((u) => !teammates.some((t) => t.type === 'registered' && t.id === u.id))
+                                                    .map((u) => (
+                                                    <button
+                                                        type="button"
+                                                        key={u.id}
+                                                        onClick={() => addTeammate(u)}
+                                                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-slate-200 hover:bg-zinc-700"
+                                                    >
+                                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-semibold text-white">
+                                                            {u.fullName?.[0]?.toUpperCase()}
+                                                        </span>
+                                                        <span>
+                                                            {u.fullName}{' '}
+                                                            <span className="text-xs text-slate-500">({u.rating})</span>
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Guests μόνο σε φιλικό - στο ανταγωνιστικό πρέπει να έχεις λογαριασμό */}
+                                    {isFriendlyMatchRequest && (
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={teammateGuestName}
+                                                onChange={(e) => setTeammateGuestName(e.target.value)}
+                                                placeholder="Ή πρόσθεσε φίλο χωρίς λογαριασμό..."
+                                                className="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={addGuestTeammate}
+                                                disabled={!teammateGuestName.trim()}
+                                                className="shrink-0 rounded-xl bg-brand-accent px-4 font-semibold text-black hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                            >
+                                                Προσθήκη
+                                            </button>
                                         </div>
                                     )}
                                 </div>
