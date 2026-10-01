@@ -167,6 +167,16 @@ function MyCourtBookingsPage() {
         }
     }
 
+    const handleRemoveAnonymousSlot = async (matchRequestId) => {
+        setError('')
+        try {
+            await apiClient.patch(`/matches/open/${matchRequestId}/remove-anonymous-slot`)
+            loadBookings()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά την αφαίρεση θέσης')
+        }
+    }
+
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
             weekday: 'long', 
@@ -213,6 +223,13 @@ function MyCourtBookingsPage() {
         return avatarColors[sum % avatarColors.length]
     }
 
+    //Σταθερη συνολικη χωρητικότητα αθλήματος(ίδια λογική με το backend getRequiredTeamSize)
+    const getFixedCapacity = (courtType) => {
+        if (courtType === 'TENNIS') return 2
+        if (courtType === 'PADEL') return 4
+        return null //Ελευθερο τυπο (5χ5) δεν εχει σταθερη χωρητικοτητα
+    }
+
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο)
     const getOwnTeamSize = (courtType) => {
         if (courtType === 'TENNIS') return 1
@@ -233,10 +250,14 @@ function MyCourtBookingsPage() {
     // Το `confirmation` (αν υπάρχει) δείχνει την κατάσταση επιβεβαίωσης παρουσίας
     // αυτού του παίκτη ως έγχρωμο δοτάκι πάνω-δεξιά στο avatar, και το τηλέφωνό
     // του από κάτω αν είναι ακόμα σε αναμονή ή δήλωσε πως δεν θα έρθει
-    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove, confirmation) => (
+    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove, confirmation, isAnonymous = false) => (
         <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
             <div className = "relative">
-                {player ? (
+                {isAnonymous ? (
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-violet-500 flex items-center justify-center text-white text-lg font-semibold">
+                    ?
+                </div>
+                ) : player ? (
                     player.id ? (
                         <Link to={`/players/${player.id}`}>
                             <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-base sm:text-lg" />
@@ -258,9 +279,9 @@ function MyCourtBookingsPage() {
                 {canRemove && (
                     <button
                         type = "button"
-                        onClick = {() => handleRemovePlayer(requestId, player.id)}
+                        onClick = {() => isAnonymous ? handleRemoveAnonymousSlot(requestId) : handleRemovePlayer(requestId, player.id)}
                         className = "absolute -bottom-1 -right-1 bg-red-600 hover:bg-red-700 text-white rounded-full w-4 h-4 flex items-center justify-center cursor-pointer"
-                        title = "Αφαίρεση παίκτη"
+                        title = {isAnonymous ? "Αφαίρεση ανώνυμης θέσης" : "Αφαίρεση παίκτη"}
                     >
                         <X size = {12} />
                     </button>
@@ -274,7 +295,9 @@ function MyCourtBookingsPage() {
                 )}
             </div>
             <span className="text-slate-300 text-xs sm:text-sm truncate max-w-[80px] sm:max-w-[100px] text-center">
-                {player ? (
+                {isAnonymous ? (
+                <span className="text-slate-300">GuestPlayer</span>
+                ) : player ? (
                     <>
                         <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
                         {player.rating !== undefined && <span className = "block text-slate-300">({player.rating})</span>}
@@ -513,13 +536,27 @@ function MyCourtBookingsPage() {
                             const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
                             let slotsSection
 
-                            if (ownTeamSize === null) {
-                                const allPlayers = b.matchRequest.participants.map(toPlayerLike).filter(Boolean)
-                                const emptyCount = Math.max(totalSpots - allPlayers.length - 1, 0)
+                           if (ownTeamSize === null) {
+                                const allPlayers = [b.player, ...b.matchRequest.participants.map(toPlayerLike)].filter(Boolean)
+                                const fixedCapacity = getFixedCapacity(b.court?.type)
+                                const spotsLeft = Math.max(totalSpots - allPlayers.length, 0)
+
+                                let anonymousCount = 0
+                                let emptyCount
+
+                                if (fixedCapacity !== null) {
+                                    anonymousCount = Math.max(fixedCapacity - allPlayers.length - spotsLeft, 0)
+                                    emptyCount = spotsLeft
+                                } else {
+                                    emptyCount = spotsLeft
+                                }
+
                                 slotsSection = (
-                                    <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-between w-full">
-                                        {/* Περνάμε και το confirmation status κάθε παίκτη ώστε να φαίνεται το badge */}
+                                    <div className="flex items-center gap-4 sm:gap-8 flex-wrap justify-center w-full">
                                         {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
+                                        {Array.from({ length: anonymousCount }).map((_, i) =>
+                                            renderAddableSlot(null, `anon-${i}`, false, null, b.matchRequest.id, canRemovePlayers, null, true)
+                                        )}
                                         {Array.from({ length: emptyCount }).map((_, i) =>
                                             renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
                                         )}
@@ -560,7 +597,7 @@ function MyCourtBookingsPage() {
                                     </div>
                                 )
                             }
-                            // Β: Συγκεντρωτική λίστα όλων των παικτών (όλων των ομάδων/χωρίς ομάδα) που
+                            // Συγκεντρωτική λίστα όλων των παικτών (όλων των ομάδων/χωρίς ομάδα) που
                             // έχουν ενεργό αίτημα επιβεβαίωσης παρουσίας αλλά ΔΕΝ έχουν επιβεβαιώσει ακόμα
                             // (PENDING) ή δήλωσαν πως δεν θα έρθουν (DECLINED) - για γρήγορη κλήση χωρίς
                             // να χρειάζεται να ψάχνει ο owner avatar-avatar

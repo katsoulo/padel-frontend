@@ -148,6 +148,13 @@ function OpenMatchesPage() {
         return avatarColors[sum % avatarColors.length]
     }
 
+    //Σταθερη συνολικη χωρητικότητα αθλήματος(ίδια λογική με το backend getRequiredTeamSize)
+    const getFixedCapacity = (courtType) => {
+        if (courtType === 'TENNIS') return 2
+        if (courtType === 'PADEL') return 4
+        return null //Ελευθερο τυπο (5χ5) δεν εχει σταθερη χωρητικοτητα
+    }
+
     //Καθοριζει ποσες θεσεις ειναι η δικη σου ομαδα, για να δειξουμε διαχωριστικη γραμμη πριν τους αντιπαλους
     const getOwnTeamSize = (courtType) => {
         if (courtType === 'TENNIS') return 1
@@ -161,14 +168,19 @@ function OpenMatchesPage() {
         if (p.user) return p.user
         if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined }
         return null
-    }
+    }    
 
     //Ενας κυκλος-θεση παικτη (γεματος με avatar, η κενος με "+")
     //canJoin: αν επιτρεπεται να μπει ο τρεχων χρηστης πατωντας αυτη τη θεση
     //team: 1 ή 2 (μονο για Τενις/Παντελ) - ποια ομαδα αντιστοιχει σε αυτη τη θεση
-    const renderSlot = (player, key, canJoin, team, requestId) => (
+    const renderSlot = (player, key, canJoin, team, requestId, isAnonymous = false) => (
         <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
-            {player ? (
+            {isAnonymous ? (
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-violet-500 flex items-center justify-center text-white text-lg font-semibold">
+                    ?
+                </div>
+            ) :
+            player ? (
                 player.id ? (
                     <Link to={`/players/${player.id}`}>
                         <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-12 h-12 sm:w-16 sm:h-16" textSize="text-base sm:text-lg" />
@@ -187,12 +199,14 @@ function OpenMatchesPage() {
                     <Plus size={24} />
                 </div>
             )}
-            <span className="text-slate-300 text-xs truncate max-w-[80px] text-center">
-                {player ? (
+            <span className="text-slate-300 text-sm truncate max-w-[80px] text-center">
+                {isAnonymous ? (
+                    <span className="text-slate-300">GuestPlayer</span>
+                ) : player ? (
                     <>
-                        <span className = "block">{player.fullName?.split(' ')[0] || '-'} </span>
-                        {player.rating !== undefined && <span className = "block text-slate-400">({player.rating})</span>}                        
-                    </>      
+                        <span className="block">{player.fullName?.split(' ')[0] || '-'} </span>
+                        {player.rating !== undefined && <span className="block text-slate-400">({player.rating})</span>}
+                    </>
                 ) : (
                     <span className="text-slate-500">Ελεύθερη</span>
                 )}
@@ -270,20 +284,35 @@ function OpenMatchesPage() {
                     let slotsSection
 
                     if (ownTeamSize === null) {
-                        // Ελευθερος τυπος γηπεδου (π.χ. 5χ5) - χωρις σταθερη διαιρεση ομαδων
                         const allPlayers = [req.creator, ...req.participants.map(toPlayerLike)].filter(Boolean)
-                        const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
+                        const fixedCapacity = getFixedCapacity(req.court.type)
+
+                        let anonymousCount = 0
+                        let emptyCount
+
+                        if (fixedCapacity !== null) {
+                            // PADEL/TENNIS φιλικό: ό,τι λείπει από τη σταθερή χωρητικότητα πέρα από
+                            // τους πραγματικά ζητούμενους παίκτες, θεωρείται ήδη γεμάτο από ανώνυμα άτομα
+                            anonymousCount = Math.max(fixedCapacity - allPlayers.length - spotsLeft, 0)
+                            emptyCount = spotsLeft
+                        } else {
+                            // 5x5 - όπως και πριν, καμία υπόθεση για ανώνυμους
+                            emptyCount = Math.max(totalSpots - allPlayers.length, 0)
+                        }
 
                         slotsSection = (
                             <div className="flex items-center gap-4 mb-4 flex-wrap justify-center">
                                 {allPlayers.map((p, i) => renderSlot(p, p.id ?? i, false, null, req.id))}
+                                {Array.from({ length: anonymousCount }).map((_, i) =>
+                                    renderSlot(null, `anon-${i}`, false, null, req.id, true)
+                                )}
                                 {Array.from({ length: emptyCount }).map((_, i) =>
                                     renderSlot(null, `empty-${i}`, canJoin, null, req.id)
                                 )}
                             </div>
                         )
-                    } else {
-                        // Τενις/Παντελ - σταθερος διαχωρισμος σε 2 ομαδες, με βαση το αποθηκευμενο team
+                    }
+                    else {
                         const team1Players = [req.creator, ...team1Participants.map(toPlayerLike)].filter(Boolean)
                         const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
 

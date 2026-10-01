@@ -164,7 +164,7 @@ function RequestMatchPage() {
 
         setIsSubmitting(true);
         try {
-            await apiClient.post('/matches/request-open', {
+            const res = await apiClient.post('/matches/request-open', {
                 courtId: parseInt(courtId),
                 requestedTime,
                 playersNeeded: playersNeededToSend,
@@ -173,7 +173,10 @@ function RequestMatchPage() {
                 teammateIds: teammates.filter((t) => t.type === 'registered').map((t) => t.id),
                 teammateGuestNames: teammates.filter((t) => t.type === 'guest').map((t) => t.name),
             });
-            setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στις "Ανοιχτές Θέσεις".');
+            setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στο "Ζήτησε Ματς".');
+            setTimeout(() => {
+                navigate(`/matches/open?highlight=${res.data.id}`);
+            }, 1000);
         } catch (err) {
             setError(err.response?.data?.message || 'Κάτι πήγε στραβά κατά την αποστολή του αιτήματος.');
         } finally {
