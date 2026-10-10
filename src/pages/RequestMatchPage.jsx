@@ -187,7 +187,7 @@ function RequestMatchPage() {
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero img */}
-            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
+            <div className="relative h-45 sm:h-72 md:h-80 w-full overflow-hidden">
                 <img
                     src={HERO_IMAGE}
                     alt=""
@@ -198,7 +198,7 @@ function RequestMatchPage() {
                 <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
                 <div className="relative h-full p-10 md:p-8">
-                    <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
+                    <div className="absolute top-2 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
                         <Link to="/dashboard">
                             <img src={logo} alt="elev8" className="-ml-2 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
                         </Link>
@@ -222,7 +222,7 @@ function RequestMatchPage() {
                 </div>
             </div>
 
-            <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative">
+            <div className="p-6 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
                 <div className="mx-auto w-full max-w-xl">
                 {success && (
                     <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
@@ -356,13 +356,13 @@ function RequestMatchPage() {
                                         setIsFriendlyMatchRequest(false);
                                         setPlayersNeeded('1');
                                     }}
-                                    className={`flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold transition-colors cursor-pointer ${
+                                    className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 py-3 sm:px-3 text-sm font-semibold transition-colors cursor-pointer ${
                                         !isFriendlyMatchRequest
                                             ? 'bg-brand-accent text-black'
                                             : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                     }`}
                                 >
-                                    <Swords size={16} />
+                                    <Swords size={16} className="shrink-0" />
                                     Ανταγωνιστικό
                                 </button>
                                 <button
@@ -378,7 +378,7 @@ function RequestMatchPage() {
                                             : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
                                     }`}
                                 >
-                                    <Handshake size={16} />
+                                    <Handshake size={16} className="shrink-0"/>
                                     Φιλικό
                                 </button>
                             </div>
@@ -462,14 +462,14 @@ function RequestMatchPage() {
                                                 type="text"
                                                 value={teammateGuestName}
                                                 onChange={(e) => setTeammateGuestName(e.target.value)}
-                                                placeholder="Ή πρόσθεσε φίλο χωρίς λογαριασμό..."
-                                                className="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                                placeholder="Ή φίλο χωρίς λογαριασμό..."
+                                                className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
                                             />
                                             <button
                                                 type="button"
                                                 onClick={addGuestTeammate}
                                                 disabled={!teammateGuestName.trim()}
-                                                className="shrink-0 rounded-xl bg-brand-accent px-4 font-semibold text-black hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                className="shrink-0 rounded-xl bg-brand-accent px-3 sm:px-4 font-semibold text-black hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                                             >
                                                 Προσθήκη
                                             </button>

@@ -398,7 +398,7 @@ function DashboardPage() {
             </div>
 
             {/* Bell + avatar - πάντα ορατά. Στο κινητό: πάνω γραμμή, τέρμα δεξιά. Στο tablet/desktop: δεξιά στήλη */}
-            <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4">
+            <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4  pr-1 sm:pr-0">
               <div className = "relative" ref = {notifRef}>
                 <button
                   onClick = {() => setNotifOpen((prev) => !prev)}
