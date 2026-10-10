@@ -331,10 +331,10 @@ function DashboardPage() {
     const ActionCard = ({to, icon: Icon, label, subtitle}) => (
       <Link 
         to = {to}
-        className = "group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 min-h-[100px] sm:min-h-0"
+        className = "group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl px-4 py-2 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 sm:min-h-0"
       >
-        <div className = "w-14 h-14 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0">
-          <Icon size = {26} className = "sm:w-6 sm:h-6 md:w-7 md:h-7" />     
+        <div className = "w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0">
+          <Icon size = {24} className = "sm:w-6 sm:h-6 md:w-7 md:h-7" />     
         </div>
         <div className = "flex flex-col items-center justify-center gap-1.5 flex-1 text-center">  
           <span className = "text-white text-base sm:text-lg font-semibold"> {label} </span>
@@ -350,10 +350,10 @@ function DashboardPage() {
     ) 
 
     const playerAction = [
-      {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
-      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
       {to: '/matches/open', icon: Users, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
       {to: '/matches/request', icon: Swords, label:'Zήτησε Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
+      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
+      {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
     ]
 
     const ownerActions = [
@@ -373,6 +373,10 @@ function DashboardPage() {
     const showPrevImage = () => {
         setLightboxIndex((prev) => (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length)
     }
+
+    //Για να κρυβουμε τις καρτες επομενο ματς και στατιστικων οταν δεν υπαρχουν
+    const hasNextMatch = !!nextMatch
+    const hasStats = stats && (stats.wins + stats.losses) > 0
 
     return (
       <div className="min-h-screen bg-brand-bg">
@@ -400,9 +404,9 @@ function DashboardPage() {
                   onClick = {() => setNotifOpen((prev) => !prev)}
                   className = "relative w-11 h-11 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
                 >
-                  <Bell size = {43} />
+                  <Bell size = {35} />
                   {unreadCount > 0 && (
-                    <span className = "absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-brand-bg">
+                    <span className = "absolute -top-1 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-brand-bg">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -467,7 +471,7 @@ function DashboardPage() {
                   onClick = {() => setMenuOpen((prev) => !prev)} 
                   className = "cursor-pointer hover:opacity-80 transition-opacity"
                 >
-                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-13 h-13" textSize="text-base" />
+                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10" textSize="text-base" />
                 </button>
 
                 {menuOpen && (
@@ -480,17 +484,39 @@ function DashboardPage() {
                     <Link
                       to = "/profile"
                       onClick = {() => setMenuOpen(false)}
-                      className = "flex items-center justify-center gap-2 px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                      className = "flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
                     >
-                      <User size = {16} />
-                      To Προφίλ μου
+                      <span className = "w-32 flex items-center gap-2">
+                        <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
+                          <User size = {16} />
+                        </span>
+                        Το Προφίλ μου
+                      </span>
                     </Link>
+
+                    <Link
+                      to = "/leaderboard"
+                      onClick = {() => setMenuOpen(false)}
+                      className = "flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                    >
+                      <span className = "w-32 flex items-center gap-2">
+                        <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
+                          <Podium size = {20} />
+                        </span>
+                        Κατάταξη
+                      </span>
+                    </Link>
+
                     <button
                       onClick = {handleLogout}
-                      className = "w-full flex items-center justify-center gap-2 px-4 py-2 text-red-400 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                      className = "w-full flex items-center justify-center px-4 py-2 text-red-400 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
                     >
-                      <LogOut size = {16} />
-                      Αποσύνδεση
+                      <span className = "w-32 flex items-center gap-2">
+                        <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
+                          <LogOut size = {16} />
+                        </span>
+                        Αποσύνδεση
+                      </span>
                     </button>
                   </div>
                 )}
@@ -524,7 +550,7 @@ function DashboardPage() {
                       }
                       navigate('/booking-detail', { state: { item } })
                     }}
-                    className={`bg-brand-surface border border-zinc-800 rounded-xl p-5 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${nextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 ' : ''}`}
+                    className={`bg-brand-surface border border-zinc-800 rounded-xl p-5 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${hasNextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : 'hidden md:block'}`}
                   >
 
                     {nextMatch ? (() => {
@@ -590,7 +616,7 @@ function DashboardPage() {
                   {/* Μini στατιστικα*/}
                   <Link
                     to = "/profile"
-                    className = "bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                    className = {`bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasStats ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
                   >
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center flex-shrink-0">
@@ -623,11 +649,12 @@ function DashboardPage() {
               )}
 
               {/*Quick actions ως καρτες με εικονιδιο*/}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-10">
+                <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mb-10 ${
+                  user.role === 'OWNER' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                }`}>
                   {actions.map((a) => (
                     <ActionCard key= {a.to} to={a.to} icon={a.icon} label={a.label} subtitle={a.subtitle} />
                   ))}
-                  <ActionCard to ="/leaderboard" icon= {Podium} label ="Kατάταξη" subtitle="Δες τη θέση σου!" />
                 </div>
                 {/*Gallery με λωριδα απο φωτο του καλπμ*/}
                 <div>
