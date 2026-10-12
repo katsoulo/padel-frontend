@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
-import { ChevronLeft, PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
-import logo from "../assets/elev8-logo.png";
+import { PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
 import Avatar from "../components/Avatar";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -219,36 +219,13 @@ function CreateBookingPage() {
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero band */}
-            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
-                <img src={HERO_IMAGE} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className="relative h-full p-10 md:p-8">
-                    <div className="absolute -top-1 sm:top-6 md:top-8 -left-1 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
-                        <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="-ml-4 -mt-1 sm:ml-0 sm:mt-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <Link
-                            to="/dashboard"
-                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
-                        >
-                            <ChevronLeft size={14} />
-                            Πίσω
-                        </Link>
-                    </div>
-
-                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-10">
-                        <h1 className="flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-slate-200 drop-shadow-md px-4 leading-tight">
-                            <PhoneCall className="hidden sm:block text-brand-accent shrink-0 w-8 h-8 md:w-10 md:h-10" />
-                            <span>Νέα Κράτηση</span>
-                        </h1>
-                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
-                            Καταχώρησε τηλεφωνική ή επιτόπια κράτηση
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Νέα Κράτηση"
+                subtitle="Καταχώρησε νέα κράτηση για κάποιο από τα γήπεδά σου"
+                icon={PhoneCall}
+                image={HERO_IMAGE}
+                backTo="/dashboard"
+            />
 
             <div className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 py-8">
 

@@ -1,9 +1,10 @@
 import { useLocation, useNavigate, Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Plus, Clock, User, LogOut, Trophy } from "lucide-react";
-import logo from "../assets/elev8-logo.png";
+import { Plus, Clock, User, LogOut, Trophy, CalendarDays } from "lucide-react";
 import apiClient from "../api/client";
 import { useState, useEffect } from "react";
 import Avatar from "../components/Avatar";
+import MatchTypeBadge from "../components/MatchTypeBadge";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -69,6 +70,13 @@ function BookingDetailPage() {
         if (courtType === 'TENNIS') return 1
         if (courtType === 'PADEL') return 2
         return null
+    }
+
+    //Σταθερη συνολικη χωρητικοτητα αθλήματος
+    const getFixedCapacity = (courtType) => {
+        if (courtType === 'TENNIS') return 2
+        if (courtType === 'PADEL') return 4
+        return null //Ελευθερο τυπο (5χ5)
     }
 
     //Μετατρεπει εναν participant (registered ή guest) σε αντικειμενο "player-like" για εμφανιση.
@@ -161,64 +169,52 @@ function BookingDetailPage() {
 
    return (
         <div className="min-h-screen bg-brand-bg overflow-x-hidden">
-            {/*Hero image*/}
-            <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden">
-                <img
-                    src={HERO_IMAGE}
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className="relative h-full p-6 md:p-8">
-                    <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 md:right-8 flex justify-between items-start">
-                        <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="-ml-4 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <button
-                            onClick = {() => navigate(-1)}
-                            className = "flex items-center gap-1 text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap cursor-pointer"
-                        >
-                            <ChevronLeft size = {14} />
-                            Πίσω
-                        </button>
-                    </div>
-
-                    <div className="h-full felx-col flex items-center justify-center text-center">
-                        <h1 className="text-xl sm:text-3xl md:text-3xl font-bold text-white drop-shadow-md px-4">
-                            Λεπτομέρειες κράτησης
-                        </h1>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Λεπτομέρειες κράτησης"
+                image={HERO_IMAGE}
+            />
 
             {/* Περιεχόμενο */}
             <div className="relative z-10 p-3 sm:p-8 flex flex-col items-center">
                 <div className="w-full max-w-5xl"> 
 
                     {/* Βασικα στοιχεια γηπεδου/ωρας */}
-                    <div className="bg-brand-surface border border-zinc-800 ring-1   ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg mb-4 text-center flex flex-col items-center">
+                    <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg mb-4 text-center flex flex-col items-center">
                         <h1 className="text-white text-xl sm:text-2xl font-bold mb-1">{item.courtName}</h1>
-                        <p className="text-slate-300 text-base sm:text-lg flex items-center gap-1.5 justify-center text-center">
-                            <Clock size={16} />
-                            {formatDateTime(item.startTime)}
-                            {item.endTime && (
-                                formatDateTime(item.startTime).split(',')[0] === formatDateTime(item.endTime).split(',')[0]
-                                    ? ` - ${formatDateTime(item.endTime).split(',')[1].trim()}`
-                                    : `- ${formatDateTime(item.endTime)}`
-                            )}
-                        </p>
+                        <div className="flex flex-col items-center gap-1 text-slate-200 text-base sm:text-lg text-center">
+                            {/* Γραμμή 1: εικονίδιο ημερολογίου + ημέρα και ημερομηνία (π.χ. "Παρασκευή 30/10/2026") */}
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                                <CalendarDays size={16} className="flex-shrink-0 text-brand-accent" />
+                                {formatDateTime(item.startTime).split(',')[0]}
+                            </span>
+
+                            {/* Γραμμή 2: ρολόι + ώρες (π.χ. "20:30 - 22:00") */}
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                                <Clock size={16} className="flex-shrink-0 text-brand-accent" />
+                                {formatDateTime(item.startTime).split(',')[1]?.trim()}
+                                {item.endTime && ` - ${new Date(item.endTime).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })}`}
+                            </span>
+                        </div>
+                        {/* Τύπος ματς: μόνο όταν υπάρχει ανοιχτό αίτημα (όχι σε απλή κράτηση γηπέδου) */}
+                        {matchRequest && (
+                            <div className="mt-2">
+                                <MatchTypeBadge isFriendly={matchRequest.isFriendlyMatchRequest} className="text-base" />
+                            </div>
+                        )}
                     </div>
 
                     {/* Αν υπαρχει ανοιχτο αιτημα(matchRequest) δειχνουμε ομαδες με avatar κυκλους */}
                     {matchRequest && (() => {
                         const totalSpots = matchRequest.playersNeeded + 1
-                        const ownTeamSize = getOwnTeamSize(courtType) 
+                        const ownTeamSize = matchRequest.isFriendlyMatchRequest ? null : getOwnTeamSize(courtType) 
 
-                        const renderSlot = (player, key) => (
+                        const renderSlot = (player, key, isAnonymous = false) => (
                             <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
-                                {player ? (
+                                {isAnonymous ? (
+                                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-violet-500 flex items-center justify-center text-white text-lg font-semibold">
+                                        ?
+                                    </div>
+                                ) : player ? (
                                     player.id ? (
                                         <Link to={`/players/${player.id}`}>
                                             <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
@@ -227,15 +223,17 @@ function BookingDetailPage() {
                                         <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
                                     )
                                 ) : (
-                                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
-                                        <Plus size={18} />
+                                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
+                                        <Plus size={24} />
                                     </div>
                                 )}
                                 <span className="text-slate-300 text-sm sm:text-base max-w-[64px] sm:max-w-[80px] text-center">
-                                    {player ? (
+                                    {isAnonymous ? (
+                                        <span className="block truncate">GuestPlayer</span>
+                                    ) : player ? (
                                         <>
                                             <span className="block truncate">{player.fullName?.split(' ')[0] || '-'}</span>
-                                            {player.rating !== undefined && <span className="block text-slate-400 whitespace-nowwrap text-sm">({player.rating})</span>}
+                                            {player.rating !== undefined && <span className="block text-slate-400 whitespace-nowrap text-sm">({player.rating})</span>}
                                         </>
                                     ) : (
                                         <span className="text-slate-500">Ελεύθερη</span>
@@ -247,12 +245,28 @@ function BookingDetailPage() {
                         let slotsSection
 
                         if (ownTeamSize === null) {
-                            //Ελευθερος τυπος γηπεδου (π.χ. 5χ5) - χωρις σταθερη διαιρεση ομαδων
-                            const allPlayers = [creatorUser, ...matchRequest.participants.map(toPlayerLike)].filter(Boolean)
-                            const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
+                            //Ελευθερος τυπος γηπεδου (5χ5) ή φιλικο - χωρις διαχωρισμο ομαδων
+                            const fixedCapacity = getFixedCapacity(courtType)
+                            //Ανω οριο θεσεων: 2 για Τενις, 4 για Παντελ, αλλιως οσες ζητηθηκαν
+                            const capacity = fixedCapacity ?? totalSpots
+
+                            //Ποτε δεν δειχνουμε περισσοτερους παικτες απο τη χωρητικοτητα
+                            const allPlayers = [creatorUser, ...matchRequest.participants.map(toPlayerLike)]
+                                .filter(Boolean)
+                                .slice(0, capacity)
+
+                            const remaining = capacity - allPlayers.length
+                            const spotsLeft = Math.max(totalSpots - allPlayers.length, 0)
+
+                            //Οι πραγματικα ελευθερες θεσεις δεν ξεπερνουν τις διαθεσιμες
+                            const emptyCount = Math.min(spotsLeft, remaining)
+                            //Ο,τι περισσευει μεχρι τη χωρητικοτητα ειναι ανωνυμοι παικτες (μονο Παντελ/Τενις)
+                            const anonymousCount = fixedCapacity !== null ? remaining - emptyCount : 0
+
                             slotsSection = (
-                                <div className="flex items-center gap-3 flex-wrap justify-center">
+                                <div className="flex items-start gap-3 flex-wrap justify-center">
                                     {allPlayers.map((p, i) => renderSlot(p, p.id ?? i))}
+                                    {Array.from({ length: anonymousCount }).map((_, i) => renderSlot(null, `anon-${i}`, true))}
                                     {Array.from({ length: emptyCount }).map((_, i) => renderSlot(null, `empty-${i}`))}
                                 </div>
                             )
@@ -299,13 +313,7 @@ function BookingDetailPage() {
                                         <User size={18} className="text-brand-accent" />
                                         Συμμετέχοντες
                                     </h2>
-                                    <span className={`text-sm font-semibold px-2 py-0.5 rounded ${
-                                        matchRequest.isFriendlyMatchRequest
-                                            ? 'bg-zinc-700 text-slate-300'
-                                            : 'bg-brand-accent/20 text-brand-accent'
-                                    }`}>
-                                        {matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
-                                    </span>
+                                    {/* Badge τύπου ματς (Φιλικό / Ανταγωνιστικό). Όταν το πατάς, ανοίγει επεξήγηση. */}
                                 </div>
                                 <p className="text-brand-accent font-semibold text-base mb-1">
                                     {matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${matchRequest.playersNeeded - matchRequest.participants.length} παίκτες`}
@@ -319,7 +327,9 @@ function BookingDetailPage() {
                                 {showActionButton && (
                                     <div className="mt-6 pt-4 border-t border-zinc-800">
                                         <button
-                                            onClick={item.isJoined ? handleLeave : handleCancel} disabled={actionLoading} className="w-full flex items-center justify-center gap-2 text-slate-300 hover:border-brand-accent/60 border border-zinc-800 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                                            onClick={item.isJoined ? handleLeave : handleCancel} 
+                                            disabled={actionLoading} 
+                                            className="w-full flex items-center justify-center gap-2 text-red-400 hover:text-red-300 hover:border-red-400/60 border border-zinc-800 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                                         >
                                             <LogOut size={16} />
                                             {actionLoading

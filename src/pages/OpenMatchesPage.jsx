@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { Plus, Clock, Users, Check, LogOut, ChevronLeft } from "lucide-react";
+import { Plus, Clock, Users, Check, LogOut } from "lucide-react";
 import apiClient from "../api/client";
-import logo from "../assets/elev8-logo.png"
 import Avatar from "../components/Avatar";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -183,10 +183,10 @@ function OpenMatchesPage() {
             player ? (
                 player.id ? (
                     <Link to={`/players/${player.id}`}>
-                        <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-12 h-12 sm:w-16 sm:h-16" textSize="text-base sm:text-lg" />
+                        <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-13 h-13 sm:w-16 sm:h-16" textSize="text-lg" />
                     </Link>
                 ) : (
-                    <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-lg" />
+                    <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-13 h-13 sm:w-16 sm:h-16" textSize="text-lg" />
                 )
             ) : (
                 <div
@@ -220,43 +220,16 @@ function OpenMatchesPage() {
     return (
     <div className="min-h-screen bg-brand-bg">
         {/* Hero img */}
-        <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden">
-            <img
-                src={HERO_IMAGE_URL}
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover"
-            />
-            {/* Σκουρο overlay για να ειναι πιο ομαλο στο φοντο της σελιδας */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-            <div className="relative h-full p-6 md:p-8">
-                <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
-                    <Link to="/dashboard">
-                        <img src={logo} alt="elev8" className="-ml-2 sm:ml-0 h-20 sm:h-16 md:h-32 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                    </Link>
-                    <button
-                        type = "button"
-                        onClick = {handleBack}
-                        className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap cursor-pointer"
-                    >
-                        <ChevronLeft size = {14} />
-                        Πίσω 
-                    </button>
-                </div>
-
-                <div className="h-full flex-col flex items-center justify-center text-center">
-                    <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4">
-                        Ανοιχτές θέσεις
-                    </h1>
-                    <p className="text-slate-200 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
-                        {requests.length > 0
-                            ? `${requests.length} ${requests.length === 1 ? 'ματς περιμένει' : 'ματς περιμένουν'} παίκτες αυτή τη στιγμή`
-                            : 'Βρες ένα ματς και μπες στο γήπεδο'}
-                    </p>
-                </div>
-            </div>
-        </div>
+        <PageHero
+            title="Ανοιχτές θέσεις"
+            subtitle={
+                requests.length > 0
+                    ? `${requests.length} ${requests.length === 1 ? 'ματς περιμένει' : 'ματς περιμένουν'} παίκτες αυτή τη στιγμή`
+                    : 'Βρες ένα ματς και μπες στο γήπεδο'
+            }
+            image={HERO_IMAGE_URL}
+            onBack={handleBack}
+        />
 
         <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative">
 
@@ -301,7 +274,7 @@ function OpenMatchesPage() {
                         }
 
                         slotsSection = (
-                            <div className="flex items-center gap-4 mb-4 flex-wrap justify-center">
+                            <div className="flex items-start gap-4 mb-4 flex-wrap justify-center">
                                 {allPlayers.map((p, i) => renderSlot(p, p.id ?? i, false, null, req.id))}
                                 {Array.from({ length: anonymousCount }).map((_, i) =>
                                     renderSlot(null, `anon-${i}`, false, null, req.id, true)

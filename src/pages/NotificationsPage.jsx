@@ -6,7 +6,8 @@ import {
     Users, UserMinus, CalendarX2, CalendarCheck2, CalendarClock,
     Trophy, BellOff, AlertCircle, CalendarDays
 } from "lucide-react";
-import logo from "../assets/elev8-logo.png";
+import PageHero from "../components/PageHero";
+
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -159,36 +160,13 @@ function NotificationsPage() {
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Πάνω εικόνα (hero) με τίτλο σελίδας */}
-            <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden mb-4">
-                <img src={HERO_IMAGE} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className="relative h-full p-6 md:p-8">
-                    <div className="absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 md:right-8 flex justify-between items-start">
-                        <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="-ml-3 sm:ml-0 h-20 sm:h-20 md:h-30 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="flex items-center gap-1 text-xs sm:text-sm text-white/90 hover:text-brand-accent transition-colors bg-black/30 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap cursor-pointer"
-                        >
-                            <ChevronLeft size={14} />
-                            Πίσω
-                        </button>
-                    </div>
-
-                    <div className="h-full flex-col flex items-center justify-center text-center pt-10 sm:pt-0">
-                        <h1 className="flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-3xl font-bold text-white drop-shadow-md px-4">
-                            <Bell className="hidden sm:block text-brand-accent shrink-0 w-7 h-7 md:w-8 md:h-8" />
-                            <span>Ειδοποιήσεις</span>
-                        </h1>
-                        <p className="text-slate-300 text-xs sm:text-base mt-2 drop-shadow-md px-4">
-                            Ό,τι χρειάζεται την προσοχή σου, σε ένα μέρος
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Ειδοποιήσεις"
+                subtitle="Ο,τι χρειάζεται την προσοχή σου, σε ένα μέρος !"
+                icon={Bell}
+                image={HERO_IMAGE}
+                backTo="/dashboard"
+            />
 
             <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16">
 
@@ -200,7 +178,7 @@ function NotificationsPage() {
 
                 {/* Γραμμή με πλήθος μη αναγνωσμένων + κουμπί μαρκαρίσματος όλων ως διαβασμένα */}
                 {unreadCount > 0 && (
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mt-4 mb-4">
                         <p className="text-slate-400 text-sm">
                             <span className="text-brand-accent font-semibold">{unreadCount}</span> μη αναγνωσμένες
                         </p>

@@ -7,6 +7,7 @@ import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import logo from "../assets/elev8-logo.png";
+import ModalShell from "../components/ModalShell";
 
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
@@ -71,41 +72,61 @@ function DashboardPage() {
         return null
     }
 
-    //Φερνει τον αριθμο ων αδιαβαστων ειδοποιησεων
+    //Σταθερη συνολικη χωρητικοτητα αθλήματος
+    const getFixedCapacity = (courtType) => {
+        if (courtType === 'TENNIS') return 2
+        if (courtType === 'PADEL') return 4
+        return null //Ελευθερο τυπο (5χ5)
+    }
+
+    //Μετατρεπει εναν participant (registered ή guest) σε αντικειμενο "player-like" για εμφανιση
+    const toPlayerLike = (p) => {
+        if (!p) return null
+        if (p.user) return p.user
+        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined }
+        return null
+    }
+
+    //Φερνει τις ειδοποιησεις (και τον αριθμο των αδιαβαστων) και τις ξαναφερνει καθε 60'' ωστε να σκαει το pop up χωρις refresh
     useEffect(() => {
-      apiClient
-        .get('/notifications')
-        .then((res) => setNotifications(res.data))
-        .catch(() => {})
+      const load = () =>
+        apiClient
+          .get('/notifications')
+          .then((res) => setNotifications(res.data))
+          .catch(() => {})
+
+      load()
+      const interval = setInterval(load, 60000)
+      return () => clearInterval(interval)
     }, [])
 
-    //Δειχνει modal με τις υπενθυμισεις ματς(μια φορα ανα λογκιν)
+    //Δειχνει modal με υπενθυμισεις και αλλαγες ωρας ματς (μια φορα ανα session)
     useEffect(() => {
       if (notifications.length === 0) return
 
+      const POPUP_TYPES = ['BOOKING_REMINDER', 'BOOKING_RESCHEDULED']
       const now = new Date()
       const reminders = notifications.filter(
-        (n) => 
+        (n) =>
           !n.isRead &&
           n.booking &&
-          n.type === 'BOOKING_REMINDER' &&
+          POPUP_TYPES.includes(n.type) &&
           new Date(n.booking.startTime) > now
+      )
+
+      if (reminders.length === 0) return
+
+      const shownIds = JSON.parse(sessionStorage.getItem('shownReminderIds') || '[]')
+      const newReminders = reminders.filter((n) => !shownIds.includes(n.id))
+
+      if (newReminders.length > 0) {
+        setReminderNotifs(newReminders)
+        setShowReminderModal(true)
+        sessionStorage.setItem(
+          'shownReminderIds',
+          JSON.stringify([...shownIds, ...newReminders.map((n) => n.id)])
         )
-
-        if (reminders.length === 0) return
-
-        const shownIds = JSON.parse(sessionStorage.getItem('shownReminderIds') || '[]')
-        const newReminders = reminders.filter((n) => !shownIds.includes(n.id))
-        
-        if (newReminders.length > 0) {
-          setReminderNotifs(newReminders)
-          setShowReminderModal(true)
-          sessionStorage.setItem(
-            'shownReminderIds',
-            JSON.stringify([...shownIds, ...newReminders.map((n) => n.id)])
-          )
-        }
-        
+      }
     }, [notifications])
 
     //Μετακινει το carousel(φωτογραφιες) αριστερα δεξια(με λουπα φωτογραφιων)
@@ -193,24 +214,30 @@ function DashboardPage() {
 
 
     //Ενα avatar-κυκλο με ονομα+rating απο κατω (χρησιμοποιειται και στις δυο καρτες: επομενο ματς + κοντινο ανοιχτο)
-    const renderMiniSlot = (player, key) => {
+    const renderMiniSlot = (player, key, isAnonymous = false) => {
       return (
-        <div key = {key} className = "flex flex-col items-center gap-1 flex-shrink-0">
-          {player ? (
+        <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
+          {isAnonymous ? (
+            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full bg-violet-500 flex items-center justify-center text-white text-sm sm:text-base font-semibold">
+              ?
+            </div>
+          ) : player ? (
             <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14" textSize="text-xs sm:text-sm" />
           ) : (
-            <div className = "w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
-              <Plus size = {14} />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
+              <Plus size={14} />
             </div>
           )}
-          <span className = "text-slate-300 text-[10px] sm:text-xs truncate max-w-[52px] sm:max-w-[64px] text-center">
-            {player ? (
+          <span className="text-slate-300 text-[10px] sm:text-xs truncate max-w-[52px] sm:max-w-[64px] text-center">
+            {isAnonymous ? (
+              <span className="block">Guest</span>
+            ) : player ? (
               <>
-                <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
-                {player.rating !== undefined && <span className = "block text-slate-500">({player.rating})</span>}
+                <span className="block">{player.fullName?.split(' ')[0] || '-'}</span>
+                {player.rating !== undefined && <span className="block text-slate-500">({player.rating})</span>}
               </>
             ) : (
-              <span className = "text-slate-500">Ελεύθερη</span>
+              <span className="text-slate-500">Ελεύθερη</span>
             )}
           </span>
         </div>
@@ -221,28 +248,42 @@ function DashboardPage() {
     //Compact γραμμη με avatar (Ομαδα Α/Β για Τενις/Παντελ, απλη λιστα αλλιως) - δεχεται matchRequest, creator, court type
     const renderAvatarsRow = (matchRequestObj, creatorUser, courtType) => {
         const totalSpots = matchRequestObj.playersNeeded + 1
-        const ownTeamSize = getOwnTeamSize(courtType)
+        //Στα φιλικα δεν εχει ομαδες
+        const ownTeamSize = matchRequestObj.isFriendlyMatchRequest ? null : getOwnTeamSize(courtType)
 
         if (ownTeamSize === null) {
-            const allPlayers = [creatorUser, ...matchRequestObj.participants.map((p) => p.user)].filter(Boolean)
-            const emptyCount = Math.max(totalSpots - allPlayers.length, 0)
+            //Φιλικο ή ελευθερος τυπος γηπεδου - χωρις ομαδες
+            const fixedCapacity = getFixedCapacity(courtType)
+            const capacity = fixedCapacity ?? totalSpots
+
+            const allPlayers = [creatorUser, ...matchRequestObj.participants.map(toPlayerLike)]
+                .filter(Boolean)
+                .slice(0, capacity)
+
+            const remaining = capacity - allPlayers.length
+            const spotsLeft = Math.max(totalSpots - allPlayers.length, 0)
+            const emptyCount = Math.min(spotsLeft, remaining)
+            const anonymousCount = fixedCapacity !== null ? remaining - emptyCount : 0
+
             return (
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-start gap-1.5 flex-wrap justify-center">
                     {allPlayers.map((p, i) => renderMiniSlot(p, p.id ?? i))}
+                    {Array.from({ length: anonymousCount }).map((_, i) => renderMiniSlot(null, `a-${i}`, true))}
                     {Array.from({ length: emptyCount }).map((_, i) => renderMiniSlot(null, `e-${i}`))}
                 </div>
             )
         }
 
+        //Ανταγωνιστικο Τενις/Παντελ - Ομαδα Α / Ομαδα Β
         const team1Participants = matchRequestObj.participants.filter((p) => p.team === 1)
         const team2Participants = matchRequestObj.participants.filter((p) => p.team !== 1)
-        const team1Players = [creatorUser, ...team1Participants.map((p) => p.user)].filter(Boolean)
+        const team1Players = [creatorUser, ...team1Participants.map(toPlayerLike)].filter(Boolean)
         const team1Empty = Math.max(ownTeamSize - team1Players.length, 0)
-        const team2Players = team2Participants.map((p) => p.user)
+        const team2Players = team2Participants.map(toPlayerLike).filter(Boolean)
         const team2Empty = Math.max((totalSpots - ownTeamSize) - team2Players.length, 0)
 
         return (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-start gap-1.5">
                 {team1Players.map((p, i) => renderMiniSlot(p, p.id ?? `t1-${i}`))}
                 {Array.from({ length: team1Empty }).map((_, i) => renderMiniSlot(null, `t1e-${i}`))}
                 <div className="w-px h-14 sm:h-16 lg:h-18 bg-zinc-600 mx-2 flex-shrink-0" />
@@ -398,7 +439,7 @@ function DashboardPage() {
             </div>
 
             {/* Bell + avatar - πάντα ορατά. Στο κινητό: πάνω γραμμή, τέρμα δεξιά. Στο tablet/desktop: δεξιά στήλη */}
-            <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4  pr-1 sm:pr-0">
+            <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4  pr-1.5 sm:pr-0">
               <div className = "relative" ref = {notifRef}>
                 <button
                   onClick = {() => setNotifOpen((prev) => !prev)}
@@ -691,63 +732,57 @@ function DashboardPage() {
             
                 {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
                 {showReminderModal && (
-                  <div  
-                    onClick = {() => setShowReminderModal(false)}
-                    className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 cursor-pointer"
+                  <ModalShell
+                    onClose={() => setShowReminderModal(false)}
+                    title={
+                      <span className="flex items-center gap-2 text-brand-accent">
+                        <AlarmClockCheck size={20} />
+                        <span className="text-white">
+                          {reminderNotifs.every((n) => n.type === 'BOOKING_RESCHEDULED')
+                            ? 'Αλλαγή ώρας ματς'
+                            : reminderNotifs.every((n) => n.type === 'BOOKING_REMINDER')
+                              ? 'Υπενθύμιση Ματς'
+                              : 'Ενημερώσεις Ματς'}
+                        </span>
+                      </span>
+                    }
                   >
-                    <div
-                      onClick = {(e) => e.stopPropagation()}
-                      className = "w-full max-w-sm bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl shadow-lg shadow-black/40 cursor-default overflow-hidden"
-                    >
-                      <div className = "flex items-center justify-between px-5 py-4 border-b border-zinc-800">
-                        <div className = "flex items-center gap-2 text-brand-accent">
-                          <AlarmClockCheck size = {20} />
-                          <p className = "font-semibold text-white">Υπενθύμιση Ματς</p>
-                        </div>
-                        <button
-                          onClick = {() => setShowReminderModal(false)}
-                          className = "text-slate-400 hover:text-white cursor-pointer"
-                        >
-                          <X size = {20} />
-                        </button>
-                      </div>
-                      <div className = "max-h-80 overflow-y-auto divide-y divide-zinc-800">
-                        {reminderNotifs.map((n) => (
-                          <div
-                            key = {n.id}
-                            onClick = {() => {
-                              setShowReminderModal(false)
-                              handleNotifClick(n)
-                            }}
-                            className = "px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
-                          >
-                            {n.booking?.court?.name && (
-                              <p className = "text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
-                            )}
-                            <p className = "text-slate-300 text-sm leading-snug">{n.message}</p>
-                            <p className = "text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
-                          </div>
-                        ))}
-                      </div>
-
-                      <button
-                          onClick = {() => {
-                              reminderNotifs.forEach((n) => {
-                                  apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
-                              })
-                              setNotifications((prev) =>
-                                  prev.map((x) =>
-                                      reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
-                                  )
-                              )
-                              setShowReminderModal(false)
+                    <div className="max-h-80 overflow-y-auto divide-y divide-zinc-800">
+                      {reminderNotifs.map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() => {
+                            setShowReminderModal(false)
+                            handleNotifClick(n)
                           }}
-                          className = "w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
-                      >
-                          Tο είδα
-                      </button>
+                          className="px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
+                        >
+                          {n.booking?.court?.name && (
+                            <p className="text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
+                          )}
+                          <p className="text-slate-300 text-sm leading-snug">{n.message}</p>
+                          <p className="text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
+                        </div>
+                      ))}
                     </div>
-                  </div>
+
+                    <button
+                      onClick={() => {
+                        reminderNotifs.forEach((n) => {
+                          apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
+                        })
+                        setNotifications((prev) =>
+                          prev.map((x) =>
+                            reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
+                          )
+                        )
+                        setShowReminderModal(false)
+                      }}
+                      className="w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
+                    >
+                      Tο είδα
+                    </button>
+                  </ModalShell>
                 )}
 
                 {/*Lightbox μεγενθυμενη φωτο κλεινει με κλικ εξω η στο Χ η με Esc*/}

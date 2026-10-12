@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, Plus, X, ChevronLeft, CalendarClock, BellRing, Phone } from "lucide-react";
-import logo from "../assets/elev8-logo.png";
+import { Trash2, Plus, X, CalendarClock, BellRing, Phone, Pencil,ChevronDown } from "lucide-react";
 import Avatar from "../components/Avatar";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
 
@@ -25,6 +25,39 @@ const getConfirmationFor = (booking, userId) => {
     return booking.confirmations.find((c) => c.userId === userId) || null
 }
 
+// Επιλογέας ώρας 24ωρης μορφής (ώρα + λεπτά ανά 15'), ανεξάρτητος από τη γλώσσα του browser.
+// value / onChange δουλεύουν με string "HH:MM", όπως το type="time"
+const MINUTES = ['00', '15', '30', '45']
+
+function TimeSelect24({ value, onChange, maxHour = 22 }) {
+    // Ώρες από 09 μέχρι maxHour
+    const hours = Array.from({ length: maxHour - 8 }, (_, i) => String(i + 9).padStart(2, '0'))
+    const [h = '09', m = '00'] = (value || '09:00').split(':')
+
+    // Αν η υπάρχουσα ώρα είναι εκτός ορίων, την προσθέτουμε ώστε να μη δείχνει λάθος τιμή
+    const hourOptions = hours.includes(h) ? hours : [...hours, h].sort()
+    const minuteOptions = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
+    const selectClass = "w-full appearance-none p-2.5 pr-8 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none cursor-pointer"
+
+    return (
+        <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+                <select value={h} onChange={(e) => onChange(`${e.target.value}:${m}`)} className={selectClass}>
+                    {hourOptions.map((hh) => <option key={hh} value={hh}>{hh}</option>)}
+                </select>
+                <ChevronDown size={14} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-200" />
+            </div>
+            <span className="text-slate-400 font-semibold">:</span>
+            <div className="relative flex-1">
+                <select value={m} onChange={(e) => onChange(`${h}:${e.target.value}`)} className={selectClass}>
+                    {minuteOptions.map((mm) => <option key={mm} value={mm}>{mm}</option>)}
+                </select>
+                <ChevronDown size={14} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-200" />
+            </div>
+        </div>
+    )
+}
+
 function MyCourtBookingsPage() {
     const [bookings, setBookings] = useState([])
     const [loading, setLoading] =useState(true)
@@ -39,6 +72,13 @@ function MyCourtBookingsPage() {
     const [confirmingBookingId, setConfirmingBookingId] = useState(null) // ποιο αίτημα επιβεβαίωσης είναι σε εξέλιξη (loading state κουμπιού)
     const [searchParams, setSearchParams] = useSearchParams()
     const [highlightedBookingId, setHighlightedBookingId] = useState(null)
+    // Επεξεργασία κράτησης (modal)
+    const [editingBookingId, setEditingBookingId] = useState(null)
+    const [editDate, setEditDate] = useState('')
+    const [editStart, setEditStart] = useState('')
+    const [editEnd, setEditEnd] = useState('')
+    const [editSaving, setEditSaving] = useState(false)
+    const [editError, setEditError] = useState('')
     const bookingRefs = useRef({})  //[bookinggId]: HTMElement}
     const highlightHandledRef = useRef(false)// αποφεύγει διπλό trigger σε re-renders
 
@@ -104,6 +144,20 @@ function MyCourtBookingsPage() {
         // Αφαιρούμε το οπτικό highlight μετά από λίγο
         setTimeout(() => setHighlightedBookingId(null), 4000)
     }, [bookings, searchParams])
+
+    // Ελέγχει αν υπάρχει περιεχόμενο δεξιά που δεν φαίνεται
+    const updateTabsFade = () => {
+        const el = tabsRef.current
+        if (!el) return
+        setShowTabsFade(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+    }
+
+    // Τρέχει όταν τελειώσει το loading (τότε εμφανίζονται τα tabs) και σε αλλαγή μεγέθους οθόνης
+    useEffect(() => {
+        updateTabsFade()
+        window.addEventListener('resize', updateTabsFade)
+        return () => window.removeEventListener('resize', updateTabsFade)
+    }, [loading])
 
     const handleCancel = async (bookingId) => {
         if (!window.confirm('Σιγουρα θέλεις να ακυρώσεις αυτή ην κράτηση;')) return
@@ -176,6 +230,56 @@ function MyCourtBookingsPage() {
             setError(err.response?.data?.message || 'Σφάλμα κατά την αφαίρεση θέσης')
         }
     }
+
+    // Αφαίρεση guest (παίκτη χωρίς λογαριασμό) με το id της εγγραφής participant
+    const handleRemoveGuest = async (matchRequestId, participantId) => {
+        if (!window.confirm('Σίγουρα θέλεις να αφαιρέσεις αυτόν τον guest;')) return
+        setError('')
+        try {
+            await apiClient.delete(`/matches/open/${matchRequestId}/guests/${participantId}`)
+            loadBookings(true)
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά την αφαίρεση guest')
+        }
+    }
+
+    // Ανοίγει το modal και γεμίζει τα πεδία με την τρέχουσα ώρα της κράτησης
+    const openEdit = (b) => {
+        setEditingBookingId(b.id)
+        setEditDate(new Date(b.startTime).toLocaleDateString('sv-SE')) // μορφή YYYY-MM-DD
+        setEditStart(new Date(b.startTime).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false }))
+        setEditEnd(new Date(b.endTime).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false }))
+        setEditError('')
+    }
+
+    const closeEdit = () => {
+        setEditingBookingId(null)
+        setEditError('')
+    }
+
+    // Αποθηκεύει τη νέα ώρα (καλεί το PATCH /bookings/:id/reschedule)
+    const handleSaveTime = async () => {
+        const start = new Date(`${editDate}T${editStart}`)
+        const end = new Date(`${editDate}T${editEnd}`)
+        if (isNaN(start) || isNaN(end)) return setEditError('Συμπλήρωσε ημερομηνία και ώρες')
+        if (end <= start) return setEditError('Η ώρα λήξης πρέπει να είναι μετά την ώρα έναρξης')
+
+        setEditSaving(true)
+        setEditError('')
+        try {
+            await apiClient.patch(`/bookings/${editingBookingId}/reschedule`, {
+                startTime: start.toISOString(),
+                endTime: end.toISOString(),
+            })
+            loadBookings(true)
+            closeEdit()
+        } catch (err) {
+            setEditError(err.response?.data?.message || 'Σφάλμα κατά την αλλαγή ώρας')
+        } finally {
+            setEditSaving(false)
+        }
+    }
+    
 
     const formatDateTime = (iso) => {
         return new Date(iso).toLocaleString('el-GR', {
@@ -268,24 +372,15 @@ function MyCourtBookingsPage() {
                 ) : (
                     <div
                         onClick={canOpen ? () => setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) : undefined}
-                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
+                        className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
                             ${canOpen
                                 ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
                                 : 'border-zinc-600 text-zinc-500'}`}
                     >
-                        <Plus size={18} />
+                        <Plus size={22} />
                     </div>
                 )}
-                {canRemove && (
-                    <button
-                        type = "button"
-                        onClick = {() => isAnonymous ? handleRemoveAnonymousSlot(requestId) : handleRemovePlayer(requestId, player.id)}
-                        className = "absolute -bottom-1 -right-1 bg-red-600 hover:bg-red-700 text-white rounded-full w-4 h-4 flex items-center justify-center cursor-pointer"
-                        title = {isAnonymous ? "Αφαίρεση ανώνυμης θέσης" : "Αφαίρεση παίκτη"}
-                    >
-                        <X size = {12} />
-                    </button>
-                )}
+                
                 {/* Δοτάκι κατάστασης επιβεβαίωσης παρουσίας - φαίνεται μόνο αν έχει ζητηθεί ποτέ επιβεβαίωση */}
                 {confirmation && (
                     <span
@@ -329,6 +424,9 @@ function MyCourtBookingsPage() {
     const statusLabel = {CONFIRMED: 'Ενεργή Κράτηση', CANCELLED: 'Ακυρωμένη'}
     const historyStatusLabel = {CONFIRMED: 'Ολοκληρώθηκε', CANCELLED: 'Ακυρωμένη'}
     const statusColor = {CONFIRMED: 'text-brand-accent', CANCELLED:'text-red-400'}
+    // Tabs: δείχνουμε fade δεξιά όσο υπάρχουν κι άλλα tabs που δεν φαίνονται
+    const tabsRef = useRef(null)
+    const [showTabsFade, setShowTabsFade] = useState(false)
 
     // Skeleton μόνο στο πρώτο φόρτωμα - στα σιωπηλά auto-refresh δεν ξαναδείχνουμε αυτή την οθόνη
     if (loading && isFirstLoad.current) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
@@ -389,45 +487,19 @@ function MyCourtBookingsPage() {
     //Αν υπάρχει ενεργό φίλτρο ψάχνουμε σε ΟΛΕΣ τις κρατησεις αγνοωντας το tab αλλιως δειχνουμε κανονικα το ενεργο tab.
     const visibleBookings =  applyFilter (tabData[activeTab])
 
-
+    // Η κράτηση που επεξεργαζόμαστε, πάντα από τα φρέσκα δεδομένα ώστε η λίστα παικτών να ενημερώνεται μετά από αφαίρεση
+    const editingBooking = bookings.find((x) => x.id === editingBookingId)
 
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero band */}
-            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
-                <img
-                    src={HERO_IMAGE}
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className="relative h-full p-10 md:p-8">
-                    <div className="absolute top-1 sm:top-6 md:top-8 -left-1 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
-                        <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="-ml-4 -mt-1 sm:-ml-8 sm:-mt-5 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <Link
-                            to="/dashboard"
-                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
-                        >
-                            <ChevronLeft size={14} />
-                            Πίσω
-                        </Link>
-                    </div>
-
-                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-10">
-                        <h1 className="flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4 leading-tight">
-                            <CalendarClock className="hidden sm:block text-brand-accent shrink-0 w-8 h-8 md:w-10 md:h-10" />
-                            <span>Κρατήσεις στα Γήπεδά μου</span>
-                        </h1>
-                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
-                            Διαχειρίσου τις κρατήσεις και τα ματς σου
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Κρατήσεις στα Γήπεδά μου"
+                subtitle="Διαχειρίσου τις κρατήσεις και τα ματς σου"
+                icon={CalendarClock}
+                image={HERO_IMAGE}
+                backTo="/dashboard"
+            />
 
             <div className="bg-brand-surface rounded-lg p-4 mb-6 space-y-4">
                 <input
@@ -483,31 +555,44 @@ function MyCourtBookingsPage() {
                     </div>
                 )}
             
-                <div className="relative z-10 flex gap-2.5 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-                    <button
-                        onClick={() => setActiveTab('ready')}
-                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                <div className="relative -mx-4 sm:mx-0 mb-6">
+                    <div
+                        ref={tabsRef}
+                        onScroll={updateTabsFade}
+                        className="relative z-10 flex gap-2.5 overflow-x-auto pb-1 px-4 sm:px-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
                     >
-                        Έτοιμα ({ready.length})
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('pending')}
-                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'pending' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                    >
-                        Εκκρεμή ({pending.length})
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('cancelled')}
-                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'cancelled' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                    >
-                        Ακυρωμένα ({cancelled.length})
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('history')}
-                        className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'history' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                    >
-                        Ιστορικό ({history.length})
-                    </button>
+                        <button
+                            onClick={() => setActiveTab('ready')}
+                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                        >
+                            Έτοιμα ({ready.length})
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('pending')}
+                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'pending' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                        >
+                            Εκκρεμή ({pending.length})
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('cancelled')}
+                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'cancelled' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                        >
+                            Ακυρωμένα ({cancelled.length})
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('history')}
+                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'history' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
+                        >
+                            Ιστορικό ({history.length})
+                        </button>
+                    </div>
+
+                    {/* Fade δεξιά: δείχνει ότι υπάρχουν κι άλλα tabs. Κρύβεται όταν φτάσεις στο τέλος και σε μεγάλες οθόνες */}
+                    <div
+                        className={`pointer-events-none absolute right-0 top-0 bottom-1 w-14 z-20 sm:hidden bg-gradient-to-l from-brand-surface to-transparent transition-opacity duration-200 ${
+                            showTabsFade ? 'opacity-100' : 'opacity-0'
+                        }`}
+                    />
                 </div>
 
                 <div className="space-y-3">
@@ -552,7 +637,7 @@ function MyCourtBookingsPage() {
                                 }
 
                                 slotsSection = (
-                                    <div className="flex items-center gap-4 sm:gap-8 flex-wrap justify-center w-full">
+                                    <div className="flex items-start gap-4 sm:gap-8 flex-wrap justify-center w-full">
                                         {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
                                         {Array.from({ length: anonymousCount }).map((_, i) =>
                                             renderAddableSlot(null, `anon-${i}`, false, null, b.matchRequest.id, canRemovePlayers, null, true)
@@ -709,9 +794,20 @@ function MyCourtBookingsPage() {
                                     b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
                                 }`}
                                  />
+                                {/* Κουμπί επεξεργασίας πάνω δεξιά: διακριτικό περίγραμμα, accent στο hover */}
+                                {!isPastBooking && b.status === 'CONFIRMED' && (
+                                    <button
+                                        onClick={() => openEdit(b)}
+                                        title="Επεξεργασία κράτησης"
+                                        aria-label="Επεξεργασία κράτησης"
+                                        className="absolute top-3 right-3 z-10 w-9 h-9 flex items-center justify-center rounded-lg text-brand-accent border border-brand-accent/40 hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
+                                    >
+                                        <Pencil size={16} />
+                                    </button>
+                                )}
                                 <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
                                     <div>
-                                        <div className="flex items-center gap-2 flex-wrap">
+                                        <div className="flex items-center gap-2 flex-wrap pr-8">
                                             <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
                                             {b.matchRequest && (
                                                 <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-full border ${
@@ -814,7 +910,7 @@ function MyCourtBookingsPage() {
                                     {isPastBooking && b.status === 'CANCELLED' && (
                                         <button
                                             onClick={() => handleDelete(b.id)}
-                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-400 hover:text-white border border-transparent hover:border-brand-accent p-2.5 rounded-lg transition-colors cursor-pointer felx-shrink-0 self-end lg:self-center"
+                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-400 hover:text-white border border-transparent hover:border-brand-accent p-2.5 rounded-lg transition-colors cursor-pointer flex-shrink-0 self-end lg:self-center"
                                             title="Διαγραφή"
                                         >
                                             <Trash2 size={16} />
@@ -834,6 +930,124 @@ function MyCourtBookingsPage() {
                     </p>
                 )}
             </div>
+            {/* Modal επεξεργασίας κράτησης */}
+            {editingBooking && (
+                <div
+                    onClick={closeEdit}
+                    className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 cursor-pointer"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 rounded-xl shadow-lg shadow-black/40 cursor-default"
+                    >
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+                            <div>
+                                <p className="text-white font-semibold">Επεξεργασία κράτησης</p>
+                                <p className="text-slate-400 text-xs">{editingBooking.court?.name}</p>
+                            </div>
+                            <button onClick={closeEdit} className="text-slate-400 hover:text-white cursor-pointer">
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* Αλλαγή ώρας */}
+                        <div className="px-5 py-4 border-b border-zinc-800 space-y-3">
+                            <p className="text-slate-400 text-xs font-semibold uppercase tracking-wide">Ημερομηνία & ώρα</p>
+                            <input
+                                type="date"
+                                value={editDate}
+                                onChange={(e) => setEditDate(e.target.value)}
+                                className="w-full p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+                            />
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-slate-400 text-xs">Έναρξη</label>
+                                    <TimeSelect24 value={editStart} onChange={setEditStart} maxHour={22} />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-slate-400 text-xs">Λήξη</label>
+                                    <TimeSelect24 value={editEnd} onChange={setEditEnd} maxHour={23} />
+                                </div>
+                            </div>
+                            {editError && <p className="text-red-400 text-sm">{editError}</p>}
+                            <button
+                                onClick={handleSaveTime}
+                                disabled={editSaving}
+                                className="w-full bg-brand-accent hover:bg-brand-accent-hover text-black py-2.5 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {editSaving ? 'Αποθήκευση...' : 'Αποθήκευση ώρας'}
+                            </button>
+                        </div>
+
+                        {/* Παίκτες */}
+                        {editingBooking.matchRequest && (
+                            <div className="px-5 py-4">
+                                <p className="text-slate-400 text-xs font-semibold uppercase tracking-wide mb-2">Παίκτες</p>
+                                <div className="divide-y divide-zinc-800">
+
+                                    {/* Ο δημιουργός δεν αφαιρείται, αν θες να φύγει ακυρώνεις την κράτηση */}
+                                    {editingBooking.player && (
+                                        <div className="py-2.5 flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <Avatar name={editingBooking.player.fullName} avatarUrl={editingBooking.player.avatarUrl} size="w-8 h-8" textSize="text-xs" />
+                                                <span className="text-slate-200 text-sm truncate">{editingBooking.player.fullName}</span>
+                                            </div>
+                                            <span className="text-slate-500 text-xs flex-shrink-0">Δημιουργός</span>
+                                        </div>
+                                    )}
+
+                                    {/* Συμμετέχοντες (registered + guests) */}
+                                    {editingBooking.matchRequest.participants.map((part) => {
+                                        const p = toPlayerLike(part)
+                                        if (!p) return null
+                                        return (
+                                            <div key={part.id} className="py-2.5 flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-8 h-8" textSize="text-xs" />
+                                                    <span className="text-slate-200 text-sm truncate">{p.fullName}</span>
+                                                    {!p.id && <span className="text-slate-500 text-xs">(guest)</span>}
+                                                </div>
+                                                <button
+                                                    onClick={() => p.id
+                                                        ? handleRemovePlayer(editingBooking.matchRequest.id, p.id)
+                                                        : handleRemoveGuest(editingBooking.matchRequest.id, part.id)}
+                                                    className="flex-shrink-0 text-red-400 hover:text-red-300 text-xs font-semibold cursor-pointer"
+                                                >
+                                                    Αφαίρεση
+                                                </button>
+                                            </div>
+                                        )
+                                    })}
+
+                                    {/* Ανώνυμες θέσεις (μωβ "?") - μόνο σε φιλικά PADEL/TENNIS και όσο το αίτημα είναι OPEN */}
+                                    {(() => {
+                                        const mr = editingBooking.matchRequest
+                                        const cap = getFixedCapacity(editingBooking.court?.type)
+                                        const anon = mr.isFriendlyMatchRequest && cap !== null && mr.status === 'OPEN'
+                                            ? Math.max(cap - (mr.playersNeeded + 1), 0)
+                                            : 0
+                                        return Array.from({ length: anon }).map((_, i) => (
+                                            <div key={`anon-${i}`} className="py-2.5 flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <div className="w-8 h-8 rounded-full bg-violet-500 flex items-center justify-center text-white text-xs font-semibold">?</div>
+                                                    <span className="text-slate-200 text-sm">GuestPlayer</span>
+                                                </div>
+                                                <button
+                                                    onClick={() => handleRemoveAnonymousSlot(mr.id)}
+                                                    className="flex-shrink-0 text-red-400 hover:text-red-300 text-xs font-semibold cursor-pointer"
+                                                >
+                                                    Αφαίρεση
+                                                </button>
+                                            </div>
+                                        ))
+                                    })()}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

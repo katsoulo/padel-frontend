@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
-import { ChevronLeft } from "lucide-react";
-import logo from "../assets/elev8-logo.png";
 import AvailabilityModal from "./AvailabilityModal";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsN4YNzux0jy6_HR7mwLS5XVyHjzyzuOr-AvgrzMlbpXpLbWECgSqdDPM&s=10";
 
@@ -44,44 +43,18 @@ function CourtsListPage() {
     return (
         <div className = "min-h-screen bg-brand-bg">
             {/*Hero Image*/}
-            <div className = "relative h-56 sm:h-72 md:h-80 w-full overflow-hidden mb-4">
-                <img
-                    src = {HERO_IMAGE}
-                    alt = ""
-                    className = "absolute inset-0 w-full h-full object-cover" />
-                <div className = "absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className = "absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className = "relative h-full p-6 md:p-8">
-                    <div className = "absolute top-1 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
-                        <Link to = "/dashboard">
-                            <img src = {logo} alt = "elev8" className = "-ml-2 sm:ml-0 h-20 sm:h-16 md:h-32 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <Link
-                            to = "/dashboard"
-                            className = "flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
-                        >
-                            <ChevronLeft size = {14} />
-                            Πίσω
-                        </Link>
-                    </div>
-
-                    <div className = "h-full flex-col flex items-center justify-center text-center pt-16 sm:pt-0">
-                        <h1 className = "text-xl sm:text-3xl md:text-3xl font-bold text-white drop-shadow-md px-4">
-                            Γήπεδα
-                        </h1>
-                        <p className = "text-slate-300 text-xs sm:text-base mt-2 drop-shadow-md px-4">
-                            Δες τα διαθέσιμα γήπεδα και ελα να παιξεις με την παρέα σου!
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Γήπεδα"
+                subtitle="Δες τα διαθέσιμα γήπεδα και κάνε κράτηση"
+                image={HERO_IMAGE}
+                backTo="/dashboard"
+            />
 
             <div className = "relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pb-16">
 
                 {error && <p className = "text-red-400 mb-4">{error}</p>}
 
-                <div className = "grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className = "grid grid-cols-1 md:grid-cols-3 gap-5 mt-4 sm:mt-8">
                     {courts.map((court) => (
                         <div key = {court.id} className = "group bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/20 rounded-lg overflow-hidden shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40">
                             <img

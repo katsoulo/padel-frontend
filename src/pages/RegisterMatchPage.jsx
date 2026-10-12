@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ClipboardList, X, UserPlus, Trophy, ChevronLeft } from "lucide-react";
+import { ClipboardList, X, UserPlus, Trophy } from "lucide-react";
 import apiClient from "../api/client";
-import logo from "../assets/elev8-logo.png";
+import PageHero from "../components/PageHero";
 
 const HERO_IMAGE = "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
 
@@ -219,41 +219,13 @@ function RegisterMatchPage() {
     return (
         <div className="min-h-screen bg-brand-bg">
             {/* Hero band, ίδιο στυλ με το dashboard */}
-            <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
-                <img
-                    src={HERO_IMAGE}
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover"
-                />
-                {/* Σκουρο overlay για να ειναι πιο ομαλο στο φοντο της σελιδας */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
-
-                <div className="relative h-full p-10 md:p-8">
-                    <div className="absolute top-0.5 sm:top-6 md:top-8 left-0 sm:left-6 md:left-8 right-1 sm:right-6 md:right-8 flex justify-between items-start">
-                        <Link to="/dashboard">
-                            <img src={logo} alt="elev8" className="-ml-4 sm:ml-0 h-20 sm:h-20 md:h-35 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                        </Link>
-                        <Link
-                            to="/dashboard"
-                            className="flex items-center gap-1 text-xs sm:text-sm text-white/70 hover:text-brand-accent transition-colors bg-black/20 backdrop-blur-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full whitespace-nowrap"
-                        >
-                            <ChevronLeft size = {14} />
-                            Πίσω 
-                        </Link>
-                    </div>
-
-                    <div className="h-full flex-col flex items-center justify-center text-center pt-12 sm:pt-10">
-                        <h1 className=" flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4 leading-tight">
-                            <ClipboardList className = "hidden sm:block text-brand-accent shrink-0 w-8 h-8 md:w-10 md:h-10" />
-                            Καταγραφή Αποτελέσματος Ματς
-                        </h1>
-                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-2">
-                            Κατάγραψε το σκορ ενός ολοκληρωμένου ματς
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <PageHero
+                title="Καταγραφή Αποτελέσματος"
+                subtitle="Καταχώρησε το αποτέλεσμα ενός ματς που ολοκληρώθηκε"
+                icon={ClipboardList}
+                image={HERO_IMAGE}
+                backTo="/dashboard"
+            />
 
             <div className="relative z-10 p-4 sm:p-8 pt-6 flex flex-col items-center">
                 <div className="w-full max-w-lg">
