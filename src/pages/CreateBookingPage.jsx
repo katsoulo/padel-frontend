@@ -4,6 +4,7 @@ import apiClient from "../api/client";
 import { PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -89,10 +90,16 @@ function CreateBookingPage() {
         setDayMatchesLoading(true)
         try {
             const res = await apiClient.get('/matches/open')
+            const now = Date.now()
             const filtered = res.data.filter((m) => {
                 const matchCourtId = m.courtId ?? m.court?.id
-                const matchLocalDate = new Date(m.requestedTime).toLocaleDateString('en-CA')
-                return String(matchCourtId) === String(courtId) && matchLocalDate === date
+                const matchTime = new Date(m.requestedTime)
+                const matchLocalDate = matchTime.toLocaleDateString('en-CA')
+                return (
+                    String(matchCourtId) === String(courtId) &&
+                    matchLocalDate === date &&
+                    matchTime.getTime() > now // μόνο ματς που δεν έχουν ξεκινήσει
+                )
             })
             setDayMatches(filtered)
         } catch {
@@ -217,7 +224,8 @@ function CreateBookingPage() {
     if (loading) return <p className="text-slate-400 p-8">Φόρτωση...</p>
 
     return (
-        <div className="min-h-screen bg-brand-bg">
+        <div className="relative min-h-screen overflow-hidden ">
+            <PageBackground />
             {/* Hero band */}
             <PageHero
                 title="Νέα Κράτηση"

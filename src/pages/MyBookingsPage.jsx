@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
 import { Trash2, ChevronRight, Calendar, Clock, Users, LogOut, X, CalendarX2 } from "lucide-react";
 import PageHero from "../components/PageHero";
-
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -135,7 +135,8 @@ function MyBookingsPage() {
     : combined.filter((item) => new Date(item.endTime || item.startTime) >= now)
     
     return (
-        <div className = "min-h-screen bg-brand-bg">
+        <div className = "relative min-h-screen overflow-hidden">
+            <PageBackground />
             {/*Hero image*/}
             <PageHero
                 title="Οι Κρατήσεις μου"
@@ -144,7 +145,7 @@ function MyBookingsPage() {
                 backTo="/dashboard"
             />
 
-            <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16 mt-2">
 
                 {/*Kαρτελες Επερχομενες και Ιστορικο*/}
                 <div className = "relative z-10 inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 mb-6 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">

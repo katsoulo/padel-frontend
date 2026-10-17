@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
 import AvailabilityModal from "./AvailabilityModal";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsN4YNzux0jy6_HR7mwLS5XVyHjzyzuOr-AvgrzMlbpXpLbWECgSqdDPM&s=10";
 
@@ -41,7 +42,8 @@ function CourtsListPage() {
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
 
     return (
-        <div className = "min-h-screen bg-brand-bg">
+        <div className = "relative min-h-screen overflow-hidden">
+            <PageBackground />
             {/*Hero Image*/}
             <PageHero
                 title="Γήπεδα"

@@ -1,10 +1,11 @@
-import { useLocation, useNavigate, Link, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { Plus, Clock, User, LogOut, Trophy, CalendarDays } from "lucide-react";
 import apiClient from "../api/client";
 import { useState, useEffect } from "react";
 import Avatar from "../components/Avatar";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -45,25 +46,6 @@ function BookingDetailPage() {
     })
     return fullDate
 }
-
-    //Παιρνει τα αρχικα απο το ονομα για τα avatar 
-    const getInitials = (name) => {
-        if (!name) return '?'
-        return name 
-            .split(' ')
-            .filter(Boolean)
-            .map((w) => w[0].toUpperCase())
-            .slice(0, 2)
-            .join('')
-    }
-
-    //Σταθερα χρωματα avatar με βαση το ονομα ωστε καθε παικτης να εχει παντα το ιδιο χρωμα
-    const avatarColors = ['bg-rose-500', 'bg-blue-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500', 'bg-pink-500']
-    const getAvatarColor = (name) => {
-        if (!name) return 'bg-zinc-600'
-        const sum = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
-        return avatarColors[sum % avatarColors.length]
-    }
 
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο, αλλιως ελευθερο)
     const getOwnTeamSize = (courtType) => {
@@ -120,7 +102,6 @@ function BookingDetailPage() {
         matchRequest.participants?.forEach((p) => {
             if (p.user?.id) ids.add(p.user.id);
         });
-        console.log('fetching stats for ids:', [...ids])
         ids.forEach((id) => {
             apiClient.get(`/users/${id}/stats`)
                 .then((res) => {
@@ -168,7 +149,8 @@ function BookingDetailPage() {
         : [];
 
    return (
-        <div className="min-h-screen bg-brand-bg overflow-x-hidden">
+        <div className="relative min-h-screen overflow-hidden">
+            <PageBackground />
             <PageHero
                 title="Λεπτομέρειες κράτησης"
                 image={HERO_IMAGE}
@@ -329,7 +311,7 @@ function BookingDetailPage() {
                                         <button
                                             onClick={item.isJoined ? handleLeave : handleCancel} 
                                             disabled={actionLoading} 
-                                            className="w-full flex items-center justify-center gap-2 text-red-400 hover:text-red-300 hover:border-red-400/60 border border-zinc-800 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                                            className="w-full flex items-center justify-center gap-2 text-red-400 hover:text-red-300 hover:border-red-400/60 border border-zinc-900 transition-colors py-3 rounded-lg font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                                         >
                                             <LogOut size={16} />
                                             {actionLoading

@@ -4,6 +4,7 @@ import apiClient from "../api/client";
 import { Trash2, Plus, X, CalendarClock, BellRing, Phone, Pencil,ChevronDown } from "lucide-react";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
 
@@ -93,7 +94,7 @@ function MyCourtBookingsPage() {
     const loadBookings = (silent = false) => {
         if (!silent) setLoading(true)
         apiClient
-            .get('/bookings/my-court-bookings')
+            .get('/bookings/my-court-bookings', { skipLoading: silent })
             .then((res) => {
                 const sorted = [...res.data].sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
                 setBookings(sorted)
@@ -181,6 +182,17 @@ function MyCourtBookingsPage() {
             setError(err.response?.data?.message || 'Σφάλμα κατά το αίτημα επιβεβαίωσης')
         } finally {
             setConfirmingBookingId(null)
+        }
+    }
+
+    // Ο owner ορίζει χειροκίνητα την παρουσία ενός παίκτη (π.χ. μετά από τηλεφωνική επικοινωνία)
+    const handleManualConfirmation = async (bookingId, userId, status) => {
+        setError('')
+        try {
+            await apiClient.patch(`/bookings/${bookingId}/confirmations/${userId}`, { status })
+            loadBookings(true)
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά την ενημέρωση επιβεβαίωσης')
         }
     }
 
@@ -463,14 +475,31 @@ function MyCourtBookingsPage() {
         }
 
        if (searchQuery.trim()) {
-            const q = searchQuery.toLowerCase()
-            const matches = 
-                b.court?.name?.toLowerCase().includes(q)  ||
-                b.player?.fullName?.toLowerCase().includes(q) ||
-                b.player?.email?.toLowerCase().includes(q) ||
+            const q = searchQuery.trim().toLowerCase()
+            // Για το τηλέφωνο συγκρίνουμε μόνο ψηφία, ώστε να βρίσκει και με κενά/παύλες/+30
+            const qDigits = q.replace(/\D/g, '')
+
+            // Όλοι όσοι εμπλέκονται στην κράτηση: δημιουργός + συμμετέχοντες (registered και guests)
+            const people = [
+                b.player,
+                ...(b.matchRequest?.participants || []).map(toPlayerLike),
+            ].filter(Boolean)
+
+            const matchesPerson = people.some((p) =>
+                p.fullName?.toLowerCase().includes(q) ||
+                p.email?.toLowerCase().includes(q) ||
+                p.phone?.toLowerCase().includes(q) ||
+                (qDigits.length >= 3 && p.phone?.replace(/\D/g, '').includes(qDigits))
+            )
+
+            const matches =
+                b.court?.name?.toLowerCase().includes(q) ||
                 b.guestName?.toLowerCase().includes(q) ||
-                b.guestPhone?.toLowerCase().includes(q)
-            if (!matches) return (false)
+                b.guestPhone?.toLowerCase().includes(q) ||
+                (qDigits.length >= 3 && b.guestPhone?.replace(/\D/g, '').includes(qDigits)) ||
+                matchesPerson
+
+            if (!matches) return false
         }
         
         return true
@@ -491,10 +520,11 @@ function MyCourtBookingsPage() {
     const editingBooking = bookings.find((x) => x.id === editingBookingId)
 
     return (
-        <div className="min-h-screen bg-brand-bg">
+        <div className="relative min-h-screen overflow-hidden ">
+            <PageBackground />
             {/* Hero band */}
             <PageHero
-                title="Κρατήσεις στα Γήπεδά μου"
+                title="Οι Κρατήσεις μου"
                 subtitle="Διαχειρίσου τις κρατήσεις και τα ματς σου"
                 icon={CalendarClock}
                 image={HERO_IMAGE}
@@ -715,17 +745,32 @@ function MyCourtBookingsPage() {
                                                 Χρειάζονται κλήση
                                             </span>
                                             {needCallList.map(({player, confirmation}) => (
-                                                <a
-                                                    key={player.id}
-                                                    href={`tel:${player.phone}`}
-                                                    className = {`flex items-center gap-1.5 text-xs sm:text-sm w-fit ${
-                                                        confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300' : 'text-amber-400 hover:text-amber-300'
-                                                    }`}
-                                                >
-                                                    <Phone size={12} />
-                                                    {player.fullName} - {player.phone}
-                                                    <span className = "text-slate-500">({CONFIRMATION_META[confirmation.status]?.label})</span>
-                                                </a>
+                                                <div key={player.id} className="flex items-center gap-x-10 gap-y-1.5 flex-wrap">
+                                                    <a
+                                                        href={`tel:${player.phone}`}
+                                                        className={`flex items-center gap-1.5 text-xs sm:text-sm w-fit ${
+                                                            confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300' : 'text-amber-400 hover:text-amber-300'
+                                                        }`}
+                                                    >
+                                                        <Phone size={12} />
+                                                        {player.fullName} - {player.phone}
+                                                        <span className="text-slate-500">({CONFIRMATION_META[confirmation.status]?.label})</span>
+                                                    </a>
+                                                    <button
+                                                        onClick={() => handleManualConfirmation(b.id, player.id, 'CONFIRMED')}
+                                                        className="text-xs font-semibold px-2 py-0.5 rounded border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
+                                                    >
+                                                        ✓ Επιβεβαίωσε
+                                                    </button>
+                                                    {confirmation.status === 'PENDING' && (
+                                                        <button
+                                                            onClick={() => handleManualConfirmation(b.id, player.id, 'DECLINED')}
+                                                            className="text-xs font-semibold px-2 py-0.5 rounded border border-red-400/40 text-red-400 hover:bg-red-400 hover:text-black transition-colors cursor-pointer"
+                                                        >
+                                                            ✕ Δεν θα έρθει
+                                                        </button>
+                                                    )}
+                                                </div>
                                             ))}
                                         </div>
                                     )}
@@ -783,7 +828,7 @@ function MyCourtBookingsPage() {
                             <div 
                                 key={b.id}
                                 ref={(el) => {bookingRefs.current[b.id] = el }} 
-                                className={`group relative bg-brand-surface rounded-xl border overflow-hidden transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 ring-1 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 ${
+                                className={`group relative bg-brand-surface rounded-xl border overflow-hidden transition-all ring-1 [@media(hover:hover)]:hover:border-brand-accent/30 [@media(hover:hover)]:hover:bg-zinc-800/80 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:shadow-black/40 ${
                                     highlightedBookingId === b.id
                                         ? 'border-brand-accent ring-2 ring-brand-accent animate-pulse'
                                         : 'border-white/5 ring-brand-accent/20'
@@ -850,6 +895,14 @@ function MyCourtBookingsPage() {
                                                         📞 {b.player.phone} — {CONFIRMATION_META[playerConfirmation.status]?.label}
                                                     </p>
                                                 )}
+                                                {playerConfirmation && playerConfirmation.status !== 'CONFIRMED' && (
+                                                    <button
+                                                        onClick={() => handleManualConfirmation(b.id, b.player.id, 'CONFIRMED')}
+                                                        className="mt-1 text-xs font-semibold px-2 py-0.5 rounded border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
+                                                    >
+                                                        ✓ Επιβεβαίωσε χειροκίνητα
+                                                    </button>
+                                                )}
                                             </>
                                         ) : b.guestName ? (
                                             <>
@@ -894,7 +947,7 @@ function MyCourtBookingsPage() {
                                             <button
                                                 onClick={() => handleRequestConfirmation(b.id)}
                                                 disabled={confirmingBookingId === b.id}
-                                                className="flex items-center justify-center gap-1.5 bg-brand-accent/10 hover:bg-brand-accent/20 text-brand-accent border border-brand-accent/30 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                                className="flex items-center justify-center gap-1.5 bg-brand-accent/10 [@media(hover:hover)]:hover:bg-brand-accent/20 text-brand-accent border border-brand-accent/30 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                             >
                                                 <BellRing size={15} />
                                                 {confirmingBookingId === b.id ? 'Αποστολή...' : 'Ζήτησε επιβεβαίωση'}

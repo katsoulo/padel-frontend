@@ -1,29 +1,52 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
         MapPin, Swords, UserPlus, Users, CalendarDays, Building2, 
         ClipboardList, Podium, X, Award, Percent, AlarmClockCheck, 
-        Plus, ChartSpline, Trophy, PhoneCall} from "lucide-react";
+        Plus, ChartSpline, Trophy, PhoneCall, Clock} from "lucide-react";
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import logo from "../assets/elev8-logo.png";
 import ModalShell from "../components/ModalShell";
+import PageBackground from "../components/PageBackground";
+import TodaySchedule from "../components/TodaySchedule";
+import PendingActions from "../components/PendingActions";
 
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
 const GALLERY_IMAGES = [
-  "https://static.wixstatic.com/media/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg",
-  "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg",
-  "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg",
-  "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg",
+  "https://static.wixstatic.com/media/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_3ada3fe7df02441bace8f9c36cf7599e~mv2.jpg",
+  "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg",
+  "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg",
+  "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg",
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800011.jpg",
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg",
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800012.jpg",
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev8100004.jpg",
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev8100002.jpg",
-  "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800011.jpg",
 ]
+
+//Αction card αντικατασταση απο κουμπια
+const ActionCard = ({to, icon: Icon, label, subtitle, compact}) => (
+  <Link 
+    to={to}
+    className={`group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl px-4 py-2 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 sm:min-h-0 min-w-0 ${compact ? 'md:p-3 md:gap-3' : ''}`}
+  >
+    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0 ${compact ? 'md:w-11 md:h-11' : 'md:w-16 md:h-16'}`}>
+      <Icon size={24} className={compact ? 'sm:w-6 sm:h-6 md:w-5 md:h-5' : 'sm:w-6 sm:h-6 md:w-7 md:h-7'} />     
+    </div>
+    <div className="flex flex-col items-center justify-center gap-1.5 flex-1 min-w-0 text-center">  
+      <span className={`text-white font-semibold ${compact ? 'text-base sm:text-lg whitespace-nowrap md:whitespace-normal md:text-sm md:leading-tight xl:text-base' : 'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
+      {subtitle && (
+        <>
+          <span className="w-40 max-w-full h-px bg-brand-accent" />
+          <span className="text-slate-400 text-[11px] sm:text-xs lg:text-sm font-normal leading-snug"> {subtitle} </span>
+        </>
+      )}
+    </div>
+  </Link>
+)
 
 function DashboardPage() {
     const navigate = useNavigate()
@@ -42,27 +65,37 @@ function DashboardPage() {
     const [showReminderModal, setShowReminderModal] = useState(false)
     const [reminderNotifs, setReminderNotifs] = useState([])
     
+    const [unreadCount, setUnreadCount] = useState(0)   //το badge έρχεται πια από το backend
+    const [popupNotifs, setPopupNotifs] = useState([])  //ειδοποιήσεις για το modal υπενθυμίσεων
 
-    const unreadCount = notifications.filter((n) =>!n.isRead).length
+    const [courtBookings, setCourtBookings] = useState([])  //όλες οι επιβεβαιωμένες κρατήσεις στα γήπεδα του owner
 
-    //Παιρνει τα αρχικα απο το ονομα (πχ "Alex User" -> "AU")
-    const getInitials = (name) => {
-      if (!name) return '?'
-      return name
-        .split(' ')
-        .filter(Boolean)
-        .map((w) => w[0].toUpperCase())
-        .slice(0, 2)
-        .join('')
-    }
+    //Οι σημερινές κρατήσεις υπολογίζονται από τις παραπάνω (για το Πρόγραμμα σήμερα)
+    const todayBookings = useMemo(() => {
+      const today = new Date().toDateString()
+      return courtBookings
+        .filter((b) => new Date(b.startTime).toDateString() === today)
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+    }, [courtBookings])
 
-
-    //Σταθερα χρωματα avatar με βαση το ονομα ωστε καθε παικτης να εχει παντα το ιδιο χρωμα
-    const avatarColors = ['bg-rose-500', 'bg-blue-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500', 'bg-pink-500']
-    const getAvatarColor = (name) => {
-        if (!name) return 'bg-zinc-600'
-        const sum = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
-        return avatarColors[sum % avatarColors.length]
+    //"Ενημερώθηκα" για απουσίες: ενημερώνουμε αμέσως την οθόνη και αποθηκεύουμε στο backend (ισχύει σε όλες τις συσκευές)
+    const acknowledgeDeclines = async (ids) => {
+      if (!ids || ids.length === 0) return
+      const idSet = new Set(ids)
+      const previous = courtBookings
+      setCourtBookings((cur) =>
+        cur.map((b) => ({
+          ...b,
+          confirmations: (b.confirmations || []).map((c) =>
+            idSet.has(c.id) ? { ...c, ownerAcknowledgedAt: new Date().toISOString() } : c
+          ),
+        }))
+      )
+      try {
+        await apiClient.post('/bookings/confirmations/acknowledge', { ids })
+      } catch {
+        setCourtBookings(previous)   //αν αποτύχει η αποθήκευση, η απουσία ξαναεμφανίζεται
+      }
     }
 
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο, αλλιως ελευθερο)
@@ -87,12 +120,17 @@ function DashboardPage() {
         return null
     }
 
-    //Φερνει τις ειδοποιησεις (και τον αριθμο των αδιαβαστων) και τις ξαναφερνει καθε 60'' ωστε να σκαει το pop up χωρις refresh
+    //Φέρνει ειδοποιήσεις, badge και popups με ένα request, και ξαναδοκιμάζει κάθε 60''
     useEffect(() => {
       const load = () =>
         apiClient
-          .get('/notifications')
-          .then((res) => setNotifications(res.data))
+          .get('/notifications/summary', { skipLoading: true })
+          .then(({ data }) => {
+            setNotifications(data.recent)
+            setUnreadCount(data.unreadCount)
+            //το αίτημα παρουσίας το χειρίζεται το AttendanceConfirmModal
+            setPopupNotifs(data.popups.filter((n) => n.type !== 'ATTENDANCE_CONFIRM_REQUEST'))
+          })
           .catch(() => {})
 
       load()
@@ -100,24 +138,13 @@ function DashboardPage() {
       return () => clearInterval(interval)
     }, [])
 
-    //Δειχνει modal με υπενθυμισεις και αλλαγες ωρας ματς (μια φορα ανα session)
+    //Δείχνει modal με υπενθυμίσεις και αλλαγές ώρας (μια φορά ανά session)
+    //Το φιλτράρισμα (αδιάβαστο, μελλοντικό ματς) γίνεται πια στο backend
     useEffect(() => {
-      if (notifications.length === 0) return
-
-      const POPUP_TYPES = ['BOOKING_REMINDER', 'BOOKING_RESCHEDULED']
-      const now = new Date()
-      const reminders = notifications.filter(
-        (n) =>
-          !n.isRead &&
-          n.booking &&
-          POPUP_TYPES.includes(n.type) &&
-          new Date(n.booking.startTime) > now
-      )
-
-      if (reminders.length === 0) return
+      if (popupNotifs.length === 0) return
 
       const shownIds = JSON.parse(sessionStorage.getItem('shownReminderIds') || '[]')
-      const newReminders = reminders.filter((n) => !shownIds.includes(n.id))
+      const newReminders = popupNotifs.filter((n) => !shownIds.includes(n.id))
 
       if (newReminders.length > 0) {
         setReminderNotifs(newReminders)
@@ -127,7 +154,7 @@ function DashboardPage() {
           JSON.stringify([...shownIds, ...newReminders.map((n) => n.id)])
         )
       }
-    }, [notifications])
+    }, [popupNotifs])
 
     //Μετακινει το carousel(φωτογραφιες) αριστερα δεξια(με λουπα φωτογραφιων)
     const scrollGallery = (direction) => {
@@ -213,22 +240,37 @@ function DashboardPage() {
     }, [])
 
 
+    //Κρατήσεις στα γήπεδα του OWNER: τις φέρνουμε όλες, και οι σημερινές υπολογίζονται από το useMemo
+    useEffect(() => {
+      if (user.role !== 'OWNER') return
+
+      const load = (silent = false) =>
+        apiClient
+          .get('/bookings/my-court-bookings', { skipLoading: silent })
+          .then((res) => setCourtBookings(res.data.filter((b) => b.status === 'CONFIRMED')))
+          .catch(() => {})
+
+      load()
+      const interval = setInterval(load, 120000)  // ανανέωση κάθε 2 λεπτά
+      return () => clearInterval(interval)
+    }, [])
+
     //Ενα avatar-κυκλο με ονομα+rating απο κατω (χρησιμοποιειται και στις δυο καρτες: επομενο ματς + κοντινο ανοιχτο)
     const renderMiniSlot = (player, key, isAnonymous = false) => {
       return (
         <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
           {isAnonymous ? (
-            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full bg-violet-500 flex items-center justify-center text-white text-sm sm:text-base font-semibold">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-16 lg:h-16 rounded-full bg-violet-500 flex items-center justify-center text-white text-sm sm:text-base font-semibold">
               ?
             </div>
           ) : player ? (
-            <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14" textSize="text-xs sm:text-sm" />
+            <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-10 h-10 sm:w-12 sm:h-12 lg:w-16 lg:h-16" textSize="text-xs sm:text-sm lg:text-base" />
           ) : (
-            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-16 lg:h-16 rounded-full border-2 border-dashed border-zinc-600 flex items-center justify-center text-zinc-500">
               <Plus size={14} />
             </div>
           )}
-          <span className="text-slate-300 text-[10px] sm:text-xs truncate max-w-[52px] sm:max-w-[64px] text-center">
+          <span className="text-slate-300 text-[10px] sm:text-xs lg:text-sm max-w-[52px] sm:max-w-[64px] lg:max-w-[80px] text-center">
             {isAnonymous ? (
               <span className="block">Guest</span>
             ) : player ? (
@@ -266,7 +308,7 @@ function DashboardPage() {
             const anonymousCount = fixedCapacity !== null ? remaining - emptyCount : 0
 
             return (
-                <div className="flex items-start gap-1.5 flex-wrap justify-center">
+                <div className="flex items-start gap-1.5 lg:gap-4 flex-wrap justify-center">
                     {allPlayers.map((p, i) => renderMiniSlot(p, p.id ?? i))}
                     {Array.from({ length: anonymousCount }).map((_, i) => renderMiniSlot(null, `a-${i}`, true))}
                     {Array.from({ length: emptyCount }).map((_, i) => renderMiniSlot(null, `e-${i}`))}
@@ -283,15 +325,16 @@ function DashboardPage() {
         const team2Empty = Math.max((totalSpots - ownTeamSize) - team2Players.length, 0)
 
         return (
-            <div className="flex items-start gap-1.5">
+            <div className="flex items-start gap-1.5 lg:gap-4">
                 {team1Players.map((p, i) => renderMiniSlot(p, p.id ?? `t1-${i}`))}
                 {Array.from({ length: team1Empty }).map((_, i) => renderMiniSlot(null, `t1e-${i}`))}
-                <div className="w-px h-14 sm:h-16 lg:h-18 bg-zinc-600 mx-2 flex-shrink-0" />
+                <div className="w-px h-14 sm:h-16 lg:h-20 bg-zinc-600 mx-2 flex-shrink-0" />
                 {team2Players.map((p, i) => renderMiniSlot(p, p.id ?? `t2-${i}`))}
                 {Array.from({ length: team2Empty }).map((_, i) => renderMiniSlot(null, `t2e-${i}`))}
             </div>
         )
     }
+
 
     //Μορφοποιηση ωρας σαν στο NotificationsPage (Σημερα/Χθες/πληρης ημερομηνια)
     const formatRelative = (iso) => {
@@ -324,6 +367,7 @@ function DashboardPage() {
             setNotifications((prev) =>
                 prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x))
             )
+            setUnreadCount((c) => Math.max(0, c - 1))
         }
         setNotifOpen(false)
         if (!n.booking) return
@@ -342,6 +386,7 @@ function DashboardPage() {
         e.stopPropagation()
         apiClient.patch('/notifications/read-all').catch(() => {})
         setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+        setUnreadCount(0)
     }
 
     
@@ -368,32 +413,10 @@ function DashboardPage() {
     //Δειχνουμε μονο τις 5 πιο πρόσφατες στο dropdown
     const recentNotifications = notifications.slice(0, 5)
 
-    //Αction card αντικατασταση απο κουμπια
-    const ActionCard = ({to, icon: Icon, label, subtitle}) => (
-      <Link 
-        to = {to}
-        className = "group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl px-4 py-2 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 sm:min-h-0"
-      >
-        <div className = "w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0">
-          <Icon size = {24} className = "sm:w-6 sm:h-6 md:w-7 md:h-7" />     
-        </div>
-        <div className = "flex flex-col items-center justify-center gap-1.5 flex-1 text-center">  
-          <span className = "text-white text-base sm:text-lg font-semibold"> {label} </span>
-          {/* Μικρός υπότιτλος-επεξήγηση κάτω από τον τίτλο*/}
-          {subtitle && (
-            <>
-              <span className = "w-40 h-px bg-brand-accent" />
-              <span className = "text-slate-400 text-[11px] sm:text-xs font-normal leading-snug"> {subtitle} </span>
-            </>
-          )}
-        </div>
-      </Link>
-    ) 
-
     const playerAction = [
-      {to: '/matches/open', icon: Users, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
-      {to: '/matches/request', icon: Swords, label:'Zήτησε Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
-      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο!'},
+      {to: '/matches/open', icon: Swords, label: 'Βρες Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
+      {to: '/matches/request', icon: Users, label:'Βρες Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
+      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο και παίξε!'},
       {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
     ]
 
@@ -401,7 +424,6 @@ function DashboardPage() {
       {to: '/bookings/new', icon: PhoneCall, label: 'Νέα Κράτηση'},
       {to: '/my-court-bookings', icon: Building2, label: 'Κρατήσεις στα γήπεδα μου'},
       {to: '/matches/register', icon: ClipboardList, label: 'Καταγραφή Ματς'},
-      {to: '/my-courts', icon: MapPin, label: 'Tα γήπεδά μου'},
       {to: '/my-leagues', icon: Trophy, label: 'Τα Πρωταθλήματά μου'},
     ]
 
@@ -419,14 +441,28 @@ function DashboardPage() {
     const hasNextMatch = !!nextMatch
     const hasStats = stats && (stats.wins + stats.losses) > 0
 
+    const actionsGrid = (
+      <div className={`grid gap-3 ${
+          user.role === 'OWNER'
+            ? 'mb-6 grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
+            : 'mb-10 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+      }`}>
+        {actions.map((a) => (
+          <ActionCard key={a.to} to={a.to} icon={a.icon} label={a.label} subtitle={a.subtitle} compact={user.role === 'OWNER'}/>
+        ))}
+      </div>
+    )
+
     return (
-      <div className="min-h-screen bg-brand-bg">
+      <div className="relative min-h-screen overflow-hidden">
+        <PageBackground />
+
         {/* Hero band μεφωτο γηπεδου */}
         <div 
           className="relative z-20 bg-cover bg-center"
           style={{backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55), rgba(10,10,10,0.98)), url(${HERO_IMAGE})`}}
         >
-          <div className="p-1 sm:p-8 pb-8 sm:pb-10 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
+          <div className="p-1 sm:p-8 sm:py-10 lg:py-16 pb-8 sm:pb-10 lg:pb-16 w-full flex flex-wrap md:flex-nowrap items-center gap-3">
 
             {/* Λογότυπο - αριστερή στήλη */}
             <div className="order-1 flex-1 md:flex-1 relative flex justify-start">
@@ -434,7 +470,7 @@ function DashboardPage() {
                   onClick={() => window.location.reload()}
                   className="cursor-pointer md:absolute md:left-0 md:top-1/2 md:-translate-y-1/2"
               >
-                <img src={logo} alt="Elev8 Padel Club" className="-ml-5 sm:ml-0 h-22 sm:h-14 md:h-25 lg:h-30 w-auto object-contain" />
+                <img src={logo} alt="Elev8 Padel Club" className="-ml-5 sm:-ml-2 lg:-ml-6 h-22 sm:h-14 md:h-25 lg:h-36 xl:h-40 w-auto object-contain" />
               </button>
             </div>
 
@@ -442,15 +478,18 @@ function DashboardPage() {
             <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4  pr-1.5 sm:pr-0">
               <div className = "relative" ref = {notifRef}>
                 <button
-                  onClick = {() => setNotifOpen((prev) => !prev)}
-                  className = "relative w-11 h-11 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  className="relative w-11 h-11 lg:w-14 lg:h-14 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
                 >
-                  <Bell size = {35} />
-                  {unreadCount > 0 && (
-                    <span className = "absolute -top-1 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-brand-bg">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
+                  {/* Wrapper με το μέγεθος του εικονιδίου, ώστε το badge να κολλάει πάνω στην καμπάνα */}
+                  <span className="relative inline-flex w-[35px] h-[35px] lg:w-11 lg:h-11">
+                    <Bell className="w-full h-full" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 lg:-top-1.5 lg:-right-1.5 bg-red-500 text-white text-[10px] lg:text-xs font-bold rounded-full min-w-[16px] h-4 lg:min-w-[20px] lg:h-5 px-1 flex items-center justify-center ring-2 ring-brand-bg">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </span>
                 </button>
 
                 {notifOpen && (
@@ -512,7 +551,7 @@ function DashboardPage() {
                   onClick = {() => setMenuOpen((prev) => !prev)} 
                   className = "cursor-pointer hover:opacity-80 transition-opacity"
                 >
-                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10" textSize="text-base" />
+                  <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10 lg:w-14 lg:h-14" textSize="text-base lg:text-xl" />
                 </button>
 
                 {menuOpen && (
@@ -548,6 +587,21 @@ function DashboardPage() {
                       </span>
                     </Link>
 
+                    {user.role === 'OWNER' && (
+                      <Link
+                        to = "/my-courts"
+                        onClick = {() => setMenuOpen(false)}
+                        className = "flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                      >
+                        <span className = "w-32 flex items-center gap-2">
+                          <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
+                            <MapPin size = {16} />
+                          </span>
+                          Τα Γήπεδά μου
+                        </span>
+                      </Link>
+                    )}
+
                     <button
                       onClick = {handleLogout}
                       className = "w-full flex items-center justify-center px-4 py-2 text-red-400 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
@@ -569,13 +623,13 @@ function DashboardPage() {
               <h1 className="text-2xl sm:text-3xl md:text-3xl lg:text-4xl font-bold text-white">
                 Καλώς ήρθες, {user.fullName} {/*<span className="text-brand-accent">({user.role})</span>*/}
               </h1>
-              <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
+              <p className="text-slate-300 text-xs sm:text-sm md:text-base lg:text-lg mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
             </div>
 
           </div>
         </div>  
             
-        <div className = "relative z-10 p-8 pt-6 max-w-[10000-px] mx-auto">
+        <div className={`relative z-10 p-4 sm:p-8 pt-6 mx-auto max-w-7xl ${user.role === 'OWNER' ? '2xl:max-w-[1800px]' : ''}`}>
           {user.role === 'PLAYER' && (
                 <div className = "grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 items-stretch">
                   {/*Το δικο μου επομενο ματς - με avatar οπως στο BookingDetailPage */}
@@ -689,14 +743,14 @@ function DashboardPage() {
                 </div>
               )}
 
-              {/*Quick actions ως καρτες με εικονιδιο*/}
-                <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mb-10 ${
-                  user.role === 'OWNER' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
-                }`}>
-                  {actions.map((a) => (
-                    <ActionCard key= {a.to} to={a.to} icon={a.icon} label={a.label} subtitle={a.subtitle} />
-                  ))}
-                </div>
+              {/* OWNER: κουμπιά πάνω από το Πρόγραμμα σήμερα */}
+              {user.role === 'OWNER' && actionsGrid}
+              {user.role === 'OWNER' && <TodaySchedule bookings={todayBookings} />}
+              {user.role === 'OWNER' && <PendingActions bookings={courtBookings} onAcknowledge={acknowledgeDeclines} />}
+
+              {/* PLAYER: κουμπιά κάτω από τις κάρτες (όπως πριν) */}
+              {user.role !== 'OWNER' && actionsGrid}
+
                 {/*Gallery με λωριδα απο φωτο του καλπμ*/}
                 <div>
                   <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγαταστάσεις μας</h2>
@@ -710,7 +764,7 @@ function DashboardPage() {
                           onClick = {() => setLightboxIndex(index)}
                           className="flex-shrink-0 w-[92%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
                         >
-                          <img src= {src} alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                          <img src= {src} loading="lazy" decoding="async" alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
                         </div>
                       ))}
                     </div>
@@ -776,6 +830,7 @@ function DashboardPage() {
                             reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
                           )
                         )
+                        setUnreadCount((c) => Math.max(0, c - reminderNotifs.length))
                         setShowReminderModal(false)
                       }}
                       className="w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"

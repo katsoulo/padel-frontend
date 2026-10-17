@@ -4,6 +4,7 @@ import { Plus, Clock, Users, Check, LogOut } from "lucide-react";
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -218,7 +219,8 @@ function OpenMatchesPage() {
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
 
     return (
-    <div className="min-h-screen bg-brand-bg">
+    <div className="relative min-h-screen overflow-hidden">
+        <PageBackground />
         {/* Hero img */}
         <PageHero
             title="Ανοιχτές θέσεις"
@@ -231,7 +233,7 @@ function OpenMatchesPage() {
             onBack={handleBack}
         />
 
-        <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative">
+        <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative z-10 ">
 
             {error && <p className="text-red-400 mb-4"> {error}</p>}
 

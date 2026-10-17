@@ -1,5 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useLayoutEffect  } from 'react';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
@@ -20,7 +20,6 @@ import OpenMatchesPage from './pages/OpenMatchesPage'
 import BookingDetailPage from './pages/BookingDetailPage';
 import MyLeaguesPage from './pages/MyLeaguesPage';
 import LeagueManagePage from "./pages/LeagueManagePage";
-
 import { LoadingProvider, useLoading } from './context/LoadingContext';
 import { attachLoadingInterceptors } from './api/client';
 import InfinityPageLoader from './components/InfinityPageLoader';
@@ -32,7 +31,7 @@ import AttendanceConfirmModal from './components/AttendanceConfirmModal';
 function AppRoutes() {
   const { isLoading, startRequest, endRequest } = useLoading();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     attachLoadingInterceptors(startRequest, endRequest);
   }, [startRequest, endRequest]);
 

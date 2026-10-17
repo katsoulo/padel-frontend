@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, Plus, Trophy, X, Users, CalendarDays, Trash2, ChevronRight } from "lucide-react";
 import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png";
+import PageBackground from "../components/PageBackground";
 
 //Hero band - ίδιο στυλ με το Dashboard
 const HERO_IMAGE =
@@ -90,7 +91,8 @@ function MyLeaguesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-brand-bg">
+    <div className="relative min-h-screen overflow-hidden ">
+      <PageBackground />
       {/* Hero band, ίδιο στυλ με το dashboard */}
       <div className="relative h-50 sm:h-72 md:h-80 w-full overflow-hidden">
         <img src={HERO_IMAGE} alt="" className="absolute inset-0 w-full h-full object-cover" />

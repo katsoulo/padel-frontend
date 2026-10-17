@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
 import {MapPin, Calendar, CalendarArrowDown, Clock, Users, Swords, Handshake, UserPlus, X, Search, CheckCircle2, AlertCircle, ChevronDown, Sparkles, ArrowRight} from "lucide-react";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 // Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
 const HERO_IMAGE =
@@ -185,7 +186,8 @@ function RequestMatchPage() {
     };
 
     return (
-        <div className="min-h-screen bg-brand-bg">
+        <div className="relative min-h-screen overflow-hidden">
+            <PageBackground />
             {/* Hero img */}
             <PageHero
                 title="Ζήτησε Ματς"
@@ -211,7 +213,7 @@ function RequestMatchPage() {
 
                 <form
                     onSubmit={handleSubmit}
-                    className="space-y-5 rounded-2xl border border-zinc-800 ring-1 ring-brand-accent/15 bg-brand-surface p-4 shadow-md shadow-black/20 sm:space-y-6 sm:p-6 md:p-8"
+                    className="space-y-5 rounded-2xl border border-zinc-800 ring-1 ring-brand-accent/15 bg-brand-surface p-4 shadow-md shadow-black/20 mt-4 sm:space-y-6 sm:p-6 md:p-8"
                 >
                     {/* Γήπεδο */}
                     <div>

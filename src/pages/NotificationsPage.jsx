@@ -4,9 +4,10 @@ import apiClient from "../api/client";
 import {
     CheckCheck, ChevronRight, ChevronLeft, Bell, UserPlus,
     Users, UserMinus, CalendarX2, CalendarCheck2, CalendarClock,
-    Trophy, BellOff, AlertCircle, CalendarDays
+    Trophy, BellOff, AlertCircle, CalendarDays,Trash2, X, CheckSquare
 } from "lucide-react";
 import PageHero from "../components/PageHero";
+import PageBackground from "../components/PageBackground";
 
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
@@ -73,7 +74,10 @@ function NotificationsPage() {
     const [error, setError] = useState('')
     const navigate = useNavigate()
     const [activeTab, setActiveTab] = useState('ALL') // 'ALL' ή ένα από τα GROUP_ORDER
-
+    const [selectMode, setSelectMode] = useState(false)   // λειτουργία επιλογής
+    const [selectedIds, setSelectedIds] = useState([])    // ids επιλεγμένων
+    const [deleting, setDeleting] = useState(false)
+    
     useEffect(() => {
         apiClient
             .get('/notifications')
@@ -118,6 +122,10 @@ function NotificationsPage() {
     }
 
     const handleClick = (n) => {
+        if (selectMode) {
+            toggleSelected(n.id)
+            return
+        }
         if (!n.isRead) {
             apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
             setNotifications((prev) =>
@@ -133,6 +141,53 @@ function NotificationsPage() {
             raw: n.booking,
         }
         navigate('/booking-detail', { state: { item } })
+    }
+
+    const exitSelectMode = () => {
+        setSelectMode(false)
+        setSelectedIds([])
+    }
+
+    const toggleSelected = (id) => {
+        setSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
+    }
+
+    // Επιλογή όλων όσων φαίνονται τώρα (σύμφωνα με το ενεργό tab)
+    const toggleSelectAllVisible = () => {
+        const visibleIds = filteredNotifications.map((n) => n.id)
+        const allSelected = visibleIds.every((id) => selectedIds.includes(id))
+        setSelectedIds(allSelected ? [] : visibleIds)
+    }
+
+    const handleDeleteSelected = async () => {
+        if (selectedIds.length === 0) return
+        if (!window.confirm(`Σίγουρα θέλεις να διαγράψεις ${selectedIds.length} ειδοποιήσεις;`)) return
+        setDeleting(true)
+        setError('')
+        try {
+            await apiClient.post('/notifications/delete', { ids: selectedIds })
+            setNotifications((prev) => prev.filter((n) => !selectedIds.includes(n.id)))
+            exitSelectMode()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά τη διαγραφή')
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    const handleDeleteAll = async () => {
+        if (!window.confirm('Σίγουρα θέλεις να διαγράψεις ΟΛΕΣ τις ειδοποιήσεις;')) return
+        setDeleting(true)
+        setError('')
+        try {
+            await apiClient.delete('/notifications/all')
+            setNotifications([])
+            exitSelectMode()
+        } catch (err) {
+            setError(err.response?.data?.message || 'Σφάλμα κατά τη διαγραφή')
+        } finally {
+            setDeleting(false)
+        }
     }
 
     // Μόνο τα groups που όντως έχουν έστω μία ειδοποίηση, με τη σειρά του GROUP_ORDER
@@ -152,13 +207,12 @@ function NotificationsPage() {
 
     const unreadCount = notifications.filter((n) => !n.isRead).length
 
-    if (loading) return <p className="text-slate-400 p-8">Φόρτωση...</p>
-
     // Χτίζουμε τη λίστα με ενδιάμεσα date headers, όποτε αλλάζει η ενότητα ημερομηνίας
     let lastDateSection = null
 
     return (
-        <div className="min-h-screen bg-brand-bg">
+        <div className="relative min-h-screen overflow-hidden">
+            <PageBackground />
             {/* Πάνω εικόνα (hero) με τίτλο σελίδας */}
             <PageHero
                 title="Ειδοποιήσεις"
@@ -192,6 +246,59 @@ function NotificationsPage() {
                             <CheckCheck size={16} />
                             Μαρκάρισε όλα ως διαβασμένα
                         </button>
+                    </div>
+                )}
+
+                {/* Μπάρα διαχείρισης: Επιλογή / Διαγραφή όλων, ή ενέργειες επιλογής */}
+                {notifications.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4 mt-4">
+                        {!selectMode ? (
+                            <>
+                                <button
+                                    onClick={() => setSelectMode(true)}
+                                    className="inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-brand-accent cursor-pointer transition-colors"
+                                >
+                                    <CheckSquare size={16} />
+                                    Επιλογή
+                                </button>
+                                <button
+                                    onClick={handleDeleteAll}
+                                    disabled={deleting}
+                                    className="inline-flex items-center gap-1.5 text-sm text-red-400 hover:text-red-300 cursor-pointer transition-colors disabled:opacity-50"
+                                >
+                                    <Trash2 size={16} />
+                                    Διαγραφή όλων
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    onClick={toggleSelectAllVisible}
+                                    className="text-sm text-slate-300 hover:text-brand-accent cursor-pointer transition-colors"
+                                >
+                                    {filteredNotifications.length > 0 && filteredNotifications.every((n) => selectedIds.includes(n.id))
+                                        ? 'Αποεπιλογή όλων'
+                                        : 'Επιλογή όλων'}
+                                </button>
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        onClick={handleDeleteSelected}
+                                        disabled={selectedIds.length === 0 || deleting}
+                                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-400 hover:text-red-300 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                        <Trash2 size={16} />
+                                        Διαγραφή ({selectedIds.length})
+                                    </button>
+                                    <button
+                                        onClick={exitSelectMode}
+                                        className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white cursor-pointer transition-colors"
+                                    >
+                                        <X size={16} />
+                                        Ακύρωση
+                                    </button>
+                                </div>
+                            </>
+                        )}
                     </div>
                 )}
 
@@ -263,12 +370,22 @@ function NotificationsPage() {
                                         onClick={() => handleClick(n)}
                                         className={`group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden transition-all ring-1 ring-white/5 ${
                                             isClickable ? 'cursor-pointer hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : ''
+                                        }${selectMode && selectedIds.includes(n.id) ? ' border-brand-accent/60 bg-zinc-800/80' : ''
                                         }`}
                                     >
                                         {/* Unread accent bar - πάντα brand accent, δεν διαφοροποιείται ανά τύπο */}
                                         <div className={`absolute left-0 top-0 bottom-0 w-1 ${n.isRead ? 'bg-transparent' : 'bg-brand-accent'}`} />
 
                                         <div className="p-4 sm:p-5 pl-5 sm:pl-6 flex items-start gap-4">
+                                            {selectMode && (
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedIds.includes(n.id)}
+                                                    onChange={() => toggleSelected(n.id)}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="mt-2.5 w-4 h-4 shrink-0 accent-[#a3e635] cursor-pointer"
+                                                />
+                                            )}
                                             {/* Ουδέτερο icon badge για όλους τους τύπους */}
                                             <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center border ${
                                                 meta.needsAttention
@@ -292,7 +409,7 @@ function NotificationsPage() {
                                                 </p>
                                                 <div className="flex justify-between items-center mt-2">
                                                     <p className="text-slate-500 text-xs">{formatRelative(n.createdAt)}</p>
-                                                    {isClickable && (
+                                                    {isClickable && !selectMode && (
                                                         <p className="text-brand-accent text-xs inline-flex items-center gap-0.5">
                                                             Δες λεπτομέρειες
                                                             <ChevronRight size={13} />

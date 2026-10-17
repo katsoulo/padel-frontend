@@ -7,16 +7,17 @@ function AttendanceConfirmModal() {
     const [pending, setPending] = useState(null) // { notificationId, booking }
 
     const checkPending = () => {
-        apiClient
-            .get('/notifications')
-            .then((res) => {
-                const req = res.data.find(
-                    (n) => n.type === 'ATTENDANCE_CONFIRM_REQUEST' && !n.isRead && n.booking
-                )
-                if (req) setPending({ notificationId: req.id, booking: req.booking })
-            })
-            .catch(() => {})
-    }
+    apiClient
+        .get('/notifications/summary', { skipLoading: true })
+        .then((res) => {
+            //τα popups περιέχουν ήδη μόνο αδιάβαστες, οπότε ψάχνουμε μόνο το αίτημα παρουσίας
+            const req = res.data.popups.find(
+                (n) => n.type === 'ATTENDANCE_CONFIRM_REQUEST' && n.booking
+            )
+            if (req) setPending({ notificationId: req.id, booking: req.booking })
+        })
+        .catch(() => {})
+}
 
     useEffect(() => {
         checkPending()

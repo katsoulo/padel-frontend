@@ -14,7 +14,8 @@ const DEFAULT_HERO_IMAGE =
 // - image:    προαιρετική φωτογραφία (αλλιώς η προεπιλεγμένη)
 // - onBack:   προαιρετική συνάρτηση για το "Πίσω" (π.χ. η handleBack του OpenMatchesPage)
 // - backTo:   προαιρετικό path για το "Πίσω" (π.χ. "/dashboard"). Αν δεν δοθεί ούτε onBack ούτε backTo, κάνει navigate(-1)
-function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onBack, backTo }) {
+// - compactTitle: αν είναι true, στο κινητό ο τίτλος γίνεται μικρότερος και μένει σε μία γραμμή (για μεγάλους τίτλους, ώστε το εικονίδιο να μένει δίπλα στο κείμενο)
+function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onBack, backTo, compactTitle = false }) {
     const navigate = useNavigate()
 
     const handleBack = () => {
@@ -50,7 +51,9 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
 
                 {/* Τίτλος (και προαιρετικά εικονίδιο + υπότιτλος) στο κέντρο */}
                 <div className="h-full flex-col flex items-center justify-center text-center mt-4 sm:mt-4 md:mt-6">
-                    <h1 className="flex items-center justify-center gap-2 sm:gap-3 text-xl sm:text-3xl md:text-4xl font-bold text-white drop-shadow-md px-4 leading-tight">
+                    <h1 className={`flex items-center justify-center gap-2 sm:gap-3 font-bold text-white drop-shadow-md px-4 leading-tight sm:text-3xl md:text-4xl ${
+                        compactTitle ? 'text-lg whitespace-nowrap sm:whitespace-normal' : 'text-xl'
+                    }`}>
                         {Icon && <Icon className="text-brand-accent shrink-0 w-6 h-6 md:w-10 md:h-10" />}
                         <span>{title}</span>
                     </h1>
