@@ -9,6 +9,7 @@ function RegisterPage() {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [role, setRole] = useState('PLAYER')
   const [error, setError] = useState('')
   const navigate = useNavigate()
@@ -16,6 +17,12 @@ function RegisterPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    
+    if (password !== confirmPassword) {
+      setError('Οι κωδικοί δεν ταιριάζουν')
+      return
+    }
+
     try {
       await apiClient.post('/auth/register', { fullName, email, phone, password, role })
       // Μετα απο επιτυχη εγγραφη μας παει στο login για συνδεση
@@ -157,6 +164,23 @@ function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field-input"
+              required
+              minLength={8}
+            />
+          </Field>
+
+          <Field 
+            label="Επιβεβαίωση κωδικού"
+            hint={confirmPassword && password !== confirmPassword ? 'Οι κωδικοί δεν ταιριάζουν' : undefined}
+          >
+            <input
+              type="password"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={`field-input ${
+                confirmPassword && password !== confirmPassword ? '!border-red-400/60' : ''
+              }`}
               required
               minLength={8}
             />

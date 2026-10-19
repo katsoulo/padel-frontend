@@ -13,7 +13,6 @@ export default defineConfig({
         enabled: true,
       },
       manifest: {
-
         name: 'Padel App',
         short_name: 'Padel',
         description: 'Κλείσε γήπεδα, βρες αντιπάλους, δες την κατάταξή σου',
@@ -36,4 +35,7 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    host: true,
+  },
 })

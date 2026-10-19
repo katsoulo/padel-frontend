@@ -19,7 +19,7 @@ const INFO = {
     },
 }
 
-function MatchTypeBadge({ isFriendly, className = "text-xs" }) {
+function MatchTypeBadge({ isFriendly, className = "text-xs", short = false }) {
     const [open, setOpen] = useState(false)
     const arrowRef = useRef(null)
     const info = isFriendly ? INFO.friendly : INFO.competitive
@@ -45,12 +45,12 @@ function MatchTypeBadge({ isFriendly, className = "text-xs" }) {
             <button
                 ref={refs.setReference}
                 type="button"
-                {...getReferenceProps({ onClick: (e) => e.stopPropagation() })}
+                {...getReferenceProps({ onClick: (e) => { e.preventDefault(); e.stopPropagation() } })}
                 className={`${className} font-semibold px-2 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer ${
                     isFriendly ? 'bg-zinc-700 text-slate-300' : 'bg-brand-accent/20 text-brand-accent'
                 }`}
             >
-                {isFriendly ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                {isFriendly ? 'Φιλικό' : (short ? 'Ανταγ.' : 'Ανταγωνιστικό')}
                 <Info size={12} />
             </button>
 
@@ -60,7 +60,7 @@ function MatchTypeBadge({ isFriendly, className = "text-xs" }) {
                     <div
                         ref={refs.setFloating}
                         style={{ ...floatingStyles, width: 240, maxWidth: "calc(100vw - 24px)" }}
-                        {...getFloatingProps({ onClick: (e) => e.stopPropagation() })}
+                        {...getFloatingProps({ onClick: (e) => { e.preventDefault(); e.stopPropagation() } })}
                         className="z-50 bg-brand-surface border border-zinc-700 ring-1 ring-brand-accent/20 rounded-lg shadow-lg shadow-black/40 px-4 py-3 text-center"
                     >
                         {/* Βελάκι που δείχνει το badge */}

@@ -5,6 +5,7 @@ import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import MatchTypeBadge from "../components/MatchTypeBadge";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -340,13 +341,7 @@ function OpenMatchesPage() {
                                     <h2 className="text-white text-xl sm:text-2xl font-semibold flex items-center gap-1.5">{req.court.name}</h2>
                                     {/* Το PADEL badge σε desktop μενει εδω, κατω απο τον τιτλο */}
                                     <div className="flex items-center gap-2 mt-1">
-                                        <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                                            req.isFriendlyMatchRequest
-                                                ? 'bg-zinc-700 text-slate-300'
-                                                : 'bg-brand-accent/20 text-brand-accent'
-                                        }`}>
-                                            {req.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
-                                        </span>
+                                        <MatchTypeBadge isFriendly={req.isFriendlyMatchRequest} className="text-xs" />
                                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-700 text-slate-300">
                                             {req.court.type}
                                         </span>
