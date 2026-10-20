@@ -12,6 +12,7 @@ import PageBackground from "../components/PageBackground";
 import TodaySchedule from "../components/TodaySchedule";
 import PendingActions from "../components/PendingActions";
 import MatchTypeBadge from "../components/MatchTypeBadge";
+import PlayModal from "../components/PlayModal";
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
@@ -28,25 +29,43 @@ const GALLERY_IMAGES = [
 ]
 
 //Αction card αντικατασταση απο κουμπια
-const ActionCard = ({to, icon: Icon, label, subtitle, compact}) => (
-  <Link 
-    to={to}
-    className={`group flex flex-row items-center justify-center gap-4 bg-brand-surface hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl px-4 py-2 sm:p-6 shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40 sm:min-h-0 min-w-0 ${compact ? 'md:p-3 md:gap-3' : ''}`}
-  >
-    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:bg-brand-accent group-hover:text-black transition-colors flex-shrink-0 ${compact ? 'md:w-11 md:h-11' : 'md:w-16 md:h-16'}`}>
-      <Icon size={24} className={compact ? 'sm:w-6 sm:h-6 md:w-5 md:h-5' : 'sm:w-6 sm:h-6 md:w-7 md:h-7'} />     
-    </div>
-    <div className="flex flex-col items-center justify-center gap-1.5 flex-1 min-w-0 text-center">  
-      <span className={`text-white font-semibold ${compact ? 'text-base sm:text-lg whitespace-nowrap md:whitespace-normal md:text-sm md:leading-tight xl:text-base' : 'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
-      {subtitle && (
-        <>
-          <span className="w-40 max-w-full h-px bg-brand-accent" />
-          <span className="text-slate-400 text-[11px] sm:text-xs lg:text-sm font-normal leading-snug"> {subtitle} </span>
-        </>
+const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}) => {
+  const Wrapper = to ? Link : 'button'
+  const wrapperProps = to ? { to } : { type: 'button', onClick }
+
+  const base = 'group relative overflow-hidden flex flex-row items-center justify-center gap-4 rounded-xl px-4 py-2 sm:p-6 transition-all duration-200 hover:-translate-y-1 sm:min-h-0 min-w-0 w-full cursor-pointer'
+  const look = primary
+    ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black border border-lime-300/40 shadow-lg shadow-brand-accent/25 hover:shadow-xl hover:shadow-brand-accent/40'
+    : 'bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40'
+  return (
+    <Wrapper
+      {...wrapperProps}
+      className={`${base} ${look} ${compact ? 'md:p-3 md:gap-3' : ''}`}
+    >
+      {primary && (
+        <span className="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-white/30 blur-sm animate-shine" />
       )}
-    </div>
-  </Link>
-)
+
+      <div className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-colors flex-shrink-0 ${
+        primary
+          ? 'bg-black/15 text-black group-hover:bg-black group-hover:text-brand-accent'
+          : 'bg-brand-accent/10 text-brand-accent group-hover:bg-brand-accent group-hover:text-black'
+      } ${compact ? 'md:w-11 md:h-11' : 'md:w-16 md:h-16'}`}>
+        <Icon size={24} className={compact ? 'sm:w-6 sm:h-6 md:w-5 md:h-5' : 'sm:w-6 sm:h-6 md:w-7 md:h-7'} />
+      </div>
+
+      <div className="relative flex flex-col items-center justify-center gap-1.5 flex-1 min-w-0 text-center">
+        <span className={`${primary ? 'text-black font-bold' : 'text-white font-semibold'} ${compact ? 'text-base sm:text-lg whitespace-nowrap md:whitespace-normal md:text-sm md:leading-tight xl:text-base' : 'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
+        {subtitle && (
+          <>
+            <span className={`w-40 max-w-full h-px ${primary ? 'bg-black/30' : 'bg-brand-accent'}`} />
+            <span className={`${primary ? 'text-black/70' : 'text-slate-400'} text-[11px] sm:text-xs lg:text-sm font-normal leading-snug`}> {subtitle} </span>
+          </>
+        )}
+      </div>
+    </Wrapper>
+  )
+}
 
 //Φιλική ημερομηνία: "Σήμερα · 19:00", "Αύριο · 19:00" ή "Παρ 30 Οκτ · 20:30"
 const formatMatchDate = (iso) => {
@@ -79,6 +98,7 @@ function DashboardPage() {
     const [showReminderModal, setShowReminderModal] = useState(false)
     const [reminderNotifs, setReminderNotifs] = useState([])
     const [shareCopied, setShareCopied] = useState(false)
+    const [playOpen, setPlayOpen] = useState(false)
 
     const [unreadCount, setUnreadCount] = useState(0)   //το badge έρχεται πια από το backend
     const [popupNotifs, setPopupNotifs] = useState([])  //ειδοποιήσεις για το modal υπενθυμίσεων
@@ -499,9 +519,7 @@ function DashboardPage() {
     const recentNotifications = notifications.slice(0, 5)
 
     const playerAction = [
-      {to: '/courts', icon: MapPin, label: 'Κράτηση Γηπέδου', subtitle: 'Κλείσε ολόκληρο γήπεδο και παίξε!'},
-      {to: '/matches/open', icon: Swords, label: 'Μπες σε Ματς', subtitle: 'Δες ματς με κενές θέσεις και μπες!'},
-      {to: '/matches/request', icon: Users, label:'Ζήτα Παίκτες', subtitle: 'Σου λείπουν παίκτες; Βρες τους εδώ!'},
+      {onClick: () => setPlayOpen(true), icon: Swords, label: 'Παίξε Τώρα', subtitle: 'Κλείσε γήπεδο, βρες ματς ή παίκτες!', primary: true},
       {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
     ]
 
@@ -522,18 +540,28 @@ function DashboardPage() {
         setLightboxIndex((prev) => (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length)
     }
 
-    //Για να κρυβουμε τις καρτες επομενο ματς και στατιστικων οταν δεν υπαρχουν
+    //Για να κρυβουμε τις καρτες επομενο ματς, ανοιχτα ματς και στατιστικων οταν δεν υπαρχουν
     const hasNextMatch = !!nextMatch
     const hasStats = stats && (stats.wins + stats.losses) > 0
+    const hasOpenMatches = nextOpenMatches.length > 0
 
     const actionsGrid = (
       <div className={`grid gap-3 ${
           user.role === 'OWNER'
             ? 'mb-6 grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
-            : 'mb-10 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+            : 'mb-10 grid-cols-1 sm:grid-cols-2'
       }`}>
         {actions.map((a) => (
-          <ActionCard key={a.to} to={a.to} icon={a.icon} label={a.label} subtitle={a.subtitle} compact={user.role === 'OWNER'}/>
+          <ActionCard
+            key={a.label}
+            to={a.to}
+            onClick={a.onClick}
+            icon={a.icon}
+            label={a.label}
+            subtitle={a.subtitle}
+            compact={user.role === 'OWNER'}
+            primary={a.primary}
+          />
         ))}
       </div>
     )
@@ -720,7 +748,7 @@ function DashboardPage() {
                   {/*Το δικο μου επομενο ματς - με avatar οπως στο BookingDetailPage */}
                   <div 
                     onClick={openNextMatch}
-                    className={`bg-brand-surface border border-zinc-800 rounded-xl p-4 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${hasNextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : 'hidden md:block'}`}
+                    className={`bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 rounded-xl p-4 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${hasNextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : 'hidden md:block'}`}
                   >
 
                     {nextMatch ? (() => {
@@ -731,15 +759,15 @@ function DashboardPage() {
 
                       return (
                           <div className="relative">
-                              <div className="absolute top-0 left-0 w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center">
-                                  <AlarmClockCheck size={20} />
+                              <div className="absolute top-0 left-0 w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center">
+                                <AlarmClockCheck size={20} />
                               </div>
 
                               {/* Share πάνω δεξιά */}
                               <button
                                 onClick={handleShareNextMatch}
                                 aria-label="Μοίρασε"
-                                className="absolute top-0 right-0 w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent hover:bg-brand-accent hover:text-black flex items-center justify-center transition-colors cursor-pointer"
+                                className="absolute top-0 right-0 w-10 h-10 rounded-lg border border-brand-accent/40 bg-brand-accent/10 text-brand-accent hover:bg-brand-accent hover:text-black flex items-center justify-center transition-colors cursor-pointer"
                               >
                                 {shareCopied ? <CheckCheck size={18} /> : <Share2 size={18} />}
                               </button>
@@ -756,7 +784,7 @@ function DashboardPage() {
                       )
                     })() : (
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center flex-shrink-0">
+                            <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center flex-shrink-0">
                                 <AlarmClockCheck size={20} />
                             </div>
                             <p className="text-slate-400 text-sm">Δεν έχεις προγραμματισμένο ματς</p>
@@ -765,8 +793,7 @@ function DashboardPage() {
                   </div>
 
                   {/*Τα 4 πιο κοντινά ανοιχτά αιτήματα - carousel με τελίτσες */}
-                  <div className="relative bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40">
-                  {nextOpenMatches.length > 0 ? (
+                  <div className={`relative bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasOpenMatches ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}>                  {nextOpenMatches.length > 0 ? (
                       <>
                         <div
                           ref={openCarouselRef}
@@ -779,21 +806,30 @@ function DashboardPage() {
                               to={`/matches/open?highlight=${m.id}`}
                               className="min-w-full snap-center block relative"
                             >
-                              <div className="absolute top-0 left-0 w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center">
+                              <div className="absolute top-0 left-0 w-10 h-10 rounded-lg bg-white/10 text-white text-brand-accent flex items-center justify-center">
                                 <UserPlus size={20} />
                               </div>
 
-                              {/* Φιλικό / Ανταγωνιστικό με το "i" πάνω δεξιά */}
+                              {/* Badge πάνω δεξιά: κινητό + μεγάλες οθόνες (όχι σε md, όπου η κάρτα είναι στενή) */}
                               <div
-                                className="absolute top-0 right-0 h-10 flex items-center z-10"
+                                className="absolute top-0 right-0 h-10 flex items-center z-10 md:hidden lg:flex"
                                 onClick={(e) => { e.preventDefault(); e.stopPropagation() }}
                               >
                                 <MatchTypeBadge isFriendly={m.isFriendlyMatchRequest} short={true} className="text-[10px] sm:text-xs" />
                               </div>
 
                               <div className="text-center">
-                                <p className="text-brand-accent text-xs sm:text-sm uppercase tracking-wide">Kανε JOIN  και Παιξε!</p>
+                                <p className="text-brand-accent text-xs sm:text-sm uppercase tracking-wide">Kανε JOIN και Παιξε!</p>
                                 <p className="text-white text-sm sm:text-base lg:text-lg font-semibold truncate">{formatMatchDate(m.requestedTime)}</p>
+
+                                {/* Badge μέσα στη ροή: μόνο σε md (768–1023px) */}
+                                <div
+                                  className="hidden md:flex lg:hidden justify-center mt-1"
+                                  onClick={(e) => { e.preventDefault(); e.stopPropagation() }}
+                                >
+                                  <MatchTypeBadge isFriendly={m.isFriendlyMatchRequest} short={true} className="text-[10px]" />
+                                </div>
+
                                 <p className="text-slate-400 text-xs sm:text-sm mb-2">{m.court?.name}</p>
                                 <div className="flex justify-center">
                                   {renderAvatarsRow(m, m.creator, m.court?.type)}
@@ -839,8 +875,8 @@ function DashboardPage() {
                         )}
                       </>
                     ) : (
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center flex-shrink-0">
+                      <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                        <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center">
                           <UserPlus size={20} />
                         </div>
                         <p className="text-slate-400 text-sm">Δεν υπάρχουν ανοιχτά αιτήματα αυτή τη στιγμή</p>
@@ -851,10 +887,10 @@ function DashboardPage() {
                   {/* Μini στατιστικα*/}
                   <Link
                     to = "/profile"
-                    className = {`bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasStats ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
+                    className = {`bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasStats ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
                   >
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="w-10 h-10 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center flex-shrink-0">
+                      <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center flex-shrink-0">
                         <ChartSpline size={20} />
                       </div>
                         <p className="flex-1 text-white text-sm sm:text-base lg:text-lg font-bold uppercase tracking-wide text-center truncate">
@@ -923,6 +959,10 @@ function DashboardPage() {
                     </button>                    
                   </div>
                 </div>
+
+                {playOpen && (
+                  <PlayModal onClose={() => setPlayOpen(false)} openCount={nextOpenMatches.length} />
+                )}
             
                 {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
                 {showReminderModal && (
