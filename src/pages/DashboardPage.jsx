@@ -258,7 +258,7 @@ function DashboardPage() {
 
       const observer = new IntersectionObserver(
         ([entry]) => setPlayCardVisible(entry.isIntersecting),
-        { threshold: 0 }   //θεωρείται ορατή όταν φαίνεται το 20% της
+        { threshold: 0.1 }   //θεωρείται ορατή όταν φαίνεται το 20% της
       )
       observer.observe(el)
       return () => observer.disconnect()   //καθαρισμός όταν φεύγει η σελίδα
