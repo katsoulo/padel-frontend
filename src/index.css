@@ -64,3 +64,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   60%, 100% { transform: translateX(450%) skewX(-20deg); }
 }
 .animate-shine { animation: shine 3.5s ease-in-out infinite; }
+
+@keyframes highlight-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(163, 230, 53, 0.45); }
+  50%      { box-shadow: 0 0 0 8px rgba(163, 230, 53, 0); }
+}
+
+@keyframes card-enter {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-card-enter {
+  animation: card-enter 0.7s ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-enter { animation: none; }
+}
+.animate-highlight { animation: highlight-ring 1.6s ease-out infinite; }

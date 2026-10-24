@@ -13,6 +13,8 @@ import TodaySchedule from "../components/TodaySchedule";
 import PendingActions from "../components/PendingActions";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import PlayModal from "../components/PlayModal";
+import Card, {GLOW} from "../components/Card";
+
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
@@ -36,7 +38,7 @@ const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}
   const base = 'group relative overflow-hidden flex flex-row items-center justify-center gap-4 rounded-xl px-4 py-2 sm:p-6 transition-all duration-200 hover:-translate-y-1 sm:min-h-0 min-w-0 w-full cursor-pointer'
   const look = primary
     ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black border border-lime-300/40 shadow-lg shadow-brand-accent/25 hover:shadow-xl hover:shadow-brand-accent/40'
-    : 'bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40'
+    : `${GLOW} hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40`
   return (
     <Wrapper
       {...wrapperProps}
@@ -109,6 +111,10 @@ function DashboardPage() {
     const [nextOpenMatches, setNextOpenMatches] = useState([])
     const openCarouselRef = useRef(null)
     const [openIndex, setOpenIndex] = useState(0)
+
+    //Ref στην κανονική κάρτα "Παίξε Τώρα" και flag αν φαίνεται στην οθόνη
+    const playCardRef = useRef(null)
+    const [playCardVisible, setPlayCardVisible] = useState(true)
 
 
     //Οι σημερινές κρατήσεις υπολογίζονται από τις παραπάνω (για το Πρόγραμμα σήμερα)
@@ -244,6 +250,19 @@ function DashboardPage() {
       document.addEventListener('keydown', handleKeyDown)
       return () => document.removeEventListener('keydown', handleKeyDown)
     },[lightboxIndex])
+
+    //Παρακολουθεί αν η κανονική κάρτα "Παίξε Τώρα" φαίνεται στην οθόνη (για το floating κουμπί στο κινητό)
+    useEffect(() => {
+      const el = playCardRef.current
+      if (!el) return   //για OWNER δεν υπάρχει primary κάρτα, άρα δεν κάνουμε τίποτα
+
+      const observer = new IntersectionObserver(
+        ([entry]) => setPlayCardVisible(entry.isIntersecting),
+        { threshold: 0 }   //θεωρείται ορατή όταν φαίνεται το 20% της
+      )
+      observer.observe(el)
+      return () => observer.disconnect()   //καθαρισμός όταν φεύγει η σελίδα
+    }, [])
 
     //Φερνει το επόμενο ματς το πιο οντινο ατς μςς ανοιχτη θεση και τα στατιστικα του παικτη(μονο για ρολο PLAYER)
     useEffect(() => {
@@ -552,16 +571,18 @@ function DashboardPage() {
             : 'mb-10 grid-cols-1 sm:grid-cols-2'
       }`}>
         {actions.map((a) => (
-          <ActionCard
-            key={a.label}
-            to={a.to}
-            onClick={a.onClick}
-            icon={a.icon}
-            label={a.label}
-            subtitle={a.subtitle}
-            compact={user.role === 'OWNER'}
-            primary={a.primary}
-          />
+          //Το ref μπαίνει μόνο στην primary κάρτα (Παίξε Τώρα). Το key πήγε από το ActionCard στο div
+          <div key={a.label} ref={a.primary ? playCardRef : null}>
+            <ActionCard
+              to={a.to}
+              onClick={a.onClick}
+              icon={a.icon}
+              label={a.label}
+              subtitle={a.subtitle}
+              compact={user.role === 'OWNER'}
+              primary={a.primary}
+            />
+          </div>
         ))}
       </div>
     )
@@ -742,14 +763,15 @@ function DashboardPage() {
           </div>
         </div>  
             
-        <div className={`relative z-10 p-4 sm:p-8 pt-6 mx-auto max-w-7xl ${user.role === 'OWNER' ? '2xl:max-w-[1800px]' : ''}`}>
+        <div className={`relative z-10 p-4 sm:p-8 pt-6 pb-24 sm:pb-24 md:pb-8 mx-auto max-w-7xl ${user.role === 'OWNER' ? '2xl:max-w-[1800px]' : ''}`}>
           {user.role === 'PLAYER' && (
                 <div className = "grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 items-stretch">
                   {/*Το δικο μου επομενο ματς - με avatar οπως στο BookingDetailPage */}
-                  <div 
-                    onClick={openNextMatch}
-                    className={`bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 rounded-xl p-4 shadow-md shadow-black/20 ring-1 ring-brand-accent/20 ${hasNextMatch ? 'hover:border-brand-accent/60 cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40' : 'hidden md:block'}`}
-                  >
+                  <Card
+                      onClick={openNextMatch}
+                      hover={hasNextMatch}
+                      className={`p-4 ${hasNextMatch ? 'cursor-pointer' : 'hidden md:block'}`}
+                    >
 
                     {nextMatch ? (() => {
                       const raw = nextMatch.raw
@@ -790,10 +812,14 @@ function DashboardPage() {
                             <p className="text-slate-400 text-sm">Δεν έχεις προγραμματισμένο ματς</p>
                         </div>
                     )}
-                  </div>
+                  </Card>
 
                   {/*Τα 4 πιο κοντινά ανοιχτά αιτήματα - carousel με τελίτσες */}
-                  <div className={`relative bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasOpenMatches ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}>                  {nextOpenMatches.length > 0 ? (
+                    <Card
+                        hover={hasOpenMatches}
+                        className={`relative p-4 flex-col ${hasOpenMatches ? 'flex' : 'hidden md:flex'}`}
+                      >
+                        {nextOpenMatches.length > 0 ? (
                       <>
                         <div
                           ref={openCarouselRef}
@@ -882,12 +908,13 @@ function DashboardPage() {
                         <p className="text-slate-400 text-sm">Δεν υπάρχουν ανοιχτά αιτήματα αυτή τη στιγμή</p>
                       </div>
                     )}
-                  </div>
+                  </Card>
 
                   {/* Μini στατιστικα*/}
-                  <Link
-                    to = "/profile"
-                    className = {`bg-brand-surface bg-[radial-gradient(ellipse_at_top_left,rgba(163,230,53,0.10),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(163,230,53,0.06),transparent_55%)] border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 rounded-xl p-4 shadow-md shadow-black/20 ${hasStats ? 'flex' : 'hidden md:flex'} flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
+                  <Card
+                    as={Link}
+                    to="/profile"
+                    className={`p-4 flex-col ${hasStats ? 'flex' : 'hidden md:flex'}`}
                   >
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center flex-shrink-0">
@@ -915,7 +942,7 @@ function DashboardPage() {
                         <span className = "text-slate-500 text-[10px] sm:text-xs lg:text-sm uppercase">Win Rate</span>
                       </div>
                     </div>
-                  </Link>
+                  </Card>
                 </div>
               )}
 
@@ -940,7 +967,7 @@ function DashboardPage() {
                           onClick = {() => setLightboxIndex(index)}
                           className="flex-shrink-0 w-[92%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
                         >
-                          <img src= {src} loading="lazy" decoding="async" alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                          <img src= {src} loading="lazy" decoding="async" alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-150" />
                         </div>
                       ))}
                     </div>
@@ -959,6 +986,26 @@ function DashboardPage() {
                     </button>                    
                   </div>
                 </div>
+
+                {/* Floating "Παίξε Τώρα": μόνο κινητό (md:hidden), εμφανίζεται όταν η κανονική κάρτα δεν φαίνεται */}
+                {user.role === 'PLAYER' && (
+                  <div
+                    className={`md:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-2rem)] max-w-sm transition-all duration-300 ${
+                      playCardVisible
+                        ? 'opacity-0 translate-y-6 pointer-events-none'   //κρυμμένο και μη-πατήσιμο όταν φαίνεται η κανονική κάρτα
+                        : 'opacity-100 translate-y-0'                      //εμφανίζεται με animation από κάτω
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPlayOpen(true)}   //ανοίγει το ίδιο PlayModal με την κανονική κάρτα
+                      className="w-full flex items-center justify-center gap-3 rounded-full px-6 py-3 bg-gradient-to-br from-brand-accent to-lime-500 text-black font-bold border border-lime-300/40 shadow-md shadow-brand-accent/40 cursor-pointer"
+                    >
+                      <Swords size={22} />
+                      Παίξε Τώρα
+                    </button>
+                  </div>
+                )}
 
                 {playOpen && (
                   <PlayModal onClose={() => setPlayOpen(false)} openCount={nextOpenMatches.length} />

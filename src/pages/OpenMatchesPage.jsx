@@ -6,6 +6,7 @@ import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
 import MatchTypeBadge from "../components/MatchTypeBadge";
+import Card from "../components/Card";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -52,9 +53,12 @@ function OpenMatchesPage() {
             }
         }, 100)
 
+        // Το pulse σταματάει μόνο του μετά από λίγα δευτερόλεπτα
+        const pulseTimeout = setTimeout(() => setHighlightActive(false), 5000)
+
         return () => {
             clearTimeout(scrollTimeout)
-            //clearTimeout(pulseTimeout)
+            clearTimeout(pulseTimeout)
         }
     }, [loading, highlightId])
 
@@ -98,9 +102,13 @@ function OpenMatchesPage() {
     }
 
     const formatDateTime = (iso) => {
-        return new Date(iso).toLocaleString('el-GR', {
+        const date = new Date(iso)
+        const sameYear = date.getFullYear() === new Date().getFullYear()
+
+        return date.toLocaleString('el-GR', {
             weekday: 'long',
-            day: '2-digit', month: '2-digit', year: 'numeric',
+            day: '2-digit', month: '2-digit',
+            ...(sameYear ? {} : { year: 'numeric' }),
             hour: '2-digit', minute: '2-digit', hour12: false,
         })
     }
@@ -129,6 +137,23 @@ function OpenMatchesPage() {
         if (isTommorow) return `Αύριο, ${time}`
 
         return formatDateTime(iso)
+    }
+
+    // Σύντομη μορφή για κινητά: "Παρ 30/10, 20:30"
+    const formatRelativeShort = (iso) => {
+        const date = new Date(iso)
+        const now = new Date()
+
+        const tomorrow = new Date(now)
+        tomorrow.setDate(now.getDate() + 1)
+
+        const time = date.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+        if (date.toDateString() === now.toDateString()) return `Σήμερα, ${time}`
+        if (date.toDateString() === tomorrow.toDateString()) return `Αύριο, ${time}`
+
+        const day = date.toLocaleDateString('el-GR', { weekday: 'short', day: '2-digit', month: '2-digit' })
+        return `${day}, ${time}`
     }
 
     //Παιρνει τα αρχικα απο το ονομα για τα avatar οταν δεν υπαρχει φωτο
@@ -210,7 +235,7 @@ function OpenMatchesPage() {
                         {player.rating !== undefined && <span className="block text-slate-400">({player.rating})</span>}
                     </>
                 ) : (
-                    <span className="text-slate-500">Ελεύθερη</span>
+                    <span className="text-slate-400">Ελεύθερη</span>
                 )}
             </span>
         </div>
@@ -239,7 +264,7 @@ function OpenMatchesPage() {
             {error && <p className="text-red-400 mb-4"> {error}</p>}
 
             <div className="space-y-4">
-                {requests.map((req) => {
+                {requests.map((req, index) => {
                     const isHighlighted = highlightId && Number(highlightId) === req.id && highlightActive
                     // Συνολικες θεσεις = δημιουργος + οσοι χρειάζονται
                     const totalSpots = req.playersNeeded + 1
@@ -250,7 +275,15 @@ function OpenMatchesPage() {
                     const alreadyJoined = req.participants.some((p) => p.user?.id === user.id)
                     const canJoin = !isCreator && !alreadyJoined && spotsLeft > 0
                     const isAlmostFull = spotsLeft > 0 && spotsLeft <= 1
-                    const fillPercent = Math.min(100, Math.round((filledSpots / totalSpots) * 100))
+                    const accentColor =
+                        spotsLeft === 0 ? 'bg-emerald-500'
+                        : isAlmostFull ? 'bg-yellow-500'
+                        : 'bg-brand-accent'
+
+                    const accentText =
+                        spotsLeft === 0 ? 'text-emerald-400'
+                        : isAlmostFull ? 'text-yellow-400'
+                        : 'text-brand-accent'
 
                     // Ομαδοποιηση με βαση το αποθηκευμενο team
                     const ownTeamSize = req.isFriendlyMatchRequest ? null : getOwnTeamSize(req.court.type)
@@ -297,22 +330,23 @@ function OpenMatchesPage() {
                         const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 
                         slotsSection = (
-                            <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-16 flex-wrap justify-center mb-4">
+                            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-16 flex-wrap justify-center mb-4">
                                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                     <span className="text-slate-400 text-sm font-semibold">Ομάδα Α</span>
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex items-start gap-4">
                                         {team1Players.map((p, i) => renderSlot(p, p.id ?? `t1-${i}`, false, 1, req.id))}
                                         {Array.from({ length: team1Empty }).map((_, i) =>
                                             renderSlot(null, `t1-empty-${i}`, canJoin, 1, req.id)
                                         )}
                                     </div>
                                 </div>
-
-                                <div className="w-2/3 sm:w-px h-px sm:h-25 bg-zinc-600 flex-shrink-0" />
+                                
+                                {/* Διαχωριστικη γραμμη αναμεσα σε ομαδες*/}
+                                <div className="w-2/3 sm:w-px h-px sm:h-29 sm:mt-4 flex-shrink-0 bg-gradient-to-r sm:bg-gradient-to-b from-transparent via-white/55 to-transparent " />
 
                                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                     <span className="text-slate-400 text-sm font-semibold">Ομάδα Β</span>
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex items-start gap-4">
                                         {team2Players.map((p, i) => renderSlot(p, p.id ?? `t2-${i}`, false, 2, req.id))}
                                         {Array.from({ length: team2Empty }).map((_, i) =>
                                             renderSlot(null, `t2-empty-${i}`, canJoin, 2, req.id)
@@ -326,68 +360,79 @@ function OpenMatchesPage() {
                     return (
                         <div
                             key={req.id}
-                            id={`match-${req.id}`}
-                            onClick={isHighlighted ? () => setHighlightActive(false) : undefined}
-                            className={
-                                `bg-brand-surface border ${
-                                    isHighlighted ? 'border-brand-accent animate-pulse' : 'border-zinc-800'
-                                } hover:border-brand-accent/60 ring-1 ${
-                                    isHighlighted ? 'ring-2 ring-brand-accent' : isAlmostFull ? 'ring-brand-accent/60' : 'ring-brand-accent/10'
-                                } rounded-xl p-4 sm:p-5 shadow-md shadow-black/20 transition-all duration-200 
-                                hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40`}
+                            className="animate-card-enter"
+                            style={{ animationDelay: `${Math.min(index, 6) * 80}ms` }}
                         >
-                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-4">
-                                <div>
-                                    <h2 className="text-white text-xl sm:text-2xl font-semibold flex items-center gap-1.5">{req.court.name}</h2>
-                                    {/* Το PADEL badge σε desktop μενει εδω, κατω απο τον τιτλο */}
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <MatchTypeBadge isFriendly={req.isFriendlyMatchRequest} className="text-xs" />
-                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-700 text-slate-300">
-                                            {req.court.type}
-                                        </span>
+                            <Card
+                                
+                                id={`match-${req.id}`}
+                                flat
+                                accent={accentColor}
+                                highlighted={!!isHighlighted}
+                                onClick={isHighlighted ? () => setHighlightActive(false) : undefined}
+                                className="p-4 sm:p-5"
+                            >
+                                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-4">
+                                    <div>
+                                        <h2 className="text-slate-200 text-base font-normal sm:text-white sm:text-2xl sm:font-semibold flex items-center gap-1.5">
+                                            {req.court.name}
+                                        </h2>
+                                        {/* Το PADEL badge σε desktop μενει εδω, κατω απο τον τιτλο */}
+                                        <div className="flex items-center gap-2 mt-1">
+                                            <MatchTypeBadge isFriendly={req.isFriendlyMatchRequest} className="text-xs" />
+                                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-700 text-slate-300">
+                                                {req.court.type}
+                                            </span>
+                                        </div>
                                     </div>
-                                </div>
 
-                                <p className="text-slate-200 text-sm sm:text-base flex items-center gap-1">
-                                    <Clock size={16} className="inline-block relative" />
-                                    {formatRelative(req.requestedTime)} - {getEndTime(req.requestedTime, req.durationMinutes)}
-                                </p>
-
-                                <span className="font-bold text-sm whitespace-nowrap flex items-center gap-1.5 text-brand-accent">
-                                    <Users size={16} />
-                                    {spotsLeft > 0 ? `Χρειάζονται ${spotsLeft} ακόμα` : 'Γεμάτο'}
-                                </span>
-                            </div>
-
-                            {/* Λεπτη μπαρα πληροτητας θεσεων */}
-                            <div className="w-full h-0.5 bg-zinc-700 rounded-full overflow-hidden mb-5">
-                                <div
-                                    className={`h-full rounded-full transition-all ${spotsLeft === 0 ? 'bg-emerald-500' : 'bg-brand-accent'}`}
-                                    style={{ width: `${fillPercent}%` }}
-                                />
-                            </div>
-
-                            {slotsSection}
-
-                            {isCreator && (
-                                <p className="text-slate-500 text-sm mb-2">Το δικό σου αίτημα</p>
-                            )}
-
-                            {alreadyJoined && !isCreator && (
-                                <div className="flex items-center justify-between">
-                                    <p className="text-brand-accent text-sm mb-2 flex items-center gap-1.5">
-                                        <Check size={16} />
-                                        Εχεις ηδη μπει
+                                    <p className="order-first sm:order-none text-white text-lg font-semibold sm:text-xl sm:font-semibold sm:text-white flex items-center gap-1.5">
+                                        <Clock size={16} className="flex-shrink-0 sm:w-5 sm:h-5" />
+                                        <span className="sm:hidden">
+                                            {formatRelativeShort(req.requestedTime)} - {getEndTime(req.requestedTime, req.durationMinutes)}
+                                        </span>
+                                        <span className="hidden sm:inline">
+                                            {formatRelative(req.requestedTime)} - {getEndTime(req.requestedTime, req.durationMinutes)}
+                                        </span>
                                     </p>
-                                    <button
-                                        onClick={() => handleLeave(req.id)}
-                                        className="text-red-400 hover:text-red-300 text-sm font-semibold cursor-pointer flex items-center gap-1"
-                                    >
-                                        <LogOut size={14} />
-                                        Αποχώρηση
-                                    </button>
+
+                                    <span className={`font-bold text-sm whitespace-nowrap flex items-center gap-1.5 ${accentText}`}>
+                                        <Users size={16} />
+                                        {spotsLeft > 0 ? `Χρειάζονται ${spotsLeft} ακόμα` : 'Γεμάτο'}
+                                    </span>
                                 </div>
-                            )}
+
+                                {/* Διαχωριστική γραμμή με το χρώμα της κατάστασης */}
+                                <div className={`w-full h-0.5 rounded-full mb-5 ${accentColor}`} />
+
+                                {slotsSection}
+    
+                                {canJoin && (
+                                    <p className="text-center text-slate-500 text-xs mb-2">
+                                        {ownTeamSize !== null ? 'Πάτα το + για να διαλέξεις ομάδα' : 'Πάτα το + για να μπεις'}
+                                    </p>
+                                )}
+
+                                {isCreator && (
+                                    <p className="text-slate-500 text-sm mb-2">Το δικό σου αίτημα</p>
+                                )}
+
+                                {alreadyJoined && !isCreator && (
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-brand-accent text-sm mb-2 flex items-center gap-1.5">
+                                            <Check size={16} />
+                                            Εχεις ηδη μπει
+                                        </p>
+                                        <button
+                                            onClick={() => handleLeave(req.id)}
+                                            className="text-red-400 hover:text-red-300 text-sm font-semibold cursor-pointer flex items-center gap-1"
+                                        >
+                                            <LogOut size={14} />
+                                            Αποχώρηση
+                                        </button>
+                                    </div>
+                                )}
+                            </Card>
                         </div>
                     )
                 })}
