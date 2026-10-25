@@ -805,13 +805,14 @@ function DashboardPage() {
                           </div>
                       )
                     })() : (
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center flex-shrink-0">
-                                <AlarmClockCheck size={20} />
-                            </div>
-                            <p className="text-slate-400 text-sm">Δεν έχεις προγραμματισμένο ματς</p>
-                        </div>
-                    )}
+                          //Empty state: γεμίζει όλο το ύψος της κάρτας και κεντράρει εικονίδιο + κείμενο
+                          <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 text-center">
+                              <div className="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center">
+                                  <AlarmClockCheck size={20} />
+                              </div>
+                              <p className="text-slate-400 text-sm">Δεν έχεις προγραμματισμένο ματς</p>
+                          </div>
+                      )}
                   </Card>
 
                   {/*Τα 4 πιο κοντινά ανοιχτά αιτήματα - carousel με τελίτσες */}

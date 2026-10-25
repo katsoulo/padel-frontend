@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiClient from "../api/client";
-import {MapPin, Calendar, CalendarArrowDown, Clock, Users, Swords, Handshake, UserPlus, X, Search, CheckCircle2, AlertCircle, ChevronDown, Sparkles, ArrowRight} from "lucide-react";
+import {MapPin, Calendar, CalendarArrowDown, Clock, Users, Swords, Handshake, UserPlus, X, Search, CheckCircle2, AlertCircle, ChevronDown, Sparkles, ArrowRight, Plus, Check} from "lucide-react";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import Card from "../components/Card";
+import Avatar from "../components/Avatar";
+import { getCourtImage } from "../utils/courtImages";
 
-// Χρησιμοποίησε τη δική σου φωτογραφία γηπέδου εδώ
 const HERO_IMAGE =
     "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
 
@@ -101,12 +103,14 @@ function RequestMatchPage() {
         if (!selectedCourt) return ['1', '2', '3'];
         if (selectedCourt.type === 'TENNIS') return ['1'];
         if (selectedCourt.type === 'PADEL') {
-            if (isFriendlyMatchRequest) return ['1', '2', '3'];
-            const max = Math.max(3 - teammates.length, 1);
-            return Array.from({ length: max }, (_, i) => String(i + 1));
+            const left = 3 - teammates.length   // θέσεις που μένουν στο ματς των 4
+            // Ανταγωνιστικό: το ματς γεμίζει πάντα (3 παίκτες, ή 2 αν έχεις συμπαίκτη)
+            if (!isFriendlyMatchRequest) return [String(left)]
+            // Φιλικό: όσους θες, αλλά ποτέ πάνω από τις θέσεις που μένουν
+            return Array.from({ length: Math.max(left, 1) }, (_, i) => String(i + 1))
         }
         // Ελεύθερος τύπος (5x5) μέχρι 4 ή ολόκληρη αντίπαλη ομάδα για φιλικό
-        return ['1', '2', '3', '4', 'team'];
+        return ['1', '2', '3', '4', 'team']
     };
     
     const playerOptions = getPlayerOptions();
@@ -119,7 +123,10 @@ function RequestMatchPage() {
 
     // Μόνο στο ανταγωνιστικό PADEL περιοριζόμαστε σε 1 (ο σταθερός σου συμπαίκτης).
     // Σε φιλικό επιτρέπουμε πολλαπλούς, μέχρι ένα λογικό όριο.
-    const maxTeammates = (selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest) ? 1 : 10;
+    const maxTeammates =
+        selectedCourt?.type === 'TENNIS' ? 0
+        : selectedCourt?.type === 'PADEL' ? (isFriendlyMatchRequest ? 2 : 1)
+        : 10;
 
     // Μόνο ένας συμπαίκτης επιτρέπεται (δημιουργός + ένας ακόμα)
     const addTeammate = (user) => {
@@ -185,10 +192,50 @@ function RequestMatchPage() {
         }
     };
 
+    const durationLabel = durations.find((d) => d.value === duration)?.label
+    const summaryDate = date
+        ? new Date(`${date}T00:00:00`).toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' })
+        : null
+    const summaryTime = hour ? `${hour}:${minute}` : null
+    const summaryPlayers = playersNeeded === 'team'
+        ? 'Αντίπαλη ομάδα'
+        : `${playersNeeded} ${playersNeeded === '1' ? 'παίκτης' : 'παίκτες'}`
+
+    const summaryEnd = hour
+        ? new Date(new Date(`2000-01-01T${hour}:${minute}:00`).getTime() + parseInt(duration) * 60000)
+            .toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : null
+    
+    const user = JSON.parse(localStorage.getItem('user'))
+    const neededCount = playersNeeded === 'team' ? 0 : parseInt(playersNeeded)
+
+    const toInputDate = (d) => {
+        const m = String(d.getMonth() + 1).padStart(2, '0')
+        const day = String(d.getDate()).padStart(2, '0')
+        return `${d.getFullYear()}-${m}-${day}`
+    }
+
+    const quickDates = Array.from({ length: 3 }, (_, i) => {
+        const d = new Date()
+        d.setDate(d.getDate() + i)
+        let label
+        if (i === 0) label = 'Σήμερα'
+        else if (i === 1) label = 'Αύριο'
+        else {
+            const weekday = d.toLocaleDateString('el-GR', { weekday: 'short' })
+            const dd = String(d.getDate()).padStart(2, '0')
+            const mm = String(d.getMonth() + 1).padStart(2, '0')
+            label = `${weekday} ${dd}/${mm}`
+        }
+        return { value: toInputDate(d), label }
+    })
+
+    const step1Done = !!(courtId && date && hour)
+    const step2Done = !!selectedCourt
+
     return (
         <div className="relative min-h-screen overflow-hidden">
             <PageBackground />
-            {/* Hero img */}
             <PageHero
                 title="Ζήτησε Ματς"
                 subtitle="Βρες αντιπάλους ή συμπαίκτες για το επόμενό σου ματς"
@@ -196,401 +243,544 @@ function RequestMatchPage() {
                 backTo="/dashboard"
             />
 
-            <div className="p-6 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
-                <div className="mx-auto w-full max-w-xl">
-                {success && (
-                    <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
-                        <CheckCircle2 size={18} className="shrink-0" />
-                        {success}
-                    </div>
-                )}
-                {error && (
-                    <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-900/60 bg-red-950/60 p-3 text-sm text-red-300">
-                        <AlertCircle size={18} className="shrink-0" />
-                        {error}
-                    </div>
-                )}
-
-                <form
-                    onSubmit={handleSubmit}
-                    className="space-y-5 rounded-2xl border border-zinc-800 ring-1 ring-brand-accent/15 bg-brand-surface p-4 shadow-md shadow-black/20 mt-4 sm:space-y-6 sm:p-6 md:p-8"
-                >
-                    {/* Γήπεδο */}
-                    <div>
-                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
-                            <MapPin size={16} className="text-brand-accent" />
-                            Γήπεδο
-                        </label>
-                        <div className="relative">
-                            <select
-                                value={courtId}
-                                onChange={(e) => {
-                                    const id = e.target.value;
-                                    setCourtId(id);
-                                    const court = courts.find((c) => String(c.id) === id);
-                                    const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL';
-                                    setIsFriendlyMatchRequest(!!flexible);
-                                    setPlayersNeeded('1');
-                                    setTeammates([]);
-                                }}
-                                className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                required
-                            >
-                                <option value="">Επίλεξε γήπεδο</option>
-                                {courts.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name} ({c.type})
-                                    </option>
-                                ))}
-                            </select>
-                            <ChevronDown
-                                size={16}
-                                className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
-                            />
+            <div className="p-4 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
+                <div className="mx-auto w-full max-w-5xl">
+                    {success && (
+                        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
+                            <CheckCircle2 size={18} className="shrink-0" />
+                            {success}
                         </div>
-                    </div>
-
-                    {/* Ημερομηνία & Ώρα */}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
-                                <Calendar size={16} className="text-brand-accent" />
-                                Ημερομηνία
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    value={date}
-                                    onChange={(e) => setDate(e.target.value)}
-                                    min={new Date().toISOString().split('T')[0]}
-                                    className="w-full appearance-none rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-full focus:border-brand-accent"
-                                    required
-                                />
-                                <CalendarArrowDown
-                                    size={16}
-                                    className="pointer-events-none absolute inset-y-0 right-3 my-auto text-brand-accent"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
-                                <Clock size={16} className="text-brand-accent" />
-                                Ώρα
-                            </label>
-                            <div className="flex gap-2">
-                                <div className="relative w-full">
-                                    <select
-                                        value={hour}
-                                        onChange={(e) => setHour(e.target.value)}
-                                        className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                        required
-                                    >
-                                        <option value="">--</option>
-                                        {hours.map((h) => (
-                                            <option key={h} value={h}>
-                                                {h}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <ChevronDown    
-                                        size={16}
-                                        className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
-                                    />
-                                </div>
-                                <div className="relative w-20">
-                                    <select
-                                        value={minute}
-                                        onChange={(e) => setMinute(e.target.value)}
-                                        className="w-20 appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                    >
-                                        {minutes.map((m) => (
-                                            <option key={m} value={m}>
-                                                {m}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <ChevronDown
-                                        size={16}
-                                        className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Τύπος ματς: εμφανίζεται μόνο για TENNIS/PADEL */}
-                    {selectedCourt && !isFlexibleCourtType && (
-                        <div>
-                            <label className="mb-2 block text-sm font-medium text-slate-300">Τύπος Ματς</label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsFriendlyMatchRequest(false);
-                                        setPlayersNeeded('1');
-                                    }}
-                                    className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 py-3 sm:px-3 text-sm font-semibold transition-colors cursor-pointer ${
-                                        !isFriendlyMatchRequest
-                                            ? 'bg-brand-accent text-black'
-                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    <Swords size={16} className="shrink-0" />
-                                    Ανταγωνιστικό
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsFriendlyMatchRequest(true);
-                                        setPlayersNeeded('1');
-                                        setTeammates([]);
-                                    }}
-                                    className={`flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold transition-colors cursor-pointer ${
-                                        isFriendlyMatchRequest
-                                            ? 'bg-brand-accent text-black'
-                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    <Handshake size={16} className="shrink-0"/>
-                                    Φιλικό
-                                </button>
-                            </div>
+                    )}
+                    {error && (
+                        <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-900/60 bg-red-950/60 p-3 text-sm text-red-300">
+                            <AlertCircle size={18} className="shrink-0" />
+                            {error}
                         </div>
                     )}
 
-                    {/* Συμπαίκτης, μόνο για PADEL ανταγωνιστικό */}
-                    {selectedCourt && (isFriendlyMatchRequest || selectedCourt.type === 'PADEL') && (
-                        <div>
-                            <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
-                                <UserPlus size={16} className="text-brand-accent" />
-                                Παίκτες <span className="text-slate-500">(προαιρετικό)</span>
-                            </label>
+                    <Card
+                        as="form"
+                        hover={false}
+                        onSubmit={handleSubmit}
+                        className="overflow-visible p-4 mt-4 sm:p-6 md:p-8"
+                    >
+                        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-0">
 
-                            {teammates.length > 0 && (
-                                <div className="flex flex-wrap gap-2 mb-2">
-                                    {teammates.map((t, i) => (
-                                        <span
-                                            key={i}
-                                            className="flex items-center gap-2 rounded-full bg-brand-accent py-1 pl-1 pr-3 text-sm font-semibold text-black"
-                                        >
-                                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/20 text-xs">
-                                                {(t.type === 'registered' ? t.fullName : t.name)?.[0]?.toUpperCase()}
-                                            </span>
-                                            {t.type === 'registered' ? t.fullName : t.name}
-                                            {t.type === 'guest' && <span className="text-black/60 text-[10px]">(guest)</span>}
-                                            <button
-                                                type="button"
-                                                onClick={() => removeTeammate(i)}
-                                                className="cursor-pointer text-black/70 hover:text-black"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        </span>
-                                    ))}
+                            {/* ΑΡΙΣΤΕΡΑ: Πότε και πού */}
+                            <div className="flex flex-col gap-5 sm:gap-6 lg:pr-10">
+                                <div className="flex items-center gap-3">
+                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ring-1 transition-colors ${
+                                        step1Done ? 'bg-brand-accent text-black ring-brand-accent' : 'bg-brand-accent/15 text-brand-accent ring-brand-accent/40'
+                                    }`}>
+                                        {step1Done ? <Check size={14} strokeWidth={3} /> : 1}
+                                    </span>
+                                    <h3 className="text-sm font-semibold uppercase tracking-wide text-white">Πότε και πού</h3>
                                 </div>
-                            )}
 
-                            {teammates.length < maxTeammates && (
-                                <div className="space-y-2">
+                                {/* Γήπεδο */}
+                                <div>
+                                    <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                        <MapPin size={16} className="text-brand-accent" />
+                                        Γήπεδο
+                                    </label>
                                     <div className="relative">
-                                        <Search
-                                            size={16}
-                                            className="pointer-events-none absolute inset-y-0 left-3 my-auto text-slate-500"
-                                        />
-                                        <input
-                                            type="text"
-                                            value={teammateQuery}
-                                            onChange={(e) => setTeammateQuery(e.target.value)}
-                                            placeholder="Αναζήτησε εγγεγραμμένο συμπαίκτη..."
-                                            className="w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 pl-9 text-white outline-none transition-colors focus:border-brand-accent"
-                                        />
-                                        {teammateResults.length > 0 && (
-                                            <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-800 shadow-lg">
-                                                {teammateResults
-                                                    .filter((u) => !teammates.some((t) => t.type === 'registered' && t.id === u.id))
-                                                    .map((u) => (
-                                                    <button
-                                                        type="button"
-                                                        key={u.id}
-                                                        onClick={() => addTeammate(u)}
-                                                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-slate-200 hover:bg-zinc-700"
-                                                    >
-                                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-semibold text-white">
-                                                            {u.fullName?.[0]?.toUpperCase()}
-                                                        </span>
-                                                        <span>
-                                                            {u.fullName}{' '}
-                                                            <span className="text-xs text-slate-500">({u.rating})</span>
-                                                        </span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
+                                        <select
+                                            value={courtId}
+                                            onChange={(e) => {
+                                                const id = e.target.value;
+                                                setCourtId(id);
+                                                const court = courts.find((c) => String(c.id) === id);
+                                                const flexible = court && court.type !== 'TENNIS' && court.type !== 'PADEL';
+                                                setIsFriendlyMatchRequest(!!flexible);
+                                                setPlayersNeeded('1');
+                                                setTeammates([]);
+                                            }}
+                                            className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-black/30 [color-scheme:dark] [&>option]:bg-zinc-800 [&>option]:text-white p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                            required
+                                        >
+                                            <option value="">Επίλεξε γήπεδο</option>
+                                            {courts.map((c) => (
+                                                <option key={c.id} value={c.id}>
+                                                    {c.name} ({c.type})
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown size={16} className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400" />
+                                    </div>
+                                </div>
+
+
+                                {/* Ημερομηνία & Ώρα */}
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                            <Calendar size={16} className="text-brand-accent" />
+                                            Ημερομηνία
+                                        </label>
+                                        <div className="relative">
+                                            <input
+                                                type="date"
+                                                value={date}
+                                                onChange={(e) => setDate(e.target.value)}
+                                                min={new Date().toISOString().split('T')[0]}
+                                                className="w-full appearance-none rounded-xl border border-zinc-700 bg-black/30 p-3 text-white outline-none transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-full focus:border-brand-accent"
+                                                required
+                                            />
+                                            <CalendarArrowDown size={16} className="pointer-events-none absolute inset-y-0 right-3 my-auto text-brand-accent" />
+                                        </div>
+                                        {/* Γρήγορες ημερομηνίες */}
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {quickDates.map((q) => (
+                                                <button
+                                                    key={q.value}
+                                                    type="button"
+                                                    onClick={() => setDate(date === q.value ? '' : q.value)}
+                                                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                                                        date === q.value
+                                                            ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                    }`}
+                                                >
+                                                    {q.label}
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
 
-                                    {/* Guests μόνο σε φιλικό - στο ανταγωνιστικό πρέπει να έχεις λογαριασμό */}
-                                    {isFriendlyMatchRequest && (
+                                    <div>
+                                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                            <Clock size={16} className="text-brand-accent" />
+                                            Ώρα
+                                        </label>
                                         <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                value={teammateGuestName}
-                                                onChange={(e) => setTeammateGuestName(e.target.value)}
-                                                placeholder="Ή φίλο χωρίς λογαριασμό..."
-                                                className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-white outline-none transition-colors focus:border-brand-accent"
-                                            />
+                                            <div className="relative w-full">
+                                                <select
+                                                    value={hour}
+                                                    onChange={(e) => setHour(e.target.value)}
+                                                    className="w-full appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-black/30 [color-scheme:dark] [&>option]:bg-zinc-800 [&>option]:text-white p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                                    required
+                                                >
+                                                    <option value="">--</option>
+                                                    {hours.map((h) => (
+                                                        <option key={h} value={h}>{h}</option>
+                                                    ))}
+                                                </select>
+                                                <ChevronDown size={16} className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400" />
+                                            </div>
+                                            <div className="relative w-20">
+                                                <select
+                                                    value={minute}
+                                                    onChange={(e) => setMinute(e.target.value)}
+                                                    className="w-20 appearance-none cursor-pointer rounded-xl border border-zinc-700 bg-black/30 [color-scheme:dark] [&>option]:bg-zinc-800 [&>option]:text-white p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                                >
+                                                    {minutes.map((m) => (
+                                                        <option key={m} value={m}>{m}</option>
+                                                    ))}
+                                                </select>
+                                                <ChevronDown size={16} className="pointer-events-none absolute inset-y-0 right-3 my-auto text-slate-400" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Διάρκεια */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-300">Διάρκεια</label>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        {durations.map((d) => (
                                             <button
+                                                key={d.value}
                                                 type="button"
-                                                onClick={addGuestTeammate}
-                                                disabled={!teammateGuestName.trim()}
-                                                className="shrink-0 rounded-xl bg-brand-accent px-3 sm:px-4 font-semibold text-black hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                onClick={() => setDuration(d.value)}
+                                                className={`cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+                                                    duration === d.value
+                                                        ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                        : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                }`}
                                             >
-                                                Προσθήκη
+                                                {d.label}
                                             </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                {/* Φωτογραφία γηπέδου: γεμίζει τον χώρο που περισσεύει */}
+                                <div className={`relative min-h-[180px] flex-1 overflow-hidden rounded-xl border border-zinc-800 ${selectedCourt ? '' : 'hidden lg:block'}`}>
+                                    {selectedCourt ? (
+                                        <>
+                                            <img
+                                                key={selectedCourt.id}
+                                                src={getCourtImage(selectedCourt)}
+                                                alt={selectedCourt.name}
+                                                className="absolute inset-0 h-full w-full object-cover"
+                                            />
+                                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-10">
+                                                <p className="text-base font-semibold text-white">{selectedCourt.name}</p>
+                                                <p className="text-xs text-brand-accent">{selectedCourt.type}</p>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 border-dashed bg-black/20 text-center">
+                                            <MapPin size={22} className="text-zinc-600" />
+                                            <p className="text-sm text-slate-600">Διάλεξε γήπεδο για να δεις φωτογραφία</p>
                                         </div>
                                     )}
                                 </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Ελεύθερος τύπος γηπέδου σε φιλικό: μόνο ενημερωτικό */}
-                    {isFlexibleCourtType && isFriendlyMatchRequest && (
-                        <div className="rounded-xl border border-brand-accent/30 bg-brand-accent/10 p-3">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-brand-accent">
-                                <Handshake size={16} />
-                                Φιλικό ματς
                             </div>
-                            <p className="mt-1 text-xs text-slate-400">
-                                Μπορείς να ζητήσεις μέχρι 4 παίκτες ή να σου βρούμε αντίπαλη ομάδα.
-                            </p>
-                        </div>
-                    )}
 
-                    {/* Πόσοι παίκτες */}
-                    <div>
-                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
-                            <Users size={16} className="text-brand-accent" />
-                            Πόσους παίκτες χρειάζεσαι;
-                        </label>
-                        <div className="flex gap-2">
-                            {playerOptions
-                                .filter((n) => n !== 'team')
-                                .map((n) => (
-                                    <button
-                                        key={n}
-                                        type="button"
-                                        onClick={() => setPlayersNeeded(n)}
-                                        className={`flex-1 cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors ${
-                                            playersNeeded === n
-                                                ? 'bg-brand-accent text-black'
-                                                : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                        }`}
-                                    >
-                                        {n}
-                                    </button>
-                                ))}
-                        </div>
-                        {playerOptions.includes('team') && (
-                            <button
-                                type="button"
-                                onClick={() => setPlayersNeeded('team')}
-                                className={`mt-2 w-full cursor-pointer rounded-xl py-2.5 text-sm font-semibold transition-colors ${
-                                    playersNeeded === 'team'
-                                        ? 'bg-brand-accent text-black'
-                                        : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                }`}
-                            >
-                                Βρες μου αντίπαλη ομάδα
-                            </button>
-                        )}
-                    </div>
+                            {/* ΔΕΞΙΑ: Ποιοι παίζουν */}
+                            <div className="space-y-5 sm:space-y-6 lg:border-l lg:border-zinc-800 lg:pl-10">
+                                <div className="flex items-center gap-3">
+                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ring-1 transition-colors ${
+                                        step2Done ? 'bg-brand-accent text-black ring-brand-accent' : 'bg-brand-accent/15 text-brand-accent ring-brand-accent/40'
+                                    }`}>
+                                        {step2Done ? <Check size={14} strokeWidth={3} /> : 2}
+                                    </span>
+                                    <h3 className="text-sm font-semibold uppercase tracking-wide text-white">Ποιοι παίζουν</h3>
+                                </div>
 
-                    {suggestions.length > 0 && suggestionKey !== dismissedKey && (
-                        <div ref={suggestionsRef} className="relative">
-                            <div className="absolute -inset-0.5 rounded-xl bg-brand-accent/40 blur-sm animate-pulse" />
-                            <div className="relative rounded-xl border-2 border-brand-accent bg-brand-surface p-4">
-                                <button
-                                    type="button"
-                                    onClick={() => setDismissedKey(suggestionKey)}
-                                    className="absolute top-2 right-2 text-slate-400 hover:text-white cursor-pointer"
-                                >
-                                    <X size={16} />
-                                </button>
-                                <div className="flex items-start gap-2 pr-6">
-                                    <Sparkles size={18} className="text-brand-accent shrink-0 mt-0.5" />
-                                    <div className="flex-1">
-                                        <p className="text-sm font-semibold text-white">
-                                            {suggestions.length === 1
-                                                ? 'Βρέθηκε παρόμοιο ανοιχτό ματς!'
-                                                : `Βρέθηκαν ${suggestions.length} παρόμοια ανοιχτά ματς!`}
-                                        </p>
-                                        <div className="mt-2 space-y-2">
-                                            {suggestions.slice(0, 3).map((m) => {
-                                                const totalSpots = m.playersNeeded + 1;
-                                                const openSpots = totalSpots - (m.participants.length + 1);
-                                                return (
-                                                    <div
-                                                        key={m.id}
-                                                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-black/20 p-2.5"
+                                {/* Τύπος ματς: μόνο για TENNIS/PADEL */}
+                                {selectedCourt && !isFlexibleCourtType && (
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-slate-300">Τύπος Ματς</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsFriendlyMatchRequest(false);
+                                                    setPlayersNeeded('1');
+                                                    setTeammates([]);
+                                                }}
+                                                className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-3 text-center transition-colors ${
+                                                    !isFriendlyMatchRequest
+                                                        ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                        : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-1.5 text-sm font-semibold">
+                                                    <Swords size={16} className="shrink-0" />
+                                                    Ανταγωνιστικό
+                                                </span>
+                                                <span className={`text-[11px] font-normal ${!isFriendlyMatchRequest ? 'text-brand-accent/70' : 'text-slate-500'}`}>
+                                                    Μετράει στο rating
+                                                </span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsFriendlyMatchRequest(true);
+                                                    setPlayersNeeded('1');
+                                                    setTeammates([]);
+                                                }}
+                                                className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-3 text-center transition-colors ${
+                                                    isFriendlyMatchRequest
+                                                        ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                        : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-1.5 text-sm font-semibold">
+                                                    <Handshake size={16} className="shrink-0" />
+                                                    Φιλικό
+                                                </span>
+                                                <span className={`text-[11px] font-normal ${isFriendlyMatchRequest ? 'text-brand-accent/70' : 'text-slate-500'}`}>
+                                                    Χωρίς επίδραση στο rating
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Συμπαίκτες */}
+                                {selectedCourt && maxTeammates > 0 && (isFriendlyMatchRequest || selectedCourt.type === 'PADEL') && (
+                                    <div>
+                                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                            <UserPlus size={16} className="text-brand-accent" />
+                                            {isFriendlyMatchRequest ? 'Παίκτες που φέρνεις μαζί σου' : 'Ο συμπαίκτης σου'}{' '}
+                                            <span className="text-slate-500">(προαιρετικό)</span>
+                                        </label>
+
+                                        {teammates.length > 0 && (
+                                            <div className="flex flex-wrap gap-2 mb-2">
+                                                {teammates.map((t, i) => (
+                                                    <span
+                                                        key={i}
+                                                        className="flex items-center gap-2 rounded-full bg-brand-accent py-1 pl-1 pr-3 text-sm font-semibold text-black"
                                                     >
-                                                        <div className="text-xs text-slate-300">
-                                                            <span className="font-medium text-white">{m.court.name}</span>
-                                                            {' · '}
-                                                            {new Date(m.requestedTime).toLocaleString('el-GR', {
-                                                                weekday: 'short', day: 'numeric', month: 'short',
-                                                                hour: '2-digit', minute: '2-digit', hour12: false,
-                                                            })}
-                                                            {' · '}
-                                                            {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες
-                                                        </div>
+                                                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/20 text-xs">
+                                                            {(t.type === 'registered' ? t.fullName : t.name)?.[0]?.toUpperCase()}
+                                                        </span>
+                                                        {t.type === 'registered' ? t.fullName : t.name}
+                                                        {t.type === 'guest' && <span className="text-black/60 text-[10px]">(guest)</span>}
                                                         <button
                                                             type="button"
-                                                            onClick={() => navigate(`/matches/open?highlight=${m.id}`)}
-                                                            className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
+                                                            onClick={() => removeTeammate(i)}
+                                                            className="cursor-pointer text-black/70 hover:text-black"
                                                         >
-                                                            Δες το ματς <ArrowRight size={12} />
+                                                            <X size={14} />
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        {teammates.length < maxTeammates && (
+                                            <div className="space-y-2">
+                                                <div className="relative">
+                                                    <Search size={16} className="pointer-events-none absolute inset-y-0 left-3 my-auto text-slate-500" />
+                                                    <input
+                                                        type="text"
+                                                        value={teammateQuery}
+                                                        onChange={(e) => setTeammateQuery(e.target.value)}
+                                                        placeholder="Αναζήτησε εγγεγραμμένο συμπαίκτη..."
+                                                        className="w-full rounded-xl border border-zinc-700 bg-black/30 p-3 pl-9 text-white outline-none transition-colors focus:border-brand-accent"
+                                                    />
+                                                    {teammateResults.length > 0 && (
+                                                        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-800 shadow-lg">
+                                                            {teammateResults
+                                                                .filter((u) => !teammates.some((t) => t.type === 'registered' && t.id === u.id))
+                                                                .map((u) => (
+                                                                    <button
+                                                                        type="button"
+                                                                        key={u.id}
+                                                                        onClick={() => addTeammate(u)}
+                                                                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-slate-200 hover:bg-zinc-700"
+                                                                    >
+                                                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-semibold text-white">
+                                                                            {u.fullName?.[0]?.toUpperCase()}
+                                                                        </span>
+                                                                        <span>
+                                                                            {u.fullName}{' '}
+                                                                            <span className="text-xs text-slate-500">({u.rating})</span>
+                                                                        </span>
+                                                                    </button>
+                                                                ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {isFriendlyMatchRequest && (
+                                                    <div className="flex gap-2">
+                                                        <input
+                                                            type="text"
+                                                            value={teammateGuestName}
+                                                            onChange={(e) => setTeammateGuestName(e.target.value)}
+                                                            placeholder="Ή φίλο χωρίς λογαριασμό..."
+                                                            className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-black/30 p-3 text-white outline-none transition-colors focus:border-brand-accent"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={addGuestTeammate}
+                                                            disabled={!teammateGuestName.trim()}
+                                                            className="shrink-0 rounded-xl bg-brand-accent px-3 sm:px-4 font-semibold text-black hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                        >
+                                                            Προσθήκη
                                                         </button>
                                                     </div>
-                                                );
-                                            })}
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Ελεύθερος τύπος γηπέδου σε φιλικό */}
+                                {isFlexibleCourtType && isFriendlyMatchRequest && (
+                                    <div className="rounded-xl border border-brand-accent/30 bg-brand-accent/10 p-3">
+                                        <div className="flex items-center gap-2 text-sm font-semibold text-brand-accent">
+                                            <Handshake size={16} />
+                                            Φιλικό ματς
                                         </div>
+                                        <p className="mt-1 text-xs text-slate-400">
+                                            Μπορείς να ζητήσεις μέχρι 4 παίκτες ή να σου βρούμε αντίπαλη ομάδα.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Πόσοι παίκτες */}
+                                <div>
+                                    <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                                        <Users size={16} className="text-brand-accent" />
+                                        {selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest ? 'Θέσεις που ψάχνεις' : 'Πόσους παίκτες χρειάζεσαι;'}
+                                    </label>
+                                    {selectedCourt?.type === 'PADEL' && !isFriendlyMatchRequest ? (
+                                        <div className="rounded-xl border border-zinc-800 bg-black/20 p-3 text-sm text-slate-300">
+                                            Θα ανοίξουν θέσεις για <span className="font-semibold text-brand-accent">{playerOptions[0]}</span> εγγεγραμμένους παίκτες
+                                            {teammates.length === 0 && (
+                                                <span className="mt-1 block text-xs text-slate-400">Αν προσθέσεις συμπαίκτη, θα ανοίξουν <span className="font-semibold text-brand-accent">2</span> θέσεις για αντίπαλη ομάδα.</span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <div className="flex gap-2">
+                                                {playerOptions
+                                                    .filter((n) => n !== 'team')
+                                                    .map((n) => (
+                                                        <button
+                                                            key={n}
+                                                            type="button"
+                                                            onClick={() => setPlayersNeeded(n)}
+                                                            className={`flex-1 cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors ${
+                                                                playersNeeded === n
+                                                                    ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                                    : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                            }`}
+                                                        >
+                                                            {n}
+                                                        </button>
+                                                    ))}
+                                            </div>
+
+                                            {playerOptions.includes('team') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPlayersNeeded('team')}
+                                                    className={`mt-2 w-full cursor-pointer rounded-xl py-2.5 text-sm font-semibold transition-colors ${
+                                                        playersNeeded === 'team'
+                                                            ? 'bg-brand-accent/15 text-brand-accent ring-1 ring-brand-accent'
+                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
+                                                    }`}
+                                                >
+                                                    Βρες μου αντίπαλη ομάδα
+                                                </button>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+
+                                {/* Σύνοψη */}
+                                <div className="rounded-xl border border-zinc-800 bg-black/20 p-4">
+                                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Σύνοψη αιτήματος</p>
+                                    <div className="space-y-2 text-sm">
+                                        <div className="flex items-center gap-2.5">
+                                            <MapPin size={15} className="shrink-0 text-brand-accent" />
+                                            <span className={selectedCourt ? 'text-white' : 'text-slate-600'}>
+                                                {selectedCourt ? selectedCourt.name : 'Δεν έχεις επιλέξει γήπεδο'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2.5">
+                                            <Calendar size={15} className="shrink-0 text-brand-accent" />
+                                            <span className={summaryDate ? 'text-white' : 'text-slate-600'}>
+                                                {summaryDate || 'Δεν έχεις επιλέξει ημερομηνία'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2.5">
+                                            <Clock size={15} className="shrink-0 text-brand-accent" />
+                                            <span className={summaryTime ? 'text-white' : 'text-slate-600'}>
+                                                {summaryTime ? `${summaryTime} - ${summaryEnd} · ${durationLabel}` : 'Δεν έχεις επιλέξει ώρα'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2.5">
+                                            <Users size={15} className="shrink-0 text-brand-accent" />
+                                            <span className="text-white">
+                                                Χρειάζεσαι: {summaryPlayers}
+                                                {teammates.length > 0 && (
+                                                    <span className="text-slate-400"> (+{teammates.length} δικοί σου)</span>
+                                                )}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/*Αvatar*/}
+                                    <div className="mt-4 border-t border-zinc-800 pt-4">
+                                        <div className="flex flex-wrap items-start justify-center gap-3">
+                                            <div className="flex flex-col items-center gap-1">
+                                                <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10" textSize="text-xs" />
+                                                <span className="text-[11px] text-slate-300">Εσύ</span>
+                                            </div>
+
+                                            {teammates.map((t, i) => {
+                                                const name = t.type === 'registered' ? t.fullName : t.name
+                                                return (
+                                                    <div key={i} className="flex flex-col items-center gap-1">
+                                                        <Avatar name={name} avatarUrl={null} size="w-10 h-10" textSize="text-xs" />
+                                                        <span className="max-w-[56px] truncate text-[11px] text-slate-300">{name?.split(' ')[0]}</span>
+                                                    </div>
+                                                )
+                                            })}
+
+                                            {Array.from({ length: neededCount }).map((_, i) => (
+                                                <div key={`need-${i}`} className="flex flex-col items-center gap-1">
+                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-brand-accent/60 text-brand-accent">
+                                                        <Plus size={14} />
+                                                    </div>
+                                                    <span className="text-[11px] text-slate-500">Ελεύθερη</span>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {playersNeeded === 'team' && (
+                                            <p className="mt-3 text-center text-xs text-brand-accent">+ αντίπαλη ομάδα</p>
+                                        )}
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    )}
 
-                    {/* Διάρκεια */}
-                    <div>
-                        <label className="mb-2 block text-sm font-medium text-slate-300">Διάρκεια</label>
-                        <div className="grid grid-cols-3 gap-2">
-                            {durations.map((d) => (
-                                <button
-                                    key={d.value}
-                                    type="button"
-                                    onClick={() => setDuration(d.value)}
-                                    className={`cursor-pointer rounded-xl py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-                                        duration === d.value
-                                            ? 'bg-brand-accent text-black'
-                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    {d.label}
-                                </button>
-                            ))}
+                        {/* Κάτω, σε όλο το πλάτος */}
+                        <div className="mt-6 space-y-5 sm:mt-8">
+                            {suggestions.length > 0 && suggestionKey !== dismissedKey && (
+                                <div ref={suggestionsRef} className="relative">
+                                    <div className="absolute -inset-0.5 rounded-xl bg-brand-accent/40 blur-sm animate-pulse" />
+                                    <div className="relative rounded-xl border-2 border-brand-accent bg-brand-surface p-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDismissedKey(suggestionKey)}
+                                            className="absolute top-2 right-2 text-slate-400 hover:text-white cursor-pointer"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                        <div className="flex items-start gap-2 pr-6">
+                                            <Sparkles size={18} className="text-brand-accent shrink-0 mt-0.5" />
+                                            <div className="flex-1">
+                                                <p className="text-sm font-semibold text-white">
+                                                    {suggestions.length === 1
+                                                        ? 'Βρέθηκε παρόμοιο ανοιχτό ματς!'
+                                                        : `Βρέθηκαν ${suggestions.length} παρόμοια ανοιχτά ματς!`}
+                                                </p>
+                                                <div className="mt-2 space-y-2">
+                                                    {suggestions.slice(0, 3).map((m) => {
+                                                        const totalSpots = m.playersNeeded + 1;
+                                                        const openSpots = totalSpots - (m.participants.length + 1);
+                                                        return (
+                                                            <div
+                                                                key={m.id}
+                                                                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-black/20 p-2.5"
+                                                            >
+                                                                <div className="text-xs text-slate-300">
+                                                                    <span className="font-medium text-white">{m.court.name}</span>
+                                                                    {' · '}
+                                                                    {new Date(m.requestedTime).toLocaleString('el-GR', {
+                                                                        weekday: 'short', day: 'numeric', month: 'short',
+                                                                        hour: '2-digit', minute: '2-digit', hour12: false,
+                                                                    })}
+                                                                    {' · '}
+                                                                    {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => navigate(`/matches/open?highlight=${m.id}`)}
+                                                                    className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
+                                                                >
+                                                                    Δες το ματς <ArrowRight size={12} />
+                                                                </button>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 font-semibold text-black shadow-lg shadow-brand-accent/25 transition-all hover:shadow-xl hover:shadow-brand-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <Swords size={18} />
+                                {isSubmitting ? 'Αποστολή...' : 'Αποστολή Αιτήματος'}
+                            </button>
                         </div>
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-accent p-3 font-semibold text-black transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        <Swords size={18} />
-                        {isSubmitting ? 'Αποστολή...' : 'Αποστολή Αιτήματος'}
-                    </button>
-                </form>
+                    </Card>
                 </div>
             </div>
         </div>
