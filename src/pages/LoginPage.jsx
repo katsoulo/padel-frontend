@@ -67,8 +67,8 @@ function LoginPage() {
         <div className="relative z-10">
           <h1 className="font-['Oswald'] font-bold uppercase tracking-wide text-white leading-[1.02]
                          text-[34px] md:text-[52px] mb-4">
-            Καλως ηρθες<br />
-            <span className="text-brand-accent">πισω.</span>
+            Ετοιμος να<br />
+            <span className="text-brand-accent">παιξεις.</span>
           </h1>
           <p className="text-[15px] text-zinc-400 max-w-[360px] leading-relaxed">
             Συνδέσου για να κλείσεις γήπεδο, να δεις τις κρατήσεις σου και να μπεις ξανά στο παιχνίδι.

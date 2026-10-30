@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { Swords, Users, MapPin, ChevronRight, ArrowRight, X } from "lucide-react";
 import { createPortal } from "react-dom";
 
-//Φωτογραφίες από τις εγκαταστάσεις (άλλαξέ τες όπως θες)
+//Φωτογραφίες από τις εγκαταστάσεις 
 const IMG_COURT_NIGHT = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg"
 const IMG_TERRACE = "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg"
 const IMG_FACILITY = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_800,h_450,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg"
 
 
-//Σειρά: από το πιο εύκολο (δεν χρειάζεσαι τίποτα) στο πιο "έτοιμο" (πλήρης ομάδα)
+//ΓΙΑ ΠΑΙΞΕ ΤΩΡΑ ΣΤΟ DASHBOARD
+//-------------------
+
 const buildOptions = (openCount) => [
   {
     to: '/matches/open',

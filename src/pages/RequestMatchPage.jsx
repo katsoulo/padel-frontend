@@ -8,6 +8,8 @@ import Card from "../components/Card";
 import Avatar from "../components/Avatar";
 import { getCourtImage } from "../utils/courtImages";
 import MatchPreviewModal from "../components/MatchPreviewModal";
+import PadelCourtSeats from "../components/PadelCourtSeats";
+import RequestConfirmModal from "../components/RequestConfirmModal";
 
 const HERO_IMAGE =
     "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
@@ -38,7 +40,9 @@ function RequestMatchPage() {
     const [joinError, setJoinError] = useState('');
     const [joinParty, setJoinParty] = useState([]);
     const [joinGuestName, setJoinGuestName] = useState('');
-    
+    const [showConfirm, setShowConfirm] = useState(false);
+    const [mobileStep, setMobileStep] = useState(1);
+    const stepsRef = useRef(null);
     
     const navigate = useNavigate();
 
@@ -173,7 +177,7 @@ function RequestMatchPage() {
         { value: '120', label: '2 ώρες' },
     ];
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
         setError('');
         setSuccess('');
@@ -190,6 +194,10 @@ function RequestMatchPage() {
             return;
         }
 
+        setShowConfirm(true);
+    };
+
+    const sendRequest = async () => {
         const requestedTime = new Date(`${date}T${hour}:${minute}:00`).toISOString();
         const playersNeededValue = playersNeeded === 'team' ? 8 : parseInt(playersNeeded);
         const playersNeededToSend = playersNeededValue + teammates.length;
@@ -205,11 +213,13 @@ function RequestMatchPage() {
                 teammateIds: teammates.filter((t) => t.type === 'registered').map((t) => t.id),
                 teammateGuestNames: teammates.filter((t) => t.type === 'guest').map((t) => t.name),
             });
+            setShowConfirm(false);
             setSuccess('Το αίτημά σου δημιουργήθηκε! Οι άλλοι παίκτες θα το δουν στο "Ζήτησε Ματς".');
             setTimeout(() => {
                 navigate(`/matches/open?highlight=${res.data.id}`);
             }, 1000);
         } catch (err) {
+            setShowConfirm(false);
             setError(err.response?.data?.message || 'Κάτι πήγε στραβά κατά την αποστολή του αιτήματος.');
         } finally {
             setIsSubmitting(false);
@@ -331,6 +341,16 @@ function RequestMatchPage() {
     const step1Done = !!(courtId && date && hour)
     const step2Done = !!(selectedCourt && isFriendlyMatchRequest !== null && playersNeeded)
 
+    const goToStep = (n) => {
+        if (n === 2 && !step1Done) {
+            setError('Διάλεξε γήπεδο, ημερομηνία και ώρα για να συνεχίσεις.')
+            return
+        }
+        setError('')
+        setMobileStep(n)
+        stepsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+
     const dateObj = date ? new Date(`${date}T00:00:00`) : null
     const sWeekday = dateObj?.toLocaleDateString('el-GR', { weekday: 'short' })
     const sDay = dateObj?.getDate()
@@ -365,7 +385,7 @@ function RequestMatchPage() {
                 backTo="/dashboard"
             />
 
-            <div className="p-4 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
+            <div className="px-2 py-4 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
                 <div className="mx-auto w-full max-w-5xl">
                     {success && (
                         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
@@ -380,11 +400,34 @@ function RequestMatchPage() {
                         </div>
                     )}
 
+                    {/*Τελιτσες Πλοηγησης*/}
+                    <div ref={stepsRef} className="mt-4 flex scroll-mt-4 flex-col items-center gap-1 lg:hidden">
+                        <div className="flex items-center">
+                            {[1, 2].map((n) => (
+                                <button
+                                    key={n}
+                                    type="button"
+                                    onClick={() => goToStep(n)}
+                                    aria-label={`Βήμα ${n}`}
+                                    aria-current={mobileStep === n ? 'step' : undefined}
+                                    className="cursor-pointer p-1.5"
+                                >
+                                    <span className={`block h-2 rounded-full transition-all duration-300 ${
+                                        mobileStep === n ? 'w-8 bg-brand-accent' : 'w-2 bg-zinc-600'
+                                    }`} />
+                                </button>
+                            ))}
+                        </div>
+                        <p className="text-xs text-slate-400">
+                            Βήμα {mobileStep} από 2 · {mobileStep === 1 ? 'Πότε και πού' : 'Ποιοι παίζουν'}
+                        </p>
+                    </div>
+
                     <Card
                         as="form"
                         hover={false}
                         onSubmit={handleSubmit}
-                        className="overflow-visible p-3 mt-4 sm:p-5 md:p-6"
+                        className="overflow-visible p-2 mt-4 sm:p-5 md:p-6"
                     >
                         {/* Λεπτή πράσινη γραμμή στην κορυφή */}
                         <span aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-0.5 bg-gradient-to-r from-transparent via-brand-accent/60 to-transparent" />
@@ -392,7 +435,7 @@ function RequestMatchPage() {
                         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
 
                             {/* ΑΡΙΣΤΕΡΑ: Πότε και πού */}
-                            <div className="flex flex-col gap-5 rounded-xl border border-zinc-800 bg-black/25 p-4 sm:gap-6 sm:p-5">
+                            <div className={`${mobileStep === 1 ? 'flex' : 'hidden'} flex-col gap-5 rounded-xl border border-zinc-800 bg-black/25 p-3 sm:gap-6 sm:p-5 lg:flex`}>
                                 <div className="flex items-center gap-3">
                                     <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ring-1 transition-colors ${
                                         step1Done ? 'bg-brand-accent text-black ring-brand-accent' : 'bg-brand-accent/15 text-brand-accent ring-brand-accent/40'
@@ -553,7 +596,7 @@ function RequestMatchPage() {
                             </div>
 
                             {/* ΔΕΞΙΑ: Ποιοι παίζουν */}
-                            <div className="space-y-5 rounded-xl border border-zinc-800 bg-black/25 p-4 sm:space-y-6 sm:p-5">
+                            <div className={`${mobileStep === 2 ? 'block' : 'hidden'} space-y-5 rounded-xl border border-zinc-800 bg-black/25 p-3 sm:space-y-6 sm:p-5 lg:block`}>
                                 <div className="flex items-center gap-3">
                                     <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ring-1 transition-colors ${
                                         step2Done ? 'bg-brand-accent text-black ring-brand-accent' : 'bg-brand-accent/15 text-brand-accent ring-brand-accent/40'
@@ -800,7 +843,7 @@ function RequestMatchPage() {
                                     {/* Πράσινη γραμμή στην κορυφή, όπως στην κάρτα */}
                                     <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-0.5 bg-gradient-to-r from-transparent via-brand-accent/40 to-transparent" />
 
-                                    <div className="p-4">
+                                    <div className="p-3 sm:p-4">
                                         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-200">Σύνοψη αιτήματος</p>
                                         <div className="flex items-stretch gap-4">
                                             <div className={`flex w-16 shrink-0 flex-col items-center justify-center rounded-lg py-2 text-center ring-1 ${
@@ -834,9 +877,6 @@ function RequestMatchPage() {
                                                     <Users size={15} className="shrink-0 text-brand-accent" />
                                                     <span className={playersNeeded ? 'text-white' : 'text-slate-600'}>
                                                         {playersNeeded ? `Χρειάζεσαι: ${summaryPlayers}` : 'Δεν έχεις επιλέξει θέσεις'}
-                                                        {playersNeeded && teammates.length > 0 && (
-                                                            <span className="text-slate-400"> (+{teammates.length} δικοί σου)</span>
-                                                        )}
                                                     </span>
                                                 </div>
                                             </div>
@@ -849,30 +889,30 @@ function RequestMatchPage() {
                                         <span aria-hidden="true" className="absolute -right-2 -top-2 h-4 w-4 rounded-full border bg-brand-accent bg-[#0f0f11]" />
                                     </div>
 
-                                    <div className="flex items-start justify-between gap-3 p-4">
+                                    <div className="flex items-start justify-between gap-3 p-3 sm:p-4">
                                         <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-start gap-2.5">
-                                                <div className="flex flex-col items-center gap-1">
-                                                    <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10" textSize="text-xs" />
+                                            <div className="flex flex-nowrap items-start gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible sm:gap-2.5">
+                                                <div className="flex shrink-0 flex-col items-center gap-1">
+                                                    <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-9 h-9 sm:w-10 sm:h-10" textSize="text-xs" />
                                                     <span className="text-[11px] text-slate-300">Εσύ</span>
                                                 </div>
 
                                                 {teammates.map((t, i) => {
                                                     const name = t.type === 'registered' ? t.fullName : t.name
                                                     return (
-                                                        <div key={i} className="flex flex-col items-center gap-1">
-                                                            <Avatar name={name} avatarUrl={null} size="w-10 h-10" textSize="text-xs" />
-                                                            <span className="max-w-[56px] truncate text-[11px] text-slate-300">{name?.split(' ')[0]}</span>
+                                                        <div key={i} className="flex shrink-0 flex-col items-center gap-1">
+                                                            <Avatar name={name} avatarUrl={null} size="w-9 h-9 sm:w-10 sm:h-10" textSize="text-xs" />
+                                                            <span className="max-w-[48px] truncate text-[11px] text-slate-300">{name?.split(' ')[0]}</span>
                                                         </div>
                                                     )
                                                 })}
 
                                                 {Array.from({ length: neededCount }).map((_, i) => (
-                                                    <div key={`need-${i}`} className="flex flex-col items-center gap-1">
-                                                        <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-brand-accent/60 text-brand-accent">
+                                                    <div key={`need-${i}`} className="flex shrink-0 flex-col items-center gap-1">
+                                                        <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-dashed border-brand-accent/60 text-brand-accent sm:h-10 sm:w-10">
                                                             <Plus size={14} />
                                                         </div>
-                                                        <span className="text-[11px] text-slate-500">Ελεύθερη</span>
+                                                        <span className="text-[10px] text-slate-500 sm:text-[11px]">Ελεύθερη</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -905,7 +945,7 @@ function RequestMatchPage() {
                         {/* Κάτω, σε όλο το πλάτος */}
                         <div className="mt-4 space-y-4 sm:mt-5">
                             {suggestions.length > 0 && suggestionKey !== dismissedKey && (
-                                <div ref={suggestionsRef} className="relative">
+                                <div ref={suggestionsRef} className={`relative ${mobileStep === 1 ? 'hidden lg:block' : ''}`}>
                                     <div className="absolute -inset-0.5 rounded-xl bg-brand-accent/40 blur-sm animate-pulse" />
                                     <div className="relative rounded-xl border-2 border-brand-accent bg-brand-surface p-4">
                                         <button
@@ -962,23 +1002,65 @@ function RequestMatchPage() {
                                     </div>
                                 </div>
                             )}
+    
+                            {mobileStep === 1 && (
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(2)}
+                                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 font-semibold text-black shadow-lg shadow-brand-accent/25 lg:hidden"
+                                >
+                                    Συνέχεια <ArrowRight size={18} />
+                                </button>
+                            )}
+                            {mobileStep === 2 && (
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(1)}
+                                    className="w-full cursor-pointer text-center text-sm text-slate-400 hover:text-white lg:hidden"
+                                >
+                                    Πίσω στο «Πότε και πού»
+                                </button>
+                            )}
 
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 font-semibold text-black shadow-lg shadow-brand-accent/25 transition-all hover:shadow-xl hover:shadow-brand-accent/40 disabled:cursor-not-allowed disabled:opacity-60 ${canSubmit ? '' : 'opacity-50 saturate-50'}`}
+                                className={`${mobileStep === 1 ? 'hidden lg:flex' : 'flex'} w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 font-semibold text-black shadow-lg shadow-brand-accent/25 transition-all hover:shadow-xl hover:shadow-brand-accent/40 disabled:cursor-not-allowed disabled:opacity-60 ${canSubmit ? '' : 'opacity-50 saturate-50'}`}
                             >
                                 <Swords size={18} />
-                                {isSubmitting ? 'Αποστολή...' : 'Αποστολή Αιτήματος'}
+                                {isSubmitting ? 'Αποστολή...' : 'Προεπισκόπηση Αιτήματος'}
                             </button>
 
                             {!canSubmit && (
-                                <p className="text-center text-xs text-slate-500">Λείπει: {missing.join(', ')}</p>
+                                <p className={`${mobileStep === 1 ? 'hidden lg:block' : ''} text-center text-xs text-slate-500`}>Λείπει: {missing.join(', ')}</p>
                             )}
                         </div>
                     </Card>
                 </div>
             </div>
+            
+            <RequestConfirmModal
+                open={showConfirm}
+                onClose={() => setShowConfirm(false)}
+                onConfirm={sendRequest}
+                submitting={isSubmitting}
+                court={selectedCourt}
+                dateLabel={dateObj ? `${sWeekday} ${sDay} ${sMonth}` : ''}
+                timeLabel={summaryTime ? `${summaryTime} - ${summaryEnd}` : ''}
+                durationLabel={durationLabel}
+                isFriendly={!!isFriendlyMatchRequest}
+                isCompetitivePadel={isCompetitivePadel}
+                user={user}
+                teammates={teammates}
+                neededCount={neededCount}
+                playersNeeded={playersNeeded}
+                costLabel={
+                    costPerPlayer !== null ? `${formatEuro(costPerPlayer)} ανά παίκτη`
+                    : totalCost !== null ? `${formatEuro(totalCost)} σύνολο γηπέδου`
+                    : null
+                }
+            />
+
             {previewMatch && (() => {
                 const fit = getMatchFit(previewMatch, joinParty);
                 return (
