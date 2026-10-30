@@ -385,23 +385,11 @@ function RequestMatchPage() {
                 backTo="/dashboard"
             />
 
-            <div className="px-2 py-4 sm:p-6 md:p-8 mt-1 sm:-mt-4 md:-mt-6 relative">
+            <div className="px-2 pb-4 pt-0 sm:p-6 md:p-8 -mt-1 sm:-mt-4 md:-mt-6 relative">
                 <div className="mx-auto w-full max-w-5xl">
-                    {success && (
-                        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
-                            <CheckCircle2 size={18} className="shrink-0" />
-                            {success}
-                        </div>
-                    )}
-                    {error && (
-                        <div ref={errorRef} className="mb-4 flex items-center gap-2 rounded-xl border border-red-900/60 bg-red-950/60 p-3 text-sm text-red-300">
-                            <AlertCircle size={18} className="shrink-0" />
-                            {error}
-                        </div>
-                    )}
-
+                    
                     {/*Τελιτσες Πλοηγησης*/}
-                    <div ref={stepsRef} className="mt-4 flex scroll-mt-4 flex-col items-center gap-1 lg:hidden">
+                    <div ref={stepsRef} className="mt-3 flex scroll-mt-2 flex-col items-center gap-1 lg:hidden">
                         <div className="flex items-center">
                             {[1, 2].map((n) => (
                                 <button
@@ -422,6 +410,20 @@ function RequestMatchPage() {
                             Βήμα {mobileStep} από 2 · {mobileStep === 1 ? 'Πότε και πού' : 'Ποιοι παίζουν'}
                         </p>
                     </div>
+
+                    {success && (
+                        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/60 p-3 text-sm text-emerald-300">
+                            <CheckCircle2 size={18} className="shrink-0" />
+                            {success}
+                        </div>
+                    )}
+                    {error && (
+                        <div ref={errorRef} className="mb-4 mt-3 flex items-center gap-2 rounded-xl border border-red-900/60 bg-red-950/60 p-3 text-sm text-red-300">
+                            <AlertCircle size={18} className="shrink-0" />
+                            {error}
+                        </div>
+                    )}
+
 
                     <Card
                         as="form"
