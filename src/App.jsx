@@ -5,7 +5,6 @@ import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import CourtsListPage from './pages/CourtsListPage';
-import BookingPage from './pages/BookingPage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import MyCourtBookingsPage from './pages/MyCourtBookingsPage';
@@ -15,7 +14,6 @@ import LeaderboardPage from './pages/LeaderboardPage';
 import RegisterMatchPage from './pages/RegisterMatchPage';
 import MyCourtPage from './pages/MyCourtsPage';
 import CreateBookingPage from "./pages/CreateBookingPage";
-import AvailabilityPage from './pages/AvailabilityPage'
 import OpenMatchesPage from './pages/OpenMatchesPage'
 import BookingDetailPage from './pages/BookingDetailPage';
 import MyLeaguesPage from './pages/MyLeaguesPage';
@@ -54,14 +52,6 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <CourtsListPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/courts/:id/book"
-          element={
-            <ProtectedRoute>
-              <BookingPage />
             </ProtectedRoute>
           }
         />
@@ -158,14 +148,6 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <RegisterMatchPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/courts/:id/availability"
-          element={
-            <ProtectedRoute>
-              <AvailabilityPage />
             </ProtectedRoute>
           }
         />

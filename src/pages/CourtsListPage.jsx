@@ -1,34 +1,58 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { MapPin, Users} from "lucide-react";
 import apiClient from "../api/client";
-import AvailabilityModal from "./AvailabilityModal";
+import BookingModal from "../components/BookingModal";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import Card from "../components/Card";
 import { getCourtImage } from "../utils/courtImages";
 
-const HERO_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsN4YNzux0jy6_HR7mwLS5XVyHjzyzuOr-AvgrzMlbpXpLbWECgSqdDPM&s=10";
+const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
 
+//Χρώμα του badge ανά τύπο γηπέδου (PADEL πράσινο, TENNIS κίτρινο, ό,τι άλλο μπλε)
+function getTypeStyle(type) {
+    if (type === 'PADEL') return 'bg-brand-accent/15 text-brand-accent'
+    if (type === 'TENNIS') return 'bg-yellow-400/15 text-yellow-300'
+    return 'bg-sky-400/15 text-sky-300'
+}
+//Πόσοι παίκτες παίζουν ανά τύπο γηπέδου
+function getCapacity(type) {
+    if (type === 'PADEL') return '4 παίκτες'
+    if (type === 'TENNIS') return '2–4 παίκτες'
+    if (type === '5X5') return '10+ παίκτες'
+    return null
+}
 
+//Κάρτα που φαίνεται όσο φορτώνουν τα γήπεδα
+function CourtSkeleton() {
+    return (
+        <div className="flex animate-pulse overflow-hidden rounded-xl border border-zinc-800 bg-brand-surface md:flex-col">
+            <div className="w-28 shrink-0 bg-zinc-800 sm:w-36 md:h-44 md:w-full lg:h-80" />
+            <div className="flex-1 space-y-3 p-3 md:p-4">
+                <div className="h-4 w-2/3 rounded bg-zinc-800" />
+                <div className="h-3 w-1/3 rounded bg-zinc-800" />
+                <div className="h-9 rounded-lg bg-zinc-800" />
+            </div>
+        </div>
+    )
+}
 
 function CourtsListPage() {
     const [courts, setCourts] = useState([])
     const [loading, setLoading] = useState(true)
-    const [error, seError] = useState('')
-    const [selectedCourtId, setSelectedCourtId] = useState(null)
-    const navigate = useNavigate()
+    const [error, setError] = useState('')
+    const [selectedCourt, setSelectedCourt] = useState(null)
 
-    useEffect (() =>{
+    useEffect(() => {
         apiClient
             .get('/courts/list')
             .then((res) => setCourts(res.data))
-            .catch(() => seError('Δεν είναι δυνατη η φόρτωση των γηπέδων'))
+            .catch(() => setError('Δεν είναι δυνατή η φόρτωση των γηπέδων'))
             .finally(() => setLoading(false))
     }, [])
 
-    if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
-
     return (
-        <div className = "relative min-h-screen overflow-hidden">
+        <div className="relative min-h-screen overflow-hidden">
             <PageBackground />
             {/*Hero Image*/}
             <PageHero
@@ -38,52 +62,94 @@ function CourtsListPage() {
                 backTo="/dashboard"
             />
 
-            <div className = "relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+            <div className="relative z-10 mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-10">
+                {error && <p className="mb-4 text-red-400">{error}</p>}
 
-                {error && <p className = "text-red-400 mb-4">{error}</p>}
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-8 md:grid-cols-3 md:gap-6 lg:mt-12 lg:grid-cols-4">
+                    {loading && Array.from({ length: 4 }).map((_, i) => <CourtSkeleton key={i} />)}
 
-                <div className = "grid grid-cols-1 md:grid-cols-3 gap-5 mt-4 sm:mt-8">
-                    {courts.map((court) => (
-                        <div key = {court.id} className = "group bg-brand-surface border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/20 rounded-lg overflow-hidden shadow-md shadow-black/20 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40">
-                            <img
-                                src = {getCourtImage(court)}
-                                alt = {court.name}
-                                className = "w-full h-40 object-cover" />
-                            <div className = "p-5">
-                                <h2 className = "text-white text-lg font-semibold mb-1">{court.name}</h2>
-                                <p className = "text-brand-accent text-sm mb-2">{court.type}</p>
-                                <p className = "text-slate-400 text-sm mb-4">{court.pricePerHour}€ / ώρα</p>
-                                <Link
-                                    to = {`/courts/${court.id}/book`}
-                                    className = "block text-center bg-brand-accent hover:bg-brand-accent-hover text-black p-2 rounded font-semibold"
-                                >
-                                    Κράτηση
-                                </Link>
-                                <button
-                                    onClick={() => setSelectedCourtId(court.id)}
-                                    className = "w-full block text-center mt-2 bg-zinc-800 hover:bg-zinc-700 text-white p-2 rounded font-semibold cursor-pointer"
-                                >
-                                    Δες διαθεσιμότητα
-                                </button>
-                            </div>
-                        </div>
-                    ))}
+                    {!loading && courts.map((court) => {
+                        const typeStyle = getTypeStyle(court.type)
+                        return (
+                            <Card
+                                key={court.id}
+                                hover={false}
+                                className="group flex overflow-hidden transition-colors duration-200 hover:border-brand-accent/60 hover:shadow-lg hover:shadow-black/40 md:flex-col"
+                            >
+                                {/* Φωτογραφία: αριστερά στο κινητό, από πάνω στον υπολογιστή */}
+                                <div className="relative w-28 shrink-0 overflow-hidden sm:w-36 md:h-44 md:w-full lg:h-80">
+                                    <img
+                                        src={getCourtImage(court)}
+                                        alt={court.name}
+                                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                    />
+
+                                    <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/80 via-black/10 to-transparent md:block" />
+
+                                    {/* Μόνο σε υπολογιστή: πέπλο, τιμή, όνομα και τύπος πάνω στη φωτογραφία */}
+                                    <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/80 via-black/10 to-transparent md:block" />
+                                    <span className="absolute right-3 top-3 hidden rounded-full bg-black/65 px-3 py-1 text-xs font-semibold text-white md:block">
+                                        {court.pricePerHour}€ / ώρα
+                                    </span>
+                                    <div className="absolute inset-x-0 bottom-0 hidden p-4 md:block">
+                                        <h2 className="text-lg font-semibold text-white">{court.name}</h2>
+                                        <span className={`mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-semibold ${typeStyle}`}>
+                                            {court.type}
+                                        </span>
+                                        {getCapacity(court.type) && (
+                                            <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-300">
+                                                <Users size={13} />
+                                                {getCapacity(court.type)}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex min-w-0 flex-1 flex-col gap-3 p-3 md:p-4">
+                                    {/* Μόνο στο κινητό: όνομα, τύπος και τιμή δίπλα στη φωτογραφία */}
+                                    <div className="flex items-start justify-between gap-2 md:hidden">
+                                        <div className="min-w-0">
+                                            <h2 className="truncate text-base font-semibold text-white">{court.name}</h2>
+                                            <span className={`mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-semibold ${typeStyle}`}>
+                                                {court.type}
+                                            </span>
+                                        </div>
+                                        <span className="shrink-0 text-xs text-slate-400">{court.pricePerHour}€/ώρα</span>
+                                    </div>
+
+                                    <div className="mt-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedCourt(court)}
+                                            className="flex w-full cursor-pointer items-center justify-center rounded-lg bg-gradient-to-br from-brand-accent to-lime-500 px-3 py-2 text-sm font-semibold text-black shadow-md shadow-brand-accent/20 transition-shadow hover:shadow-lg hover:shadow-brand-accent/40 md:py-2.5"
+                                        >
+                                            Κράτηση
+                                        </button>
+                                    </div>
+                                </div>
+                            </Card>
+                        )
+                    })}
                 </div>
 
-                {courts.length === 0 && !error && (
-                    <p className = "text-slate-400">Δεν υπάρχουν διαθέσιμα γήπεδα αυτή τη στιγμή.</p>
+                {!loading && courts.length === 0 && !error && (
+                    <div className="flex flex-col items-center py-16 text-center">
+                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-zinc-600">
+                            <MapPin size={24} className="text-zinc-500" />
+                        </div>
+                        <p className="text-slate-400">Δεν υπάρχουν διαθέσιμα γήπεδα αυτή τη στιγμή.</p>
+                    </div>
                 )}
             </div>
 
-            {selectedCourtId && (
-                <AvailabilityModal
-                    courtId={selectedCourtId}
-                    onClose={() => setSelectedCourtId(null)}
+            {selectedCourt && (
+                <BookingModal
+                    court={selectedCourt}
+                    onClose={() => setSelectedCourt(null)}
                 />
             )}
         </div>
     )
-
 }
 
 export default CourtsListPage
