@@ -14,7 +14,7 @@ import PendingActions from "../components/PendingActions";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import PlayModal from "../components/PlayModal";
 import Card, {GLOW} from "../components/Card";
-
+import TopGlowLine from "../components/TopGlowLine";
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
@@ -38,7 +38,7 @@ const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}
   const base = 'group relative overflow-hidden flex flex-row items-center justify-center gap-4 rounded-xl px-4 py-2 sm:p-6 transition-all duration-200 hover:-translate-y-1 sm:min-h-0 min-w-0 w-full cursor-pointer'
   const look = primary
     ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black border border-lime-300/40 shadow-lg shadow-brand-accent/25 hover:shadow-xl hover:shadow-brand-accent/40'
-    : `${GLOW} hover:bg-zinc-800 border border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40`
+    : `${GLOW} hover:bg-zinc-800 border border-t-0 border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40`
   return (
     <Wrapper
       {...wrapperProps}
@@ -47,6 +47,7 @@ const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}
       {primary && (
         <span className="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-white/30 blur-sm animate-shine" />
       )}
+      {!primary && <TopGlowLine />}
 
       <div className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-colors flex-shrink-0 ${
         primary
@@ -60,8 +61,8 @@ const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}
         <span className={`${primary ? 'text-black font-bold' : 'text-white font-semibold'} ${compact ? 'text-base sm:text-lg whitespace-nowrap md:whitespace-normal md:text-sm md:leading-tight xl:text-base' : 'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
         {subtitle && (
           <>
-            <span className={`w-40 max-w-full h-px ${primary ? 'bg-black/30' : 'bg-brand-accent'}`} />
-            <span className={`${primary ? 'text-black/70' : 'text-slate-400'} text-[11px] sm:text-xs lg:text-sm font-normal leading-snug`}> {subtitle} </span>
+            <span className={`w-40 max-w-full h-px ${primary ? 'bg-black/80' : 'bg-brand-accent'}`} />
+            <span className={`${primary ? 'text-black/80' : 'text-slate-400'} text-[11px] sm:text-xs lg:text-sm font-normal leading-snug`}> {subtitle} </span>
           </>
         )}
       </div>
@@ -589,7 +590,7 @@ function DashboardPage() {
 
     return (
       <div className="relative min-h-screen overflow-hidden">
-        <PageBackground />
+        <PageBackground variant="ball"/>
 
         {/* Hero band μεφωτο γηπεδου */}
         <div 
@@ -683,7 +684,7 @@ function DashboardPage() {
               <div className = "relative" ref = {menuRef}>
                 <button
                   onClick = {() => setMenuOpen((prev) => !prev)} 
-                  className = "cursor-pointer hover:opacity-80 transition-opacity"
+                  className = "block rounded-full ring-2 ring-brand-accent cursor-pointer hover:opacity-80 transition-opacity"
                 >
                   <Avatar name={user.fullName} avatarUrl={user.avatarUrl} size="w-10 h-10 lg:w-14 lg:h-14" textSize="text-base lg:text-xl" />
                 </button>

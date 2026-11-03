@@ -385,7 +385,7 @@ function RequestMatchPage() {
                 backTo="/dashboard"
             />
 
-            <div className="px-2 pb-4 pt-0 sm:p-6 md:p-8 -mt-1 sm:-mt-4 md:-mt-6 relative">
+            <div className="px-2 pb-12 pt-0 sm:p-6 md:p-8 -mt-1 sm:-mt-4 md:-mt-6 relative">
                 <div className="mx-auto w-full max-w-5xl">
                     
                     {/*Τελιτσες Πλοηγησης*/}

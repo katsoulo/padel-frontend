@@ -1,18 +1,120 @@
-function PageBackground() {
+import { useId } from "react"
+
+const L = "163,230,53" // lime του brand (rgb)
+
+// Για χρήστες με prefers-reduced-motion η μπάλα μένει ακίνητη
+const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+
+/* ---------- Variant: ball (μόνο dashboard παίκτη) ---------- */
+function BallTrail() {
+    const pathId = useId().replace(/:/g, "")
+    const animate = !prefersReducedMotion()
+    const d =
+        "M-10 30 C 40 30 70 215 120 215 C 150 215 170 120 215 120 C 250 120 265 215 300 215 C 325 215 340 160 360 160 C 380 160 390 215 410 215"
+
     return (
-        //Το wrapper φαίνεται παντού. Τα στοιχεία που θες μόνο σε desktop έχουν δικό τους hidden lg:block
+        <svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" fill="none" className="h-full w-full">
+            <path
+                id={pathId}
+                d={d}
+                stroke={`rgba(${L},0.40)`}
+                strokeWidth="2"
+                strokeDasharray="6 10"
+                vectorEffect="non-scaling-stroke"
+            />
+            <g stroke={`rgba(${L},0.35)`} strokeWidth="1.5">
+                <ellipse cx="120" cy="217" rx="16" ry="4" vectorEffect="non-scaling-stroke" />
+                <ellipse cx="300" cy="217" rx="14" ry="3.5" vectorEffect="non-scaling-stroke" />
+                <ellipse cx="360" cy="217" rx="9" ry="2.5" opacity="0.6" vectorEffect="non-scaling-stroke" />
+            </g>
+            <g>
+                <circle r="5" fill={`rgba(${L},0.25)`} style={{ filter: "blur(4px)" }} />
+                <circle r="1.8" fill="#c9f06a" />
+                {animate && (
+                    <animateMotion dur="9s" repeatCount="indefinite">
+                        <mpath href={`#${pathId}`} />
+                    </animateMotion>
+                )}
+            </g>
+        </svg>
+    )
+}
+
+/* ---------- Variant: eight (όλες οι υπόλοιπες σελίδες) ---------- */
+function EightWatermark() {
+    return (
+        <>
+            {/* Αχνό φως πίσω από το «8» */}
+            <div
+                className="absolute -right-[6%] top-[8%] h-[95%] w-[60%]"
+                style={{ background: `radial-gradient(circle, rgba(${L},0.10), transparent 70%)` }}
+            />
+            {/* Γιγάντιο περίγραμμα, κομμένο στα άκρα */}
+            <svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+                <text
+                    x="330"
+                    y="320"
+                    textAnchor="middle"
+                    fontFamily="'Arial Black', Impact, 'Helvetica Neue', sans-serif"
+                    fontWeight="900"
+                    fontSize="440"
+                    fill="none"
+                    stroke={`rgba(${L},0.22)`}
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                >
+                    8
+                </text>
+            </svg>
+        </>
+    )
+}
+
+const ART = { ball: BallTrail, eight: EightWatermark }
+
+// Αχνό κέντρο ώστε τα cards να διαβάζονται
+const CENTER_FADE =
+    "radial-gradient(ellipse 55% 60% at 50% 55%, rgba(0,0,0,0.3) 25%, black 100%)"
+
+function PageBackground({ variant = "eight" }) {
+    const Art = ART[variant] ?? EightWatermark
+
+    return (
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
 
-            {/* Λαχανί λάμψεις αριστερά και δεξιά - μόνο desktop */}
-            <div className="hidden lg:block absolute -left-40 top-1/3 w-[500px] h-[500px] rounded-full bg-brand-accent/[0.06] blur-3xl" />
-            <div className="hidden lg:block absolute -right-24 -bottom-24 w-[600px] h-[600px] rounded-full bg-brand-accent/[0.06] blur-3xl" />
+            {/* 1. Φως κάτω από το hero (το top ταιριάζει με το ύψος του PageHero) */}
+            <div
+                className="absolute inset-x-0 top-56 h-[520px] sm:top-72 md:top-80"
+                style={{
+                    background:
+                        "radial-gradient(ellipse 60% 100% at 50% 0%, rgba(163,230,53,0.11), rgba(163,230,53,0.04) 45%, transparent 100%)",
+                    maskImage: "linear-gradient(to bottom, transparent 0, black 48px)",
+                    WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 48px)",
+                }}
+            />
 
-            {/* Λάμψη κάτω από το hero - στο κινητό όπως πριν, σε desktop πιο ήπια */}
-            <div className="absolute left-1/2 -translate-x-1/2 top-[200px] w-[360px] h-[200px] lg:w-[900px] lg:h-[200px] rounded-full bg-brand-accent/[0.03] lg:bg-brand-accent/[0.04] blur-3xl" />
-            {/* Watermark "8" - μόνο desktop */}
-            <span className="hidden lg:block absolute -right-10 bottom-6 select-none font-['Oswald'] font-bold leading-none text-brand-accent/[0.04] text-[420px]">
-                8
-            </span>
+            {/* 2. Η τέχνη του background: σταθερή στο μέγεθος της οθόνης */}
+            <div
+                className="fixed inset-0"
+                style={{
+                    filter: "drop-shadow(0 0 5px rgba(163,230,53,0.30))",
+                    maskImage: CENTER_FADE,
+                    WebkitMaskImage: CENTER_FADE,
+                }}
+            >
+                <Art />
+            </div>
+
+            {/* 3. Vignette: σκούρο στις άκρες της οθόνης, σταθερό στο scroll */}
+            <div
+                className="fixed inset-0"
+                style={{
+                    background:
+                        "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%)",
+                }}
+            />
         </div>
     )
 }

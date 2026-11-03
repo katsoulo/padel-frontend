@@ -6,6 +6,8 @@ import Avatar from "../components/Avatar";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import MatchCourt from "../components/MatchCourt";
+import TopGlowLine from "../components/TopGlowLine";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -18,34 +20,53 @@ function BookingDetailPage() {
     const [playerStats, setPlayerStats] = useState({})
     
     const formatDateTime = (iso) => {
-    const date = new Date(iso)
-    const now = new Date()
+        const date = new Date(iso)
+        const now = new Date()
 
-    //Καθαριζουμε τις ωρες για να συγκρινουμε μονο τις ημερες
-    const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+        //Καθαριζουμε τις ωρες για να συγκρινουμε μονο τις ημερες
+        const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 
-    const dateDay = startOfDay(date)
-    const today = startOfDay(now)
-    const tomorrow = new Date(today)
-    tomorrow.setDate(tomorrow.getDate() + 1)
+        const dateDay = startOfDay(date)
+        const today = startOfDay(now)
+        const tomorrow = new Date(today)
+        tomorrow.setDate(tomorrow.getDate() + 1)
 
-    const time = date.toLocaleString('el-GR', {
-        hour: '2-digit', minute: '2-digit', hour12: false,
-    })
+        const time = date.toLocaleString('el-GR', {
+            hour: '2-digit', minute: '2-digit', hour12: false,
+        })
 
-    if (dateDay.getTime() === today.getTime()) {
-        return `Σήμερα, ${time}`
+        if (dateDay.getTime() === today.getTime()) {
+            return `Σήμερα, ${time}`
+        }
+        if (dateDay.getTime() === tomorrow.getTime()) {
+            return `Αύριο, ${time}`
+        }
+
+        const fullDate = date.toLocaleString('el-GR', {
+            weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: false,
+        })
+        return fullDate
     }
-    if (dateDay.getTime() === tomorrow.getTime()) {
-        return `Αύριο, ${time}`
-    }
 
-    const fullDate = date.toLocaleString('el-GR', {
-        weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit', hour12: false,
-    })
-    return fullDate
-}
+    const SHORT_WEEKDAYS = ['Κυρ.', 'Δευτ.', 'Τρίτ.', 'Τετ.', 'Πέμπ.', 'Παρασ.', 'Σαββ.']
+
+    //Ετικέτα ημερομηνίας: "Σήμερα" / "Αύριο" / "Παρασ. 30/10" (χωρίς έτος)
+    const formatDateLabel = (iso) => {
+        const date = new Date(iso)
+        const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+        const today = startOfDay(new Date())
+        const tomorrow = new Date(today)
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        const dateDay = startOfDay(date)
+
+        if (dateDay.getTime() === today.getTime()) return 'Σήμερα'
+        if (dateDay.getTime() === tomorrow.getTime()) return 'Αύριο'
+
+        const dd = String(date.getDate()).padStart(2, '0')
+        const mm = String(date.getMonth() + 1).padStart(2, '0')
+        return `${SHORT_WEEKDAYS[date.getDay()]} ${dd}/${mm}`
+    }
 
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο, αλλιως ελευθερο)
     const getOwnTeamSize = (courtType) => {
@@ -118,7 +139,7 @@ function BookingDetailPage() {
         setActionLoading(true)
         setActionError('')
         try {
-            await apiClient.patch(`/booking/${bookingId}/cancel-my-booking`)
+            await apiClient.patch(`/bookings/${bookingId}/cancel-my-booking`)
             navigate(-1)
         } catch (err) {
             setActionError(err.response?.data?.message || 'Σφάλμα κατα την ακύρωση')
@@ -157,32 +178,56 @@ function BookingDetailPage() {
             />
 
             {/* Περιεχόμενο */}
-            <div className="relative z-10 p-3 sm:p-8 flex flex-col items-center">
+            <div className="relative z-10 p-3 pb-9 sm:p-8 sm:pb-16 flex flex-col items-center">
                 <div className="w-full max-w-5xl"> 
 
                     {/* Βασικα στοιχεια γηπεδου/ωρας */}
-                    <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg mb-4 text-center flex flex-col items-center">
-                        <h1 className="text-white text-xl sm:text-2xl font-bold mb-1">{item.courtName}</h1>
-                        <div className="flex flex-col items-center gap-1 text-slate-200 text-base sm:text-lg text-center">
-                            {/* Γραμμή 1: εικονίδιο ημερολογίου + ημέρα και ημερομηνία (π.χ. "Παρασκευή 30/10/2026") */}
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-                                <CalendarDays size={16} className="flex-shrink-0 text-brand-accent" />
-                                {formatDateTime(item.startTime).split(',')[0]}
-                            </span>
-
-                            {/* Γραμμή 2: ρολόι + ώρες (π.χ. "20:30 - 22:00") */}
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-                                <Clock size={16} className="flex-shrink-0 text-brand-accent" />
-                                {formatDateTime(item.startTime).split(',')[1]?.trim()}
-                                {item.endTime && ` - ${new Date(item.endTime).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })}`}
-                            </span>
+                    <div className="relative bg-brand-surface border border-t-0 border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 rounded-lg mb-4 overflow-hidden">
+                        <TopGlowLine />
+                        {/* Κεφαλίδα: γήπεδο + τύπος ματς */}
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 border-b border-zinc-700">
+                            <h1 className="text-white text-lg sm:text-xl font-bold">{item.courtName}</h1>
+                            {matchRequest && (
+                                <MatchTypeBadge isFriendly={matchRequest.isFriendlyMatchRequest} className="text-sm" />
+                            )}
                         </div>
-                        {/* Τύπος ματς: μόνο όταν υπάρχει ανοιχτό αίτημα (όχι σε απλή κράτηση γηπέδου) */}
-                        {matchRequest && (
-                            <div className="mt-2">
-                                <MatchTypeBadge isFriendly={matchRequest.isFriendlyMatchRequest} className="text-base" />
+
+                        {/* Ημερομηνία | Ώρα */}
+                        <div className="grid grid-cols-2 divide-x divide-zinc-800">
+                            <div className="flex items-center justify-center sm:justify-start gap-3 px-3 py-4 sm:px-6 min-w-0">
+                                <span className="hidden sm:flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-accent/10 ring-1 ring-brand-accent/30">
+                                    <CalendarDays size={18} className="text-brand-accent" />
+                                </span>
+                                <div className="min-w-0 text-center sm:text-left">
+                                    <span className="flex items-center justify-center sm:justify-start gap-1 text-xs text-slate-400">
+                                        <CalendarDays size={12} className="sm:hidden text-brand-accent" />
+                                        Ημερομηνία
+                                    </span>
+                                    <span className="block whitespace-nowrap text-slate-100 font-semibold text-sm sm:text-base">
+                                        {formatDateLabel(item.startTime)}
+                                    </span>
+                                </div>
                             </div>
-                        )}
+
+                            <div className="flex items-center justify-center sm:justify-start gap-3 px-3 py-4 sm:px-6 min-w-0">
+                                <span className="hidden sm:flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-accent/10 ring-1 ring-brand-accent/30">
+                                    <Clock size={18} className="text-brand-accent" />
+                                </span>
+                                <div className="min-w-0 text-center sm:text-left">
+                                    <span className="flex items-center justify-center sm:justify-start gap-1 text-xs text-slate-400 whitespace-nowrap">
+                                        <Clock size={12} className="sm:hidden text-brand-accent" />
+                                        Ώρα
+                                        {item.endTime && (
+                                            <span>· {Math.round((new Date(item.endTime) - new Date(item.startTime)) / 60000)} λεπτά</span>
+                                        )}
+                                    </span>
+                                    <span className="block whitespace-nowrap text-slate-100 font-semibold text-sm sm:text-base">
+                                        {formatDateTime(item.startTime).split(',')[1]?.trim()}
+                                        {item.endTime && ` - ${new Date(item.endTime).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })}`}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Αν υπαρχει ανοιχτο αιτημα(matchRequest) δειχνουμε ομαδες με avatar κυκλους */}
@@ -224,6 +269,13 @@ function BookingDetailPage() {
                             </div>
                         )
 
+                        const isPadel = courtType === 'PADEL'
+                        const youId = item.isJoined ? null : creatorUser?.id //στις δικές σου κρατήσεις ο δημιουργός είσαι εσύ
+                        const toSeat = (p) => ({ type: 'player', player: p })
+                        const emptySeats = (n) => Array.from({ length: n }, () => ({ type: 'empty' }))
+                        const anonSeats = (n) => Array.from({ length: n }, () => ({ type: 'anonymous' }))
+                        let courtProps = null
+
                         let slotsSection
 
                         if (ownTeamSize === null) {
@@ -245,6 +297,15 @@ function BookingDetailPage() {
                             //Ο,τι περισσευει μεχρι τη χωρητικοτητα ειναι ανωνυμοι παικτες (μονο Παντελ/Τενις)
                             const anonymousCount = fixedCapacity !== null ? remaining - emptyCount : 0
 
+                            if (isPadel) {
+                                const seats = [...allPlayers.map(toSeat), ...anonSeats(anonymousCount), ...emptySeats(emptyCount)]
+                                courtProps = {
+                                    leftSeats: seats.slice(0, 2),
+                                    rightSeats: seats.slice(2, 4),
+                                    caption: 'Ελεύθερη σύνθεση ομάδων',
+                                }
+                            }
+
                             slotsSection = (
                                 <div className="flex items-start gap-3 flex-wrap justify-center">
                                     {allPlayers.map((p, i) => renderSlot(p, p.id ?? i))}
@@ -263,6 +324,15 @@ function BookingDetailPage() {
                             const team2Players = team2Participants.map(toPlayerLike).filter(Boolean)
                             const team2TotalSpots = totalSpots - ownTeamSize
                             const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
+
+                            if (isPadel) {
+                                courtProps = {
+                                    leftSeats: [...team1Players.map(toSeat), ...emptySeats(team1Empty)],
+                                    rightSeats: [...team2Players.map(toSeat), ...emptySeats(team2Empty)],
+                                    leftLabel: item.isJoined ? 'Ομάδα Α' : 'Η ομάδα σου',
+                                    rightLabel: item.isJoined ? 'Ομάδα Β' : 'Αντίπαλοι',
+                                }
+                            }
 
                             slotsSection = (
                                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-16 sm:justify-center w-full">
@@ -285,6 +355,52 @@ function BookingDetailPage() {
                                         </div>
                                     </div>
                                 </div>
+                            )
+                        }
+
+                        if (courtProps) {
+                            const needed = matchRequest.playersNeeded - matchRequest.participants.length
+                            return (
+                                <MatchCourt
+                                    {...courtProps}
+                                    youId={youId}
+                                    header={
+                                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                                            <h2 className="flex items-center gap-1.5 text-base font-semibold text-white sm:text-lg">
+                                                <User size={18} className="text-brand-accent" />
+                                                Συμμετέχοντες
+                                            </h2>
+                                            <p className="text-sm text-white/80">
+                                                <span className="font-semibold text-brand-accent">
+                                                    {matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${needed} παίκτες`}
+                                                </span>
+                                                {' · '}
+                                                {matchRequest.participants.length + 1}/{totalSpots} θέσεις
+                                            </p>
+                                        </div>
+                                    }
+                                    footer={
+                                        showActionButton && (
+                                            <div className="flex flex-col items-center px-4 py-4 sm:px-6">
+                                                <button
+                                                    onClick={item.isJoined ? handleLeave : handleCancel}
+                                                    disabled={actionLoading}
+                                                    className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-zinc-700 bg-white/[0.03] px-6 py-2.5 text-sm font-semibold text-slate-300 transition-all hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                                                >
+                                                    <LogOut size={15} className="text-slate-400 transition-colors group-hover:text-red-300" />
+                                                    {actionLoading
+                                                        ? 'Επεξεργασία...'
+                                                        : item.isJoined
+                                                            ? 'Αποχώρηση από το Ματς'
+                                                            : 'Ακύρωση Κράτησης'}
+                                                </button>
+                                                {actionError && (
+                                                    <p className="mt-2 text-center text-sm text-red-400">{actionError}</p>
+                                                )}
+                                            </div>
+                                        )
+                                    }
+                                />
                             )
                         }
 
@@ -332,16 +448,16 @@ function BookingDetailPage() {
                     {/* Αν δεν υπάρχει matchRequest είναι απλη κανονικη κρατηση γηπεδου */}
                     {!matchRequest && (
                         <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg">
-                            <p className="text-slate-400 text-sm">
-                                Kανονική κράτηση γηπέδου - δεν συνδέεται με ανοιχτό αίτημα για ματς.
+                            <p className="text-center text-slate-300 text-lg">
+                                Kράτηση ολόκληρου γηπέδου.
                             </p>
                         </div>
                     )}
                     {/* Στατιστικα Παικτων */}
                     {matchRequest && (
-                        <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg flex flex-col justify-between">
+                        <div className="bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/20 shadow-md shadow-black/20 p-4 sm:p-6 rounded-lg mb-4 flex flex-col justify-between">
                             <div>
-                                <h2 className="text-white text-lg font-semibold flex items-center gap-2 mb-4">
+                                <h2 className="text-white text-lg font-semibold flex items-center gap-2 pb-3 mb-1 border-b border-zinc-600">
                                     <Trophy size={18} className="text-brand-accent" />
                                     Στατιστικά Παικτών
                                 </h2>

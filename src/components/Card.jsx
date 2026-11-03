@@ -17,6 +17,7 @@ function Card({
   highlighted = false,
   emphasis = false,
   accent = null,          // π.χ. 'bg-brand-accent' ή 'bg-yellow-500' για λωρίδα αριστερά
+  topGlow = true,        // απαλή λαχανί λάμψη στο πάνω περιγραμμα
   className = '',
   children,
   ...props
@@ -42,9 +43,17 @@ const ring = highlighted
 
   return (
     <Tag
-      className={`${surface} relative overflow-hidden border ${border} ${ring} rounded-xl ${shadow} ${flat ? 'duration-500' : ''} ${hoverClass} ${className}`}
+      className={`${surface} relative overflow-hidden ${topGlow && !flat ? 'border-t-0' : ''} border ${border} ${ring} rounded-xl ${shadow} ${flat ? 'duration-500' : ''} ${hoverClass} ${className}`}
       {...props}
     >
+      {topGlow && !flat && (
+        <>
+          {/* λεπτή λαχανί γραμμή πάνω στο περιγραμμα */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-brand-accent/70 to-transparent" />
+          {/* θολή αντανάκλαση της ίδιας γραμμής, για να "λάμπει" το περιγραμμα */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-[3px] bg-gradient-to-r from-transparent via-brand-accent/25 to-transparent blur-[3px]" />
+        </>
+      )}
       {accent && <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${accent}`} />}
       {children}
     </Tag>

@@ -4,6 +4,7 @@ import apiClient from "../api/client";
 import { Trash2, ChevronRight, Calendar, Clock, Users, LogOut, X, CalendarX2 } from "lucide-react";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import TopGlowLine from "../components/TopGlowLine";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
@@ -145,8 +146,7 @@ function MyBookingsPage() {
                 backTo="/dashboard"
             />
 
-            <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16 mt-2">
-
+            <div className=" max-w-3xl mx-auto px-4 sm:px-6 pb-16 mt-2">
                 {/*Kαρτελες Επερχομενες και Ιστορικο*/}
                 <div className = "relative z-10 inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 mb-6 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">
                     <button
@@ -190,8 +190,9 @@ function MyBookingsPage() {
                         <div 
                             key = {item.key} 
                             onClick = {() => navigate('/booking-detail', {state: {item} })}
-                            className = "group relative bg-brand-surface rounded-xl border border-white/5 overflow-hidden cursor-pointer transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:shadow-lg hover:shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
+                            className = "group relative bg-brand-surface rounded-xl border border-t-0 border-white/5 overflow-hidden cursor-pointer transition-all hover:border-brand-accent/30 hover:bg-zinc-800/80 hover:shadow-lg hover:shadow-black/20 ring-1 ring-brand-accent/20 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/40"
                         >
+                            <TopGlowLine />
 
                             {/* Status accent bar */}
                             <div className = {`absolute left-0 top-0 bottom-0 w-1 ${status.dot}`} />

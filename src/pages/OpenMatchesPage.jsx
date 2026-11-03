@@ -259,7 +259,7 @@ function OpenMatchesPage() {
             onBack={handleBack}
         />
 
-        <div className="p-4 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative z-10 ">
+        <div className="p-4 pb-10 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative z-10 ">
 
             {error && <p className="text-red-400 mb-4"> {error}</p>}
 

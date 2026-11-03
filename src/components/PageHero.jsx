@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
+import HeaderActions from "./HeaderActions";
 
 // Προεπιλεγμένη φωτογραφία, αν η σελίδα δεν δώσει δική της
 const DEFAULT_HERO_IMAGE =
@@ -25,46 +26,83 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
     }
 
     return (
-        <div className="relative h-56 sm:h-72 md:h-80 w-full overflow-hidden">
-            <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
-            {/* Σκούρα gradients ώστε το hero να ενώνεται ομαλά με το φόντο της σελίδας */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
+        <>
+            {/* ΚΙΝΗΤΟ: όπως ήταν μέχρι τώρα */}
+            <div className="md:hidden relative h-56 sm:h-72 w-full overflow-hidden">
+                <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
 
-            <div className="relative h-full p-6 md:p-8">
-                <div className="absolute top-3 sm:top-6 md:top-8 left-3 sm:left-6 md:left-8 right-3 sm:right-6 md:right-8 flex justify-between items-start">
-                    {/* Πίσω: στρογγυλό κουμπί με βελάκι, πάνω αριστερά */}
-                    <button
-                        type="button"
-                        onClick={handleBack}
-                        aria-label="Πίσω"
-                        className="w-9 h-9 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm border border-brand-accent/60 text-brand-accent hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
-                    >
-                        <ChevronLeft size={24} />
-                    </button>
+                <div className="relative h-full p-6">
+                    <div className="absolute top-3 sm:top-6 left-3 sm:left-6 right-3 sm:right-6 flex justify-between items-start">
+                        <button
+                            type="button"
+                            onClick={handleBack}
+                            aria-label="Πίσω"
+                            className="w-9 h-9 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm border border-brand-accent/60 text-brand-accent hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
+                        >
+                            <ChevronLeft size={24} />
+                        </button>
 
-                    {/* Λογότυπο: πάνω δεξιά, πατιέται και πάει στο dashboard */}
-                    <Link to="/dashboard" className="-mr-4 -mt-2">
-                        <img src={logo} alt="elev8" className="h-20 sm:h-20 md:h-28 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
-                    </Link>
-                </div>
+                        <Link to="/dashboard" className="-mr-4 -mt-2">
+                            <img src={logo} alt="elev8" className="h-20 w-auto drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity" />
+                        </Link>
+                    </div>
 
-                {/* Τίτλος (και προαιρετικά εικονίδιο + υπότιτλος) στο κέντρο */}
-                <div className="h-full flex-col flex items-center justify-center text-center mt-4 sm:mt-4 md:mt-6">
-                    <h1 className={`flex items-center justify-center gap-2 sm:gap-3 font-bold text-white drop-shadow-md px-4 leading-tight sm:text-3xl md:text-4xl ${
-                        compactTitle ? 'text-lg whitespace-nowrap sm:whitespace-normal' : 'text-xl'
-                    }`}>
-                        {Icon && <Icon className="text-brand-accent shrink-0 w-6 h-6 md:w-10 md:h-10" />}
-                        <span>{title}</span>
-                    </h1>
-                    {subtitle && (
-                        <p className="text-slate-300 text-xs sm:text-sm md:text-base mt-1 drop-shadow-md px-4">
-                            {subtitle}
-                        </p>
-                    )}
+                    <div className="h-full flex-col flex items-center justify-center text-center mt-4">
+                        <h1 className={`flex items-center justify-center gap-2 font-bold text-white drop-shadow-md px-4 leading-tight sm:text-3xl ${
+                            compactTitle ? 'text-lg whitespace-nowrap sm:whitespace-normal' : 'text-xl'
+                        }`}>
+                            {Icon && <Icon className="text-brand-accent shrink-0 w-6 h-6" />}
+                            <span>{title}</span>
+                        </h1>
+                        {subtitle && (
+                            <p className="text-slate-300 text-xs sm:text-sm mt-1 drop-shadow-md px-4">
+                                {subtitle}
+                            </p>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+
+            {/* ΥΠΟΛΟΓΙΣΤΗΣ (md και πάνω): hero band όπως στο Dashboard */}
+            <div
+                className="hidden md:block relative z-30 bg-cover bg-center"
+                style={{ backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55), rgba(10,10,10,0.98)), url(${image})` }}
+            >
+                <div className="w-full px-8 py-16 lg:py-24 flex items-center gap-3">
+
+                    {/* Αριστερή στήλη: λογότυπο */}
+                    <div className="flex-1 relative flex justify-start">
+                        <Link to="/dashboard" className="absolute left-0 top-1/2 -translate-y-[65%]">   {/* ΑΛΛΑΓΗ 1 */}
+                            <img
+                                src={logo}
+                                alt="elev8"
+                                className="-ml-2 lg:-ml-6 md:h-25 lg:h-36 xl:h-40 w-auto object-contain drop-shadow-lg cursor-pointer hover:opacity-70 transition-opacity"
+                            />
+                        </Link>
+                    </div>
+
+                    {/* Κεντρική στήλη: τίτλος */}
+                    <div className="flex-1 flex flex-col items-center justify-center text-center md:min-h-[68px] lg:min-h-[76px]">   {/* ΑΛΛΑΓΗ 2 */}
+                        <h1 className="flex items-center justify-center gap-3 font-bold text-white drop-shadow-md leading-tight md:text-3xl lg:text-4xl">
+                            {Icon && <Icon className="text-brand-accent shrink-0 w-8 h-8 lg:w-10 lg:h-10" />}
+                            <span>{title}</span>
+                        </h1>
+                        {subtitle && (
+                            <p className="text-slate-300 md:text-base mt-1 drop-shadow-md">
+                                {subtitle}
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Δεξιά στήλη: ειδοποιήσεις + avatar */}
+                    <div className="flex-1 flex justify-end items-center -translate-y-[60%]">
+                        <HeaderActions />
+                    </div>
+                </div>
+            </div>
+        </>
     )
 }
 

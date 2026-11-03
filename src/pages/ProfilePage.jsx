@@ -1,13 +1,48 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import apiClient from "../api/client";
-import { Pencil, Check, X as XIcon, Camera, Lock, User, Mail, Phone, ChevronLeft, TrendingUp, Swords, Award, Percent } from "lucide-react";
+import {
+    Pencil, Check, X as XIcon, Camera, Lock, Mail, Phone, ChevronDown,
+    TrendingUp, Swords, Award, Percent, Trophy, User,
+} from "lucide-react";
 import Card from "../components/Card";
 import PageBackground from "../components/PageBackground";
+import PageHero from "../components/PageHero";
 
+// Φωτογραφία για το hero της σελίδας
+const HERO_IMAGE =
+    "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
+
+// Κοινά στυλ για inputs και κουμπιά, ώστε όλη η σελίδα να είναι ομοιόμορφη
+const inputClass =
+    "w-full rounded-xl border border-zinc-700/80 bg-zinc-900/80 px-3.5 py-2.5 text-base text-white placeholder-slate-500 outline-none transition-colors focus:border-brand-accent/70 focus:ring-1 focus:ring-brand-accent/30 sm:text-sm";
+const primaryBtn =
+    "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-brand-accent px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
+const secondaryBtn =
+    "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm text-slate-300 transition-colors hover:border-zinc-500 hover:text-white disabled:opacity-50";
+
+const ROLE_LABELS = { PLAYER: 'Παίκτης', OWNER: 'Ιδιοκτήτης', ADMIN: 'Διαχειριστής' }
+
+function Field({ label, children }) {
+    return (
+        <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-400">{label}</label>
+            {children}
+        </div>
+    )
+}
+
+function InfoRow({ icon: Icon, children }) {
+    return (
+        <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3.5 py-2.5 text-sm text-slate-200">
+            <Icon size={15} className="shrink-0 text-brand-accent" />
+            {children}
+        </div>
+    )
+}
 
 function ProfilePage() {
-    const {id} = useParams()
+    const { id } = useParams()
     const loggedInUser = JSON.parse(localStorage.getItem('user'))
     //Αν δεν υπαρχει :id στο  URL(/profile) δειχνουμε τον ιδιο τον χρηστη
     const targetId = id || loggedInUser.id
@@ -20,8 +55,9 @@ function ProfilePage() {
     const [matches, setMatches] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
-    const navigate =useNavigate()
     const [activeTab, setActiveTab] = useState('COMPETITIVE')
+    const MATCHES_PER_PAGE = 3
+    const [visibleCount, setVisibleCount] = useState(MATCHES_PER_PAGE) //πόσα ματς φαίνονται αυτή τη στιγμή
 
     //Επεξεργασία ονοματεπώνυμου/τηλεφώνου (μόνο για το δικό μου προφίλ)
     const [isEditing, setIsEditing] = useState(false)
@@ -36,7 +72,7 @@ function ProfilePage() {
     const [uploadingAvatar, setUploadingAvatar] = useState(false)
     const [avatarError, setAvatarError] = useState('')
 
-    //Αλλαγή κωδικού
+    //Αλλαγή κωδικού (μέσα στην επεξεργασία)
     const [showPasswordForm, setShowPasswordForm] = useState(false)
     const [currentPassword, setCurrentPassword] = useState('')
     const [newPassword, setNewPassword] = useState('')
@@ -45,9 +81,11 @@ function ProfilePage() {
     const [passwordSuccess, setPasswordSuccess] = useState('')
     const [changingPassword, setChangingPassword] = useState(false)
 
-    useEffect (() => {
+    useEffect(() => {
         setLoading(true)
-        Promise.all ([
+        setVisibleCount(MATCHES_PER_PAGE)
+        window.scrollTo(0, 0)
+        Promise.all([
             apiClient.get(`/users/${targetId}`),
             apiClient.get(`/users/${targetId}/stats`),
             apiClient.get(`/users/${targetId}/matches`),
@@ -62,7 +100,7 @@ function ProfilePage() {
                 setEditFullName(userRes.data.fullName)
                 setEditPhone(loggedInUser.phone || '')
             })
-            .catch(() => setError(' Δεν ηταν δυνατη η φόρτωση του προφίλ'))
+            .catch(() => setError('Δεν ήταν δυνατή η φόρτωση του προφίλ'))
             .finally(() => setLoading(false))
     }, [targetId])
 
@@ -84,6 +122,15 @@ function ProfilePage() {
         return name.split(' ').filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 2).join('')
     }
 
+    const resetPasswordForm = () => {
+        setShowPasswordForm(false)
+        setCurrentPassword('')
+        setNewPassword('')
+        setConfirmPassword('')
+        setPasswordError('')
+        setPasswordSuccess('')
+    }
+
     //--- Επεξεργασία ονόματος/τηλεφώνου ---
     const startEditing = () => {
         setEditFullName(player.fullName)
@@ -95,6 +142,7 @@ function ProfilePage() {
     const cancelEditing = () => {
         setIsEditing(false)
         setProfileError('')
+        resetPasswordForm()
     }
 
     const saveProfile = async () => {
@@ -118,6 +166,7 @@ function ProfilePage() {
             localStorage.setItem('user', JSON.stringify(updatedLocalUser))
 
             setIsEditing(false)
+            resetPasswordForm()
         } catch (err) {
             setProfileError(err.response?.data?.message || 'Σφάλμα κατά την ενημέρωση προφίλ')
         } finally {
@@ -189,7 +238,7 @@ function ProfilePage() {
             await apiClient.patch('/auth/change-password', {
                 currentPassword, newPassword, confirmPassword,
             })
-            setPasswordSuccess('Ο κωδικός ενημερώθηκε επιτυχώς!')
+            setPasswordSuccess('Ο κωδικός ενημερώθηκε επιτυχώς')
             setCurrentPassword('')
             setNewPassword('')
             setConfirmPassword('')
@@ -201,42 +250,68 @@ function ProfilePage() {
         }
     }
 
-    if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
-    if (error) return <p className = "text-red-400 p-8">{error}</p>
-    if (!player) return <p className = "text-slate-400 p-8">O παίκτης δεν βρέθηκε</p>
+    if (loading) return <p className="p-8 text-slate-400">Φόρτωση...</p>
+    if (error) return <p className="p-8 text-red-400">{error}</p>
+    if (!player) return <p className="p-8 text-slate-400">Ο παίκτης δεν βρέθηκε</p>
 
     //Χωρίζουμε τα ματς σε ανταγωνιστικά/φιλικά, και υπολογίζουμε νίκες/ήττες στα ανταγωνιστικά
-    const competitiveMatches = matches.filter((p) => p.match.matchType === 'COMPETITIVE') 
+    const competitiveMatches = matches.filter((p) => p.match.matchType === 'COMPETITIVE')
     const friendlyMatches = matches.filter((p) => p.match.matchType === 'FRIENDLY')
-    const competitiveWins = competitiveMatches.filter((p) => p.team === p.match.winningTeam).length //νικες στα competitive
-    const competitiveLosses = competitiveMatches.length - competitiveWins //υπολογισμο ηττων
+    const competitiveWins = competitiveMatches.filter((p) => p.team === p.match.winningTeam).length
+    const competitiveLosses = competitiveMatches.length - competitiveWins
+    const competitiveWinPct = competitiveMatches.length
+        ? Math.round((competitiveWins / competitiveMatches.length) * 100)
+        : 0
     const filteredMatches = activeTab === 'COMPETITIVE' ? competitiveMatches : friendlyMatches
-    const nameOf = (p) => p.user?.fullName || `${p.guestName} (guest)` // επιστρεφει ειτε το ονομα του χρηστη, ειτε το guestName
+    const visibleMatches = filteredMatches.slice(0, visibleCount)
+    const remainingMatches = filteredMatches.length - visibleMatches.length
+    // Εγγεγραμμένοι παίκτες: link στο προφίλ τους. Guests: απλό κείμενο (δεν έχουν προφίλ)
+    const renderNames = (list) =>
+        list.map((p, i) => (
+            <span key={p.user?.id ?? `guest-${i}`}>
+                {i > 0 && ', '}
+                {p.user?.id ? (
+                    <Link
+                        to={`/players/${p.user.id}`}
+                        className="transition-colors hover:text-brand-accent hover:underline"
+                    >
+                        {p.user.fullName}
+                    </Link>
+                ) : (
+                    `${p.guestName} (guest)`
+                )}
+            </span>
+        ))
 
-    
-        return (
+    const tabs = [
+        { key: 'COMPETITIVE', label: 'Ανταγωνιστικά', count: competitiveMatches.length },
+        { key: 'FRIENDLY', label: 'Φιλικά', count: friendlyMatches.length },
+    ]
+
+    const statCards = stats ? [
+        { label: 'Elo rating', value: player.rating, icon: TrendingUp, accent: true },
+        { label: 'Ματς', value: stats.totalMatches, icon: Swords },
+        { label: 'Νίκες - Ήττες', value: `${stats.wins} - ${stats.losses}`, icon: Award },
+        { label: 'Win rate', value: `${stats.winRate}%`, icon: Percent },
+    ] : []
+
+    return (
         <div className="relative min-h-screen overflow-hidden">
             <PageBackground />
 
-            <div className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">
-                {/* Header */}
-                <div className="mb-6 flex items-center justify-between">
-                    <h1 className="text-2xl font-bold text-white">
-                        {isOwnProfile ? 'Το προφίλ μου' : 'Προφίλ Παίκτη'}
-                    </h1>
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-700 bg-brand-surface px-3 py-1.5 text-sm text-slate-300 transition-colors hover:border-brand-accent/60 hover:text-brand-accent"
-                    >
-                        <ChevronLeft size={16} />
-                        Πίσω
-                    </button>
-                </div>
+            <div className="relative z-10">
+                <PageHero
+                    title={isOwnProfile ? 'Το προφίλ μου' : 'Προφίλ παίκτη'}
+                    subtitle={isOwnProfile ? 'Στατιστικά, ιστορικό και ρυθμίσεις λογαριασμού' : player.fullName}
+                    icon={User}
+                    image={HERO_IMAGE}
+                />
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr] lg:items-start">
-                    {/* ΑΡΙΣΤΕΡΑ: προφίλ + κωδικός */}
-                    <div className="space-y-6">
-                        <Card hover={false} className="p-6">
+                <div className="relative z-10 mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-10">
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr] lg:items-start">
+
+                        {/* ΑΡΙΣΤΕΡΑ: προφίλ */}
+                        <Card flat hover={false} className="p-6">
                             {/* Avatar */}
                             <div className="flex flex-col items-center">
                                 <div className="relative">
@@ -244,15 +319,18 @@ function ProfilePage() {
                                         <img
                                             src={avatarPreview || getAvatarFullUrl(player.avatarUrl)}
                                             alt="Avatar"
-                                            className="h-24 w-24 rounded-full object-cover ring-2 ring-brand-accent/40"
+                                            className="h-28 w-28 rounded-full object-cover ring-4 ring-brand-accent/30"
                                         />
                                     ) : (
-                                        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-brand-accent/10 text-3xl font-bold text-brand-accent ring-2 ring-brand-accent/40">
+                                        <div className="flex h-28 w-28 items-center justify-center rounded-full bg-brand-accent/10 text-4xl font-bold text-brand-accent ring-4 ring-brand-accent/30">
                                             {getInitials(player.fullName)}
                                         </div>
                                     )}
                                     {isOwnProfile && (
-                                        <label className="absolute -bottom-1 -right-1 cursor-pointer rounded-full bg-brand-accent p-2 text-black shadow-md transition-colors hover:bg-brand-accent-hover">
+                                        <label
+                                            aria-label="Αλλαγή φωτογραφίας"
+                                            className="absolute bottom-0 right-0 cursor-pointer rounded-full border-2 border-zinc-900 bg-brand-accent p-2 text-black shadow-md transition-colors hover:bg-brand-accent-hover"
+                                        >
                                             <Camera size={14} />
                                             <input
                                                 type="file"
@@ -265,18 +343,18 @@ function ProfilePage() {
                                 </div>
 
                                 {isOwnProfile && avatarFile && (
-                                    <div className="mt-3 flex flex-col items-center gap-1">
+                                    <div className="mt-4 flex w-full flex-col items-center gap-2">
                                         <button
                                             onClick={handleAvatarUpload}
                                             disabled={uploadingAvatar}
-                                            className="cursor-pointer rounded-lg bg-brand-accent px-3 py-1.5 text-sm font-semibold text-black transition-colors hover:bg-brand-accent-hover disabled:opacity-50"
+                                            className={`${primaryBtn} w-full`}
                                         >
                                             {uploadingAvatar ? 'Ανέβασμα...' : 'Αποθήκευση φωτογραφίας'}
                                         </button>
                                         <button
                                             onClick={cancelAvatarSelection}
                                             disabled={uploadingAvatar}
-                                            className="cursor-pointer text-xs text-slate-400 hover:text-white"
+                                            className="cursor-pointer text-xs text-slate-400 transition-colors hover:text-white"
                                         >
                                             Ακύρωση
                                         </button>
@@ -286,26 +364,26 @@ function ProfilePage() {
                             </div>
 
                             {isEditing ? (
-                                <div className="mt-5 space-y-3">
-                                    <div>
-                                        <label className="mb-1 block text-xs text-slate-400">Ονοματεπώνυμο</label>
+                                <div className="mt-6 space-y-4">
+                                    <Field label="Ονοματεπώνυμο">
                                         <input
                                             type="text"
                                             value={editFullName}
                                             onChange={(e) => setEditFullName(e.target.value)}
-                                            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 p-2.5 text-white outline-none transition-colors focus:border-brand-accent/60"
+                                            autoComplete="name"
+                                            className={inputClass}
                                         />
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block text-xs text-slate-400">Τηλέφωνο</label>
+                                    </Field>
+                                    <Field label="Τηλέφωνο">
                                         <input
                                             type="tel"
                                             value={editPhone}
                                             onChange={(e) => setEditPhone(e.target.value)}
                                             placeholder="π.χ. 6912345678"
-                                            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 p-2.5 text-white outline-none transition-colors focus:border-brand-accent/60"
+                                            autoComplete="tel"
+                                            className={inputClass}
                                         />
-                                    </div>
+                                    </Field>
 
                                     {profileError && <p className="text-sm text-red-400">{profileError}</p>}
 
@@ -313,7 +391,7 @@ function ProfilePage() {
                                         <button
                                             onClick={saveProfile}
                                             disabled={savingProfile}
-                                            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-brand-accent to-lime-500 px-4 py-2 text-sm font-semibold text-black transition-opacity disabled:opacity-50"
+                                            className={`${primaryBtn} flex-1`}
                                         >
                                             <Check size={16} />
                                             {savingProfile ? 'Αποθήκευση...' : 'Αποθήκευση'}
@@ -321,244 +399,267 @@ function ProfilePage() {
                                         <button
                                             onClick={cancelEditing}
                                             disabled={savingProfile}
-                                            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-800 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-zinc-700"
+                                            className={secondaryBtn}
                                         >
                                             <XIcon size={16} />
                                             Ακύρωση
                                         </button>
                                     </div>
+
+                                    {/* Αλλαγή κωδικού: μέσα στην επεξεργασία */}
+                                    <div className="border-t border-white/10 pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPasswordForm((prev) => !prev)}
+                                            aria-expanded={showPasswordForm}
+                                            className="flex w-full cursor-pointer items-center justify-between text-sm font-medium text-slate-300 transition-colors hover:text-white"
+                                        >
+                                            <span className="flex items-center gap-2.5">
+                                                <Lock size={15} className="text-slate-500" />
+                                                Αλλαγή κωδικού
+                                            </span>
+                                            <ChevronDown
+                                                size={16}
+                                                className={`text-slate-500 transition-transform ${showPasswordForm ? 'rotate-180' : ''}`}
+                                            />
+                                        </button>
+
+                                        {showPasswordForm && (
+                                            <form onSubmit={handlePasswordChange} className="mt-4 space-y-3">
+                                                <Field label="Τρέχων κωδικός">
+                                                    <input
+                                                        type="password"
+                                                        value={currentPassword}
+                                                        onChange={(e) => setCurrentPassword(e.target.value)}
+                                                        autoComplete="current-password"
+                                                        className={inputClass}
+                                                    />
+                                                </Field>
+                                                <Field label="Νέος κωδικός">
+                                                    <input
+                                                        type="password"
+                                                        value={newPassword}
+                                                        onChange={(e) => setNewPassword(e.target.value)}
+                                                        autoComplete="new-password"
+                                                        className={inputClass}
+                                                    />
+                                                </Field>
+                                                <Field label="Επιβεβαίωση νέου κωδικού">
+                                                    <input
+                                                        type="password"
+                                                        value={confirmPassword}
+                                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                                        autoComplete="new-password"
+                                                        className={inputClass}
+                                                    />
+                                                </Field>
+
+                                                {passwordError && <p className="text-sm text-red-400">{passwordError}</p>}
+                                                {passwordSuccess && <p className="text-sm text-brand-accent">{passwordSuccess}</p>}
+
+                                                <button
+                                                    type="submit"
+                                                    disabled={changingPassword}
+                                                    className={`${secondaryBtn} w-full`}
+                                                >
+                                                    {changingPassword ? 'Ενημέρωση...' : 'Ενημέρωση κωδικού'}
+                                                </button>
+                                            </form>
+                                        )}
+                                    </div>
                                 </div>
                             ) : (
                                 <>
-                                    <div className="mt-4 text-center">
-                                        <h2 className="flex items-center justify-center gap-1.5 text-xl font-semibold text-white">
-                                            <User size={18} className="text-brand-accent" />
-                                            {player.fullName}
-                                        </h2>
-                                        <span className="mt-2 inline-block rounded-full bg-brand-accent/15 px-3 py-0.5 text-xs font-semibold text-brand-accent">
-                                            Ρόλος: {player.role}
+                                    <div className="mt-5 text-center">
+                                        <h2 className="text-xl font-semibold text-white">{player.fullName}</h2>
+                                        <span className="mt-2 inline-block rounded-full border border-brand-accent/30 bg-brand-accent/10 px-3 py-0.5 text-xs font-medium text-brand-accent">
+                                            {ROLE_LABELS[player.role] || player.role}
                                         </span>
                                     </div>
 
-                                    <div className="mt-5 space-y-2">
+                                    <div className="mt-6 space-y-2">
                                         {isOwnProfile && (
                                             <>
-                                                <div className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-300">
-                                                    <Mail size={15} className="shrink-0 text-brand-accent" />
+                                                <InfoRow icon={Mail}>
                                                     <span className="truncate">{loggedInUser.email}</span>
-                                                </div>
-                                                <div className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-300">
-                                                    <Phone size={15} className="shrink-0 text-brand-accent" />
+                                                </InfoRow>
+                                                <InfoRow icon={Phone}>
                                                     {loggedInUser.phone || <span className="italic text-slate-500">Δεν έχει οριστεί τηλέφωνο</span>}
-                                                </div>
+                                                </InfoRow>
                                             </>
                                         )}
 
                                         {/* Ο owner βλέπει email & τηλέφωνο και σε προφίλ ΑΛΛΩΝ παικτών */}
                                         {!isOwnProfile && isOwnerViewer && (
                                             <>
-                                                <div className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-300">
-                                                    <Mail size={15} className="shrink-0 text-brand-accent" />
+                                                <InfoRow icon={Mail}>
                                                     <span className="truncate">{player.email}</span>
-                                                </div>
-                                                {player.phone ? (
-                                                    <a
-                                                        href={`tel:${player.phone}`}
-                                                        className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm text-brand-accent hover:underline"
-                                                    >
-                                                        <Phone size={15} className="shrink-0" />
-                                                        {player.phone}
-                                                    </a>
-                                                ) : (
-                                                    <div className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-300">
-                                                        <Phone size={15} className="shrink-0 text-brand-accent" />
+                                                </InfoRow>
+                                                <InfoRow icon={Phone}>
+                                                    {player.phone ? (
+                                                        <a href={`tel:${player.phone}`} className="text-brand-accent hover:underline">
+                                                            {player.phone}
+                                                        </a>
+                                                    ) : (
                                                         <span className="italic text-slate-500">Δεν έχει οριστεί τηλέφωνο</span>
-                                                    </div>
-                                                )}
+                                                    )}
+                                                </InfoRow>
                                             </>
                                         )}
                                     </div>
 
                                     {isOwnProfile && (
                                         <button
+                                            type="button"
                                             onClick={startEditing}
-                                            className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-700 py-2 text-sm text-slate-300 transition-colors hover:border-brand-accent/60 hover:text-brand-accent"
+                                            className="mt-5 flex w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-lime-300/40 bg-gradient-to-br from-brand-accent to-lime-500 px-6 py-3 font-bold text-black shadow-md shadow-brand-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105"
                                         >
-                                            <Pencil size={14} />
-                                            Επεξεργασία
+                                            <Pencil size={20} />
+                                            Επεξεργασία προφίλ
                                         </button>
                                     )}
                                 </>
                             )}
                         </Card>
 
-                        {/* Αλλαγή κωδικού - μόνο στο δικό μου προφίλ */}
-                        {isOwnProfile && (
-                            <Card hover={false} className="p-5">
-                                <button
-                                    onClick={() => setShowPasswordForm((prev) => !prev)}
-                                    className="flex w-full cursor-pointer items-center gap-3 text-sm font-semibold text-slate-300 transition-colors hover:text-brand-accent"
-                                >
-                                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white">
-                                        <Lock size={16} />
-                                    </span>
-                                    Αλλαγή Κωδικού
-                                </button>
-
-                                {showPasswordForm && (
-                                    <form onSubmit={handlePasswordChange} className="mt-4 space-y-3">
-                                        <div>
-                                            <label className="mb-1 block text-xs text-slate-400">Τρέχων κωδικός</label>
-                                            <input
-                                                type="password"
-                                                value={currentPassword}
-                                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 p-2.5 text-white outline-none transition-colors focus:border-brand-accent/60"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="mb-1 block text-xs text-slate-400">Νέος κωδικός</label>
-                                            <input
-                                                type="password"
-                                                value={newPassword}
-                                                onChange={(e) => setNewPassword(e.target.value)}
-                                                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 p-2.5 text-white outline-none transition-colors focus:border-brand-accent/60"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="mb-1 block text-xs text-slate-400">Επιβεβαίωση νέου κωδικού</label>
-                                            <input
-                                                type="password"
-                                                value={confirmPassword}
-                                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 p-2.5 text-white outline-none transition-colors focus:border-brand-accent/60"
-                                            />
-                                        </div>
-
-                                        {passwordError && <p className="text-sm text-red-400">{passwordError}</p>}
-                                        {passwordSuccess && <p className="text-sm text-brand-accent">{passwordSuccess}</p>}
-
-                                        <button
-                                            type="submit"
-                                            disabled={changingPassword}
-                                            className="w-full cursor-pointer rounded-lg bg-gradient-to-br from-brand-accent to-lime-500 px-4 py-2 text-sm font-semibold text-black transition-opacity disabled:opacity-50"
-                                        >
-                                            {changingPassword ? 'Ενημέρωση...' : 'Αλλαγή Κωδικού'}
-                                        </button>
-                                    </form>
-                                )}
-                            </Card>
-                        )}
-                    </div>
-
-                    {/* ΔΕΞΙΑ: στατιστικά + ιστορικό */}
-                    <div className="min-w-0">
-                        {stats && (
-                            <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-                                {[
-                                    { label: 'Elo Rating', value: player.rating, icon: TrendingUp, accent: true },
-                                    { label: 'Ματς', value: stats.totalMatches, icon: Swords },
-                                    { label: 'Νίκες - Ήττες', value: `${stats.wins} - ${stats.losses}`, icon: Award },
-                                    { label: 'Win Rate', value: `${stats.winRate}%`, icon: Percent },
-                                ].map(({ label, value, icon: Icon, accent }) => (
-                                    <Card key={label} hover={false} className="p-4 text-center">
-                                        <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white">
-                                            <Icon size={18} />
-                                        </div>
-                                        <p className={`text-2xl font-bold ${accent ? 'text-brand-accent' : 'text-white'}`}>{value}</p>
-                                        <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
-                                    </Card>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Ιστορικό ματς */}
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Ιστορικό Ματς</h2>
-
-                        <div className="mb-3 grid max-w-sm grid-cols-2 gap-2">
-                            <button
-                                onClick={() => setActiveTab('COMPETITIVE')}
-                                className={`cursor-pointer rounded-lg p-2 text-sm font-semibold transition-colors ${
-                                    activeTab === 'COMPETITIVE'
-                                        ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black'
-                                        : 'border border-zinc-800 bg-brand-surface text-slate-300 hover:border-brand-accent/40'
-                                }`}
-                            >
-                                Ανταγωνιστικά ({competitiveMatches.length})
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('FRIENDLY')}
-                                className={`cursor-pointer rounded-lg p-2 text-sm font-semibold transition-colors ${
-                                    activeTab === 'FRIENDLY'
-                                        ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black'
-                                        : 'border border-zinc-800 bg-brand-surface text-slate-300 hover:border-brand-accent/40'
-                                }`}
-                            >
-                                Φιλικά ({friendlyMatches.length})
-                            </button>
-                        </div>
-
-                        {activeTab === 'COMPETITIVE' && competitiveMatches.length > 0 && (
-                            <p className="mb-4 text-sm text-slate-400">
-                                Νίκες: <span className="font-semibold text-brand-accent">{competitiveWins}</span>
-                                {' '}— Ήττες: <span className="font-semibold text-red-400">{competitiveLosses}</span>
-                            </p>
-                        )}
-
-                        {filteredMatches.length === 0 ? (
-                            <p className="text-slate-400">
-                                {activeTab === 'COMPETITIVE'
-                                    ? 'Δεν υπάρχουν ανταγωνιστικά ματς ακόμα'
-                                    : 'Δεν υπάρχουν φιλικά ματς ακόμα'}
-                            </p>
-                        ) : (
-                            <div className="space-y-3">
-                                {filteredMatches.map((participation) => {
-                                    const { match } = participation
-                                    const myTeam = participation.team
-                                    const won = myTeam === match.winningTeam
-                                    const teammates = match.participants.filter(
-                                        (p) => p.team === myTeam && p.user?.id !== player.id
-                                    )
-                                    const opponents = match.participants.filter((p) => p.team !== myTeam)
-
-                                    return (
-                                        <Card
-                                            key={participation.id}
-                                            hover={false}
-                                            accent={won ? 'bg-brand-accent' : 'bg-red-500'}
-                                            className="p-4 pl-5"
-                                        >
-                                            <div className="mb-1 flex items-center justify-between">
-                                                <span className={`font-semibold ${won ? 'text-brand-accent' : 'text-red-400'}`}>
-                                                    {won ? 'Νίκη' : 'Ήττα'}
-                                                </span>
-                                                <span className="text-xs text-slate-500">{formatDate(match.playedAt)}</span>
+                        {/* ΔΕΞΙΑ: στατιστικά + ιστορικό */}
+                        <div className="min-w-0">
+                            {stats && (
+                                <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+                                    {statCards.map(({ label, value, icon: Icon, accent }) => (
+                                        <Card key={label} flat hover={false} className={`p-4 ${accent ? 'ring-1 ring-brand-accent/40' : ''}`}>
+                                            <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-lg ${
+                                                accent ? 'bg-brand-accent/15 text-brand-accent' : 'bg-white/5 text-slate-300'
+                                            }`}>
+                                                <Icon size={18} />
                                             </div>
-                                            {activeTab === 'COMPETITIVE' && (
-                                                <p className="text-lg font-bold text-white">
-                                                    {match.team1Score} - {match.team2Score}
-                                                </p>
-                                            )}
-                                            {teammates.length > 0 && (
-                                                <p className="mt-1 text-xs text-slate-400">
-                                                    Με: {teammates.map(nameOf).join(', ')}
-                                                </p>
-                                            )}
-                                            <p className="text-xs text-slate-400">
-                                                Εναντίον: {opponents.map(nameOf).join(', ')}
+                                            <p className={`text-2xl font-bold tabular-nums ${accent ? 'text-brand-accent' : 'text-white'}`}>
+                                                {value}
                                             </p>
+                                            <p className="mt-0.5 text-xs text-slate-400">{label}</p>
                                         </Card>
-                                    )
-                                })}
-                            </div>
-                        )}
+                                    ))}
+                                </div>
+                            )}
 
-                        {matches.length === 0 && !error && (
-                            <p className="text-slate-400">
-                                {isOwnProfile ? 'Δεν έχεις παίξει ακόμα κανένα ματσς' : 'Δεν εχεις παίξει ακόμα κανένα ματς'}
-                            </p>
-                        )}
+                            {/* Ιστορικό ματς */}
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-lg font-semibold text-white">Ιστορικό ματς</h2>
+
+                                <div className="flex w-full rounded-xl border border-white/10 bg-black/30 p-1 sm:inline-flex sm:w-auto">
+                                    {tabs.map((tab) => (
+                                        <button
+                                            key={tab.key}
+                                            onClick={() => { setActiveTab(tab.key); setVisibleCount(MATCHES_PER_PAGE) }}
+                                            className={`flex-1 cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors sm:flex-none ${
+                                                activeTab === tab.key
+                                                    ? 'bg-brand-accent text-black'
+                                                    : 'text-slate-400 hover:text-white'
+                                            }`}
+                                        >
+                                            {tab.label} ({tab.count})
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Σύνοψη νικών/ηττών στα ανταγωνιστικά */}
+                            {activeTab === 'COMPETITIVE' && competitiveMatches.length > 0 && (
+                                <div className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3">
+                                    <div className="mb-2 flex items-center justify-between text-sm">
+                                        <span className="flex items-center gap-2 text-slate-300">
+                                            <Trophy size={14} className="text-slate-500" />
+                                            <span>
+                                                <span className="font-semibold text-brand-accent">{competitiveWins}</span> νίκες
+                                                <span className="mx-2 text-slate-600">|</span>
+                                                <span className="font-semibold text-red-400">{competitiveLosses}</span> ήττες
+                                            </span>
+                                        </span>
+                                        <span className="tabular-nums text-slate-400">{competitiveWinPct}%</span>
+                                    </div>
+                                    <div className="h-1.5 overflow-hidden rounded-full bg-red-500/40">
+                                        <div
+                                            className="h-full rounded-full bg-brand-accent"
+                                            style={{ width: `${competitiveWinPct}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {filteredMatches.length === 0 ? (
+                                <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-400">
+                                    {activeTab === 'COMPETITIVE'
+                                        ? 'Δεν υπάρχουν ανταγωνιστικά ματς ακόμα'
+                                        : 'Δεν υπάρχουν φιλικά ματς ακόμα'}
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {visibleMatches.map((participation) => {
+                                        const { match } = participation
+                                        const myTeam = participation.team
+                                        const won = myTeam === match.winningTeam
+                                        const teammates = match.participants.filter(
+                                            (p) => p.team === myTeam && p.user?.id !== player.id
+                                        )
+                                        const opponents = match.participants.filter((p) => p.team !== myTeam)
+
+                                        return (
+                                            <Card
+                                                key={participation.id}
+                                                flat hover={false}
+                                                accent={won ? 'bg-brand-accent' : 'bg-red-500'}
+                                                className="p-4 pl-5"
+                                            >
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div>
+                                                        <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${
+                                                            won ? 'bg-brand-accent/15 text-brand-accent' : 'bg-red-500/15 text-red-400'
+                                                        }`}>
+                                                            {won ? 'Νίκη' : 'Ήττα'}
+                                                        </span>
+                                                        {activeTab === 'COMPETITIVE' && (
+                                                            <p className="mt-1.5 text-2xl font-bold tabular-nums text-white">
+                                                                {match.team1Score} - {match.team2Score}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-xs tabular-nums text-slate-500">{formatDate(match.playedAt)}</span>
+                                                </div>
+
+                                                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-white/5 pt-3 text-sm sm:grid-cols-2 sm:gap-4">
+                                                    {teammates.length > 0 && (
+                                                        <div>
+                                                            <p className="text-xs text-slate-500">Με</p>
+                                                            <p className="text-slate-200">{renderNames(teammates)}</p>
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <p className="text-xs text-slate-500">Εναντίον</p>
+                                                        <p className="text-slate-200">{renderNames(opponents)}</p>
+                                                    </div>
+                                                </div>
+                                            </Card>
+                                        )
+                                    })}
+
+                                    {remainingMatches > 0 && (
+                                        <button
+                                            onClick={() => setVisibleCount((prev) => prev + MATCHES_PER_PAGE)}
+                                            className={`${secondaryBtn} w-full`}
+                                        >
+                                            <ChevronDown size={16} />
+                                            Δες περισσότερα ({remainingMatches} ακόμα)
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {matches.length === 0 && !error && (
+                                <p className="mt-4 text-center text-sm text-slate-400">
+                                    {isOwnProfile ? 'Δεν έχεις παίξει ακόμα κανένα ματς' : 'Ο παίκτης δεν έχει παίξει ακόμα κανένα ματς'}
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
