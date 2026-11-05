@@ -32,6 +32,7 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
                 <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
+                <div className="absolute inset-x-0 -bottom-px h-1 bg-brand-bg" />
 
                 <div className="relative h-full p-6">
                     <div className="absolute top-3 sm:top-6 left-3 sm:left-6 right-3 sm:right-6 flex justify-between items-start">
@@ -68,7 +69,7 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
             {/* ΥΠΟΛΟΓΙΣΤΗΣ (md και πάνω): hero band όπως στο Dashboard */}
             <div
                 className="hidden md:block relative z-30 bg-cover bg-center"
-                style={{ backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55), rgba(10,10,10,0.98)), url(${image})` }}
+                style={{ backgroundImage: `linear-gradient(180deg, rgba(0, 5, 16, 0.55) 0%, rgba(18,18,18,0.85) 70%, rgb(18,18,18) 100%), url(${image})` }}
             >
                 <div className="w-full px-8 py-16 lg:py-24 flex items-center gap-3">
 
@@ -101,6 +102,7 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
                         <HeaderActions />
                     </div>
                 </div>
+                <div className="absolute inset-x-0 bottom-0 h-[2px] bg-brand-bg" />
             </div>
         </>
     )

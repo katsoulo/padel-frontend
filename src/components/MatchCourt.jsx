@@ -7,8 +7,8 @@ import TopGlowLine from "./TopGlowLine";
 const SEAT_POSITIONS = [
     "left-[17%] top-[30%]",
     "left-[17%] top-[74%]",
-    "left-[83%] top-[30%]",
-    "left-[83%] top-[74%]",
+    "left-[83%] top-[33%]",
+    "left-[83%] top-[75%]",
 ];
 
 const AVATAR = "w-10 h-10 sm:w-16 sm:h-16";

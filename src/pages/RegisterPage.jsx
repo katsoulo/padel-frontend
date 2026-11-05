@@ -53,16 +53,16 @@ function RegisterPage() {
       >
         {/* watermark "8" */}
         <span
-          className="absolute top-40 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
-                     font-['Oswald'] font-bold leading-none text-brand-accent/5
-                     text-[130px] md:text-[420px]"
+          className="absolute top-20 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
+                     font-['Oswald'] font-bold leading-none text-brand-accent/35
+                     text-[130px] md:text-[650px]"
         >
           8
         </span>
 
         {/* top: logo */}
         <div className="relative z-10 flex items-center gap-2.5">
-          <img src={logo} alt="elev8 Padel Club" className="h-20 w-auto -ml-10" />
+          <img src={logo} alt="elev8 Padel Club" className="h-30 w-auto -ml-10" />
           <span className="ml-auto text-[11px] font-semibold tracking-[3px] uppercase text-zinc-400">
             Elevate your game
           </span>

@@ -3,7 +3,7 @@ import ModalShell from "./ModalShell";
 import Avatar from "./Avatar";
 import MatchTypeBadge from "./MatchTypeBadge";
 
-//ΓΙΑ ΝΑ ΒΑΛΕΙΣ ΣΥΜΠΑΙΚΤΗ ΣΤΟ ΖΗΤΗΣΕ ΜΑΤΣ
+//ΓΙΑ ΝΑ ΒΑΛΕΙΣ ΣΥΜΠΑΙΚΤΗ ΣΤΟ ΖΗΤΗΣΕ ΜΑΤΣ, ΑΝΟΙΧΤΕΣ ΘΕΣΕΙΣ
 //-------------------------------------------
 
 
@@ -46,7 +46,7 @@ function PlayerRow({ players, emptyCount, partyLabels = [] }) {
 }
 
 function MatchPreviewModal({
-    match: m, fit, teammates, joining, error,
+    match: m, fit, teammates, joining, error, team = 2, hideOpenPage = false,
     teammateQuery, onTeammateQueryChange, teammateResults, onAddTeammate, onRemoveTeammate,
     guestName, onGuestNameChange, onAddGuest,
     onJoin, onOpenPage, onClose,
@@ -71,12 +71,16 @@ function MatchPreviewModal({
             <div className="flex items-start justify-center gap-5 sm:gap-8">
                 <div className="flex flex-col items-center gap-3">
                     <span className="text-sm font-semibold text-slate-400">Ομάδα Α</span>
-                    <PlayerRow players={team1} emptyCount={Math.max(fit.teamSize - team1.length, 0)} />
+                    <PlayerRow players={team1} emptyCount={Math.max(fit.teamSize - team1.length, 0)} partyLabels={team === 1 ? highlight : []} />
                 </div>
-                <div className="w-px self-stretch bg-zinc-700" />
+                <div className="flex flex-col items-center self-stretch">
+                    <div className="w-px flex-1 bg-gradient-to-b from-transparent via-zinc-400 to-transparent" />
+                    <span className="my-2 rounded-full px-2 py-1 text-[10px] font-bold text-slate-400 ring-1 ring-zinc-700">VS</span>
+                    <div className="w-px flex-1 bg-gradient-to-b from-transparent via-zinc-400 to-transparent" />
+                </div>
                 <div className="flex flex-col items-center gap-3">
                     <span className="text-sm font-semibold text-slate-400">Ομάδα Β</span>
-                    <PlayerRow players={team2} emptyCount={Math.max(fit.teamSize - team2.length, 0)} partyLabels={highlight} />
+                    <PlayerRow players={team2} emptyCount={Math.max(fit.teamSize - team2.length, 0)} partyLabels={team === 2 ? highlight : []} />
                 </div>
             </div>
         );
@@ -84,6 +88,12 @@ function MatchPreviewModal({
         const players = [m.creator, ...m.participants.map(toPlayerLike)].filter(Boolean);
         slots = <PlayerRow players={players} emptyCount={Math.max(m.playersNeeded + 1 - players.length, 0)} partyLabels={highlight} />;
     }
+
+    const startDate = new Date(m.requestedTime);
+    const endTime = m.durationMinutes
+        ? new Date(startDate.getTime() + m.durationMinutes * 60000)
+            .toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : null;
 
     const joinLabel = teammates.length > 0 ? 'Μπες μαζί με τον συμπαίκτη σου' : 'Μπες στο ματς';
     const showTeammateBox = fit.maxTeammates > 0 || teammates.length > 0;
@@ -94,19 +104,22 @@ function MatchPreviewModal({
             onClose={onClose}
             title={<span className="text-white">{m.court.name}</span>}
         >
-            <div className="max-h-[75vh] space-y-5 overflow-y-auto p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
-                    <span className="flex items-center gap-1.5">
-                        <Clock size={15} className="text-brand-accent" />
-                        {new Date(m.requestedTime).toLocaleString('el-GR', {
-                            weekday: 'long', day: 'numeric', month: 'long',
-                            hour: '2-digit', minute: '2-digit', hour12: false,
-                        })}
-                    </span>
-                    <MatchTypeBadge isFriendly={m.isFriendlyMatchRequest} className="text-xs" />
-                </div>
+            <div className="max-h-[75vh] space-y-4 overflow-y-auto p-5">
+                <div className="space-y-4 rounded-xl border border-zinc-800 bg-black/20 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
+                        <span className="flex items-center gap-1.5 uppercase font-semibold text-slate-200">
+                            <Clock size={15} className="text-brand-accent" />
+                            {startDate.toLocaleString('el-GR', {
+                                weekday: 'long', day: 'numeric', month: 'short',
+                                hour: '2-digit', minute: '2-digit', hour12: false,
+                            })}
+                            {endTime && ` - ${endTime}`}
+                        </span>
+                        <MatchTypeBadge isFriendly={m.isFriendlyMatchRequest} className="text-xs" />
+                    </div>
 
-                {slots}
+                    {slots}
+                </div>
 
                 {/* Συμπαίκτες */}
                 {showTeammateBox && (
@@ -115,7 +128,7 @@ function MatchPreviewModal({
                             <UserPlus size={15} className="text-brand-accent" />
                             Έρχεσαι με συμπαίκτη; <span className="text-slate-500">(προαιρετικό)</span>
                         </p>
-                        <p className="mb-2 text-xs text-slate-500">
+                        <p className="mb-3 text-xs text-slate-400">
                             {m.isFriendlyMatchRequest
                                 ? `Φιλικό: μπορείς να φέρεις και φίλους χωρίς λογαριασμό. Χωράνε μέχρι ${fit.maxTeammates}.`
                                 : `Ανταγωνιστικό: μόνο εγγεγραμμένοι παίκτες. Χωράνε μέχρι ${fit.maxTeammates}.`}
@@ -227,19 +240,21 @@ function MatchPreviewModal({
                             type="button"
                             disabled={joining}
                             onClick={onJoin}
-                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-accent p-3 text-sm font-semibold text-black transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 text-sm font-semibold text-black shadow-lg shadow-brand-accent/10 transition-all hover:shadow-base hover:shadow-brand-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <UserPlus size={16} />
                             {joining ? 'Μπαίνετε...' : joinLabel}
                         </button>
                     )}
-                    <button
-                        type="button"
-                        onClick={onOpenPage}
-                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-800 p-2.5 text-xs font-semibold text-slate-300 transition-colors hover:bg-zinc-700"
-                    >
-                        Άνοιγμα στα Ανοιχτά Ματς <ArrowRight size={12} />
-                    </button>
+                    {!hideOpenPage && (
+                        <button
+                            type="button"
+                            onClick={onOpenPage}
+                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-800 p-2.5 text-xs font-semibold text-slate-300 transition-colors hover:bg-zinc-700"
+                        >
+                            Άνοιγμα στα Ανοιχτά Ματς <ArrowRight size={12} />
+                        </button>
+                    )}
                 </div>
             </div>
         </ModalShell>

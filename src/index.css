@@ -82,3 +82,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .animate-card-enter { animation: none; }
 }
 .animate-highlight { animation: highlight-ring 1.6s ease-out infinite; }
+
+/* ---------- ">" που κουνιεται στο BookingCard για κινητα ---------- */
+@keyframes nudge-x {
+    0%, 100% { transform: translateX(0); opacity: 0.5; }
+    50% { transform: translateX(4px); opacity: 1; }
+}
+.animate-nudge-x {
+    animation: nudge-x 1.6s ease-in-out infinite;
+}

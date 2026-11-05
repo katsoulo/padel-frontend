@@ -7,6 +7,7 @@ import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import Card from "../components/Card";
+import MatchPreviewModal from "../components/MatchPreviewModal";
 
 const HERO_IMAGE_URL =
     "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
@@ -21,6 +22,14 @@ function OpenMatchesPage() {
     const highlightId = searchParams.get('highlight') // string ή null
     const [highlightActive, setHighlightActive] = useState(true) // ελέγχει αν δείχνουμε ακόμα το pulse
     const navigate = useNavigate()
+    const [previewMatch, setPreviewMatch] = useState(null)
+    const [previewTeam, setPreviewTeam] = useState(null)
+    const [joiningId, setJoiningId] = useState(null)
+    const [joinError, setJoinError] = useState('')
+    const [joinParty, setJoinParty] = useState([])
+    const [joinGuestName, setJoinGuestName] = useState('')
+    const [teammateQuery, setTeammateQuery] = useState('')
+    const [teammateResults, setTeammateResults] = useState([])
 
     const loadRequests = () => {
         setLoading(true)
@@ -62,14 +71,79 @@ function OpenMatchesPage() {
         }
     }, [loading, highlightId])
 
-    const handleJoin =  async (requestId, team) => {
-        setError('')
+    const getMatchFit = (m, party, team) => {
+        const teamSize = m.court?.type === 'TENNIS' ? 1 : m.court?.type === 'PADEL' ? 2 : null
+        const partySize = 1 + party.length
+        const isTeamMatch = !m.isFriendlyMatchRequest && teamSize !== null
+        const totalSpots = m.playersNeeded + 1
+        const openSpots = totalSpots - (m.participants.length + 1)
+
+        let teamFree = openSpots
+        if (isTeamMatch) {
+            teamFree = team === 1
+                ? teamSize - (1 + m.participants.filter((p) => p.team === 1).length)
+                : (totalSpots - teamSize) - m.participants.filter((p) => p.team !== 1).length
+        }
+
+        const capacity = Math.min(teamFree, openSpots)
+        const guestBlocked = !m.isFriendlyMatchRequest && party.some((t) => t.type === 'guest')
+        return {
+            teamSize, partySize, isTeamMatch, openSpots, guestBlocked,
+            allowGuests: !!m.isFriendlyMatchRequest,
+            maxTeammates: Math.max(capacity - 1, 0),
+            canJoin: capacity >= partySize && !guestBlocked,
+        }
+    }
+
+    const openJoinPreview = (req, team) => {
+        setJoinError('')
+        setJoinParty([])
+        setJoinGuestName('')
+        setTeammateQuery('')
+        setTeammateResults([])
+        setPreviewTeam(team)
+        setPreviewMatch(req)
+    }
+
+    const closePreview = () => {
+        setPreviewMatch(null)
+        setTeammateQuery('')
+        setTeammateResults([])
+    }
+
+    const addJoinTeammate = (u, limit) => {
+        if (joinParty.length >= limit) return
+        if (joinParty.some((t) => t.type === 'registered' && t.id === u.id)) return
+        setJoinParty((prev) => [...prev, { type: 'registered', id: u.id, fullName: u.fullName }])
+        setTeammateQuery('')
+        setTeammateResults([])
+    }
+
+    const addJoinGuest = (limit) => {
+        if (!joinGuestName.trim() || joinParty.length >= limit) return
+        setJoinParty((prev) => [...prev, { type: 'guest', name: joinGuestName.trim() }])
+        setJoinGuestName('')
+    }
+
+    const removeJoinTeammate = (index) => {
+        setJoinParty((prev) => prev.filter((_, i) => i !== index))
+    }
+
+    const handleJoin = async (m) => {
+        setJoinError('')
+        setJoiningId(m.id)
+        const { isTeamMatch } = getMatchFit(m, joinParty, previewTeam)
         try {
-            await apiClient.post(`/matches/open/${requestId}/join`, team ? {team} : {})
-            //με το που μπεις σε ματσ σε παει στην σελιδα των κρατησεων
+            await apiClient.post(`/matches/open/${m.id}/join`, {
+                ...(isTeamMatch ? { team: previewTeam } : {}),
+                teammateIds: joinParty.filter((t) => t.type === 'registered').map((t) => t.id),
+                teammateGuestNames: joinParty.filter((t) => t.type === 'guest').map((t) => t.name),
+            })
             navigate('/my-bookings')
         } catch (err) {
-            setError(err.response?.data?.message || 'Σφάλμα κατα τη συμμετοχη')
+            setJoinError(err.response?.data?.message || 'Σφάλμα κατά τη συμμετοχή')
+        } finally {
+            setJoiningId(null)
         }
     }
 
@@ -217,7 +291,7 @@ function OpenMatchesPage() {
                 )
             ) : (
                 <div
-                    onClick={canJoin ? () => handleJoin(requestId, team) : undefined}
+                    onClick={canJoin ? () => openJoinPreview(requests.find((r) => r.id === requestId), team) : undefined}
                     className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
                         ${canJoin
                             ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
@@ -240,6 +314,20 @@ function OpenMatchesPage() {
             </span>
         </div>
     )
+
+    useEffect(() => {
+        if (teammateQuery.trim().length < 2) {
+            setTeammateResults([])
+            return
+        }
+        const timeout = setTimeout(() => {
+            apiClient
+                .get('/users/search', { params: { query: teammateQuery } })
+                .then((res) => setTeammateResults(res.data))
+                .catch(() => setTeammateResults([]))
+        }, 300)
+        return () => clearTimeout(timeout)
+    }, [teammateQuery])
 
 
     if (loading) return <p className = "text-slate-400 p-8">Φόρτωση...</p>
@@ -450,6 +538,30 @@ function OpenMatchesPage() {
                 </div>
             )}
         </div>
+        {previewMatch && (() => {
+            const fit = getMatchFit(previewMatch, joinParty, previewTeam)
+            return (
+                <MatchPreviewModal
+                    match={previewMatch}
+                    fit={fit}
+                    team={previewTeam}
+                    hideOpenPage
+                    teammates={joinParty}
+                    joining={joiningId === previewMatch.id}
+                    error={joinError}
+                    teammateQuery={teammateQuery}
+                    onTeammateQueryChange={setTeammateQuery}
+                    teammateResults={teammateResults}
+                    onAddTeammate={(u) => addJoinTeammate(u, fit.maxTeammates)}
+                    onRemoveTeammate={removeJoinTeammate}
+                    guestName={joinGuestName}
+                    onGuestNameChange={setJoinGuestName}
+                    onAddGuest={() => addJoinGuest(fit.maxTeammates)}
+                    onJoin={() => handleJoin(previewMatch)}
+                    onClose={closePreview}
+                />
+            )
+        })()}
     </div>
 )
 }

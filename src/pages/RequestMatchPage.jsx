@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import apiClient from "../api/client";
 import {MapPin, Calendar, CalendarArrowDown, Clock, Users, Swords, Handshake, UserPlus, X, Search, CheckCircle2, AlertCircle, ChevronDown, Sparkles, ArrowRight, Plus, Check, Info} from "lucide-react";
 import PageHero from "../components/PageHero";
@@ -45,6 +45,27 @@ function RequestMatchPage() {
     const stepsRef = useRef(null);
     
     const navigate = useNavigate();
+    const prefill = useLocation().state?.prefill;
+
+    useEffect(() => {
+        if (!prefill || courts.length === 0) return;
+        const court = courts.find((c) => String(c.id) === String(prefill.courtId));
+        if (!court) return;
+
+        const flexible = court.type !== 'TENNIS' && court.type !== 'PADEL';
+        const friendly = flexible ? true : (prefill.isFriendly ?? null);
+
+        setCourtId(String(court.id));
+        setIsFriendlyMatchRequest(friendly);
+        if (prefill.duration) setDuration(String(prefill.duration));
+
+        // Ίδια όρια με τη φόρμα: Τένις 0, ανταγωνιστικό Padel 1 (μόνο εγγεγραμμένοι), φιλικό Padel 2
+        const max = court.type === 'TENNIS' ? 0 : court.type === 'PADEL' ? (friendly ? 2 : 1) : 10;
+        const mates = (prefill.teammates ?? [])
+            .filter((t) => friendly || t.type === 'registered')
+            .slice(0, max);
+        setTeammates(mates);
+    }, [prefill, courts]);
 
 
     useEffect(() => {

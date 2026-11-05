@@ -46,15 +46,25 @@ function BallTrail() {
 function EightWatermark() {
     return (
         <>
-            {/* Αχνό φως πίσω από το «8» */}
+            {/* Φως: μεγαλύτερο, πιο αχνό, με μακρύτερο fade */}
             <div
-                className="absolute -right-[6%] top-[8%] h-[95%] w-[60%]"
-                style={{ background: `radial-gradient(circle, rgba(${L},0.10), transparent 70%)` }}
+                className="absolute -right-[20%] top-[5%] h-[100%] w-[80%]"
+                style={{
+                    background: `radial-gradient(closest-side, rgba(${L},0.10), rgba(${L},0.04) 50%, transparent 100%)`,
+                }}
             />
-            {/* Γιγάντιο περίγραμμα, κομμένο στα άκρα */}
-            <svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+            {/* Το «8» με fade στα δεξιά ώστε να μη κόβεται σκληρά */}
+            <svg
+                viewBox="0 0 400 250"
+                preserveAspectRatio="xMidYMid slice"
+                className="absolute inset-0 h-full w-full"
+                style={{
+                    maskImage: "linear-gradient(to right, black 55%, transparent 100%)",
+                    WebkitMaskImage: "linear-gradient(to right, black 55%, transparent 100%)",
+                }}
+            >
                 <text
-                    x="330"
+                    x="270"
                     y="320"
                     textAnchor="middle"
                     fontFamily="'Arial Black', Impact, 'Helvetica Neue', sans-serif"
