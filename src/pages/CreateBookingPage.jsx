@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import apiClient from "../api/client";
 import { PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
 import Avatar from "../components/Avatar";
@@ -8,8 +8,43 @@ import PageBackground from "../components/PageBackground";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
 
+//Προσυμπλήρωση από το χρονοδιάγραμμα του dashboard: /bookings/new?courtId=3&date=2026-11-09&start=17:30&until=19:00
+const parsePrefill = (params) => {
+    const out = { courtId: '', date: '', hour: '', minute: '', duration: '60' }
+
+    const court = params.get('courtId')
+    if (court && /^\d+$/.test(court)) out.courtId = court
+
+    const date = params.get('date')
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) out.date = date
+
+    const start = params.get('start')
+    const m = start && /^(\d{1,2}):(\d{2})$/.exec(start)
+    if (m) {
+        //στρογγυλεύουμε προς τα πάνω στα 15', γιατί ο επιλογέας έχει μόνο 00/15/30/45
+        const total = Math.ceil((Number(m[1]) * 60 + Number(m[2])) / 15) * 15
+        const h = Math.floor(total / 60)
+        //ο επιλογέας ωρών έχει μόνο 09 έως 22
+        if (h >= 9 && h <= 22) {
+            out.hour = String(h).padStart(2, '0')
+            out.minute = String(total % 60).padStart(2, '0')
+
+            //αν ξέρουμε πόσο χωράει (until): 90' αν χωράει, αλλιώς 60'
+            const until = params.get('until')
+            const u = until && /^(\d{1,2}):(\d{2})$/.exec(until)
+            if (u) {
+                const free = Number(u[1]) * 60 + Number(u[2]) - total
+                out.duration = free >= 90 ? '90' : '60'
+            }
+        }
+    }
+    return out
+}
+
 function CreateBookingPage() {
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const [prefill] = useState(() => parsePrefill(searchParams))   //διαβάζεται μία φορά, στο άνοιγμα της σελίδας
     const [courts, setCourts] = useState([])
     const [players, setPlayers] = useState([])
     const [loading, setLoading] = useState(true)
@@ -17,10 +52,10 @@ function CreateBookingPage() {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState(false)
 
-    const [courtId, setCourtId] = useState('')
-    const [date, setDate] = useState('')
+    const [courtId, setCourtId] = useState(prefill.courtId)
+    const [date, setDate] = useState(prefill.date)
     const [startTime, setStartTime] = useState('')
-    const [duration, setDuration] = useState('60')
+    const [duration, setDuration] = useState(prefill.duration)
     const [availability, setAvailability] = useState([]) // πιασμένα slots [{startTime, endTime}]
     const [openMatch, setOpenMatch] = useState(false) // false = ολόκληρο γήπεδο, true = χρειάζονται κι άλλοι
     const [playersNeeded, setPlayersNeeded] = useState('1')
@@ -179,8 +214,8 @@ function CreateBookingPage() {
     const hours = Array.from({ length: 14 }, (_, i) => String(i + 9).padStart(2, '0')) //απο 09.00 εως 22.00
     const minutes = ['00', '15', '30', '45']
 
-    const [selectedHour, setSelectedHour] = useState('')
-    const [selectedMinute, setSelectedMinute] = useState('')
+    const [selectedHour, setSelectedHour] = useState(prefill.hour)
+    const [selectedMinute, setSelectedMinute] = useState(prefill.minute)
 
     // συγχρονισμός με το startTime κάθε φορά που αλλάζει ώρα/λεπτά
     useEffect(() => {

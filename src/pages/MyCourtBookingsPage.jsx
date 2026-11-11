@@ -146,6 +146,16 @@ function MyCourtBookingsPage() {
         setTimeout(() => setHighlightedBookingId(null), 4000)
     }, [bookings, searchParams])
 
+    // Αναζήτηση από το dashboard: /my-court-bookings?q=... γεμίζει το πεδίο και καθαρίζει το URL
+    useEffect(() => {
+        const q = searchParams.get('q')
+        if (q === null) return
+        setSearchQuery(q)
+        const next = new URLSearchParams(searchParams)
+        next.delete('q')
+        setSearchParams(next, { replace: true })
+    }, [searchParams])
+
     // Ελέγχει αν υπάρχει περιεχόμενο δεξιά που δεν φαίνεται
     const updateTabsFade = () => {
         const el = tabsRef.current
@@ -268,6 +278,21 @@ function MyCourtBookingsPage() {
         setEditingBookingId(null)
         setEditError('')
     }
+    
+    //Από το dashboard: /my-court-bookings?edit=ID ανοίγει κατευθείαν το modal αλλαγής ώρας
+    const editHandledRef = useRef(false)
+    useEffect(() => {
+    if (editHandledRef.current) return
+    const editId = searchParams.get('edit')
+    if (!editId || bookings.length === 0) return
+    const target = bookings.find((b) => String(b.id) === editId)
+    if (!target) return
+    editHandledRef.current = true
+    openEdit(target)
+    const next = new URLSearchParams(searchParams)
+    next.delete('edit')
+    setSearchParams(next, { replace: true })
+    }, [bookings, searchParams])
 
     // Αποθηκεύει τη νέα ώρα (καλεί το PATCH /bookings/:id/reschedule)
     const handleSaveTime = async () => {
@@ -513,8 +538,10 @@ function MyCourtBookingsPage() {
         return 'ready'
     }
 
-    //Αν υπάρχει ενεργό φίλτρο ψάχνουμε σε ΟΛΕΣ τις κρατησεις αγνοωντας το tab αλλιως δειχνουμε κανονικα το ενεργο tab.
-    const visibleBookings =  applyFilter (tabData[activeTab])
+    //Αν υπάρχει ενεργό φίλτρο ψάχνουμε σε ΟΛΕΣ τις κρατήσεις (επερχόμενες πρώτα, μετά ιστορικό), αλλιώς δείχνουμε το ενεργό tab
+    const visibleBookings = hasActiveFilters
+        ? applyFilter([...upcoming, ...history])
+        : tabData[activeTab]
 
     // Η κράτηση που επεξεργαζόμαστε, πάντα από τα φρέσκα δεδομένα ώστε η λίστα παικτών να ενημερώνεται μετά από αφαίρεση
     const editingBooking = bookings.find((x) => x.id === editingBookingId)
@@ -626,6 +653,20 @@ function MyCourtBookingsPage() {
                 </div>
 
                 <div className="space-y-3">
+                    {hasActiveFilters && (
+                        <div className="flex items-center justify-between gap-3 text-sm text-slate-400">
+                            <span>
+                                {visibleBookings.length} {visibleBookings.length === 1 ? 'αποτέλεσμα' : 'αποτελέσματα'} σε όλες τις κρατήσεις
+                            </span>
+                            <button
+                                onClick={() => { setSearchQuery(''); setDateFrom(''); setDateTo('') }}
+                                className="text-brand-accent hover:underline cursor-pointer"
+                            >
+                                Καθαρισμός αναζήτησης
+                            </button>
+                        </div>
+                    )}
+                    
                     {visibleBookings.map((b) => {
                         const isPastBooking = new Date(b.startTime) < now
                         const showStatusLabel = true

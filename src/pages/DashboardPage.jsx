@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
         MapPin, Swords, UserPlus, Users, CalendarDays, Building2, 
         ClipboardList, Podium, X, Award, Percent, AlarmClockCheck, 
-        Plus, ChartSpline, Trophy, PhoneCall, Clock, Share2} from "lucide-react";
+        Plus, ChartSpline, Trophy, PhoneCall, Clock, Share2, Search} from "lucide-react";
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import logo from "../assets/elev8-logo.png";
@@ -15,6 +15,9 @@ import MatchTypeBadge from "../components/MatchTypeBadge";
 import PlayModal from "../components/PlayModal";
 import Card, {GLOW} from "../components/Card";
 import TopGlowLine from "../components/TopGlowLine";
+import DayTimeline from "../components/DayTimeline";
+import { startOfDay, isSameDay } from "../components/DayNavigator";
+import { getPendingIssues } from "../utils/bookingStatus";
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
@@ -30,35 +33,43 @@ const GALLERY_IMAGES = [
   "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev8100002.jpg",
 ]
 
+const LoadError = ({ onRetry }) => (
+  <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+    <span>Δεν φορτώθηκαν τα δεδομένα. Δοκίμασε ξανά.</span>
+    <button type="button" onClick={onRetry} className="font-semibold whitespace-nowrap text-red-200 hover:text-white cursor-pointer">
+      Δοκίμασε ξανά
+    </button>
+  </div>
+)
+
 //Αction card αντικατασταση απο κουμπια
 const ActionCard = ({to, onClick, icon: Icon, label, subtitle, compact, primary}) => {
   const Wrapper = to ? Link : 'button'
   const wrapperProps = to ? { to } : { type: 'button', onClick }
 
-  const base = 'group relative overflow-hidden flex flex-row items-center justify-center gap-4 rounded-xl px-4 py-2 sm:p-6 transition-all duration-200 hover:-translate-y-1 sm:min-h-0 min-w-0 w-full cursor-pointer'
+  const base = `group relative overflow-hidden flex flex-row items-center gap-3 rounded-xl px-5 py-3 ${compact ? 'justify-start' : 'justify-center gap-4 sm:p-6'} transition-all duration-200 hover:-translate-y-1 sm:min-h-0 min-w-0 w-full cursor-pointer`
   const look = primary
     ? 'bg-gradient-to-br from-brand-accent to-lime-500 text-black border border-lime-300/40 shadow-lg shadow-brand-accent/25 hover:shadow-xl hover:shadow-brand-accent/40'
     : `${GLOW} hover:bg-zinc-800 border border-t-0 border-zinc-800 hover:border-brand-accent/60 ring-1 ring-brand-accent/10 shadow-md shadow-black/20 hover:shadow-lg hover:shadow-black/40`
   return (
-    <Wrapper
-      {...wrapperProps}
-      className={`${base} ${look} ${compact ? 'md:p-3 md:gap-3' : ''}`}
-    >
+    <Wrapper {...wrapperProps} className={`${base} ${look}`}>
       {primary && (
         <span className="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-white/30 blur-sm animate-shine" />
       )}
       {!primary && <TopGlowLine />}
 
-      <div className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-colors flex-shrink-0 ${
+      <div className={`relative rounded-full flex items-center justify-center transition-colors flex-shrink-0 ${
+        compact ? 'w-12 h-12' : 'w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16'
+      } ${
         primary
           ? 'bg-black/15 text-black group-hover:bg-black group-hover:text-brand-accent'
           : 'bg-brand-accent/10 text-brand-accent group-hover:bg-brand-accent group-hover:text-black'
-      } ${compact ? 'md:w-11 md:h-11' : 'md:w-16 md:h-16'}`}>
-        <Icon size={24} className={compact ? 'sm:w-6 sm:h-6 md:w-5 md:h-5' : 'sm:w-6 sm:h-6 md:w-7 md:h-7'} />
+      }`}>
+        <Icon size={24} className={compact ? '' : 'md:w-7 md:h-7'} />
       </div>
 
-      <div className="relative flex flex-col items-center justify-center gap-1.5 flex-1 min-w-0 text-center">
-        <span className={`${primary ? 'text-black font-bold' : 'text-white font-semibold'} ${compact ? 'text-base sm:text-lg whitespace-nowrap md:whitespace-normal md:text-sm md:leading-tight xl:text-base' : 'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
+      <div className={`relative flex flex-col gap-1.5 flex-1 min-w-0 ${compact ? 'items-start text-left' : 'items-center justify-center text-center'}`}>
+        <span className={`${primary ? 'text-black font-bold' : 'text-white font-semibold'} ${compact ? 'text-base sm:text-lg leading-tight' :  'text-base sm:text-lg lg:text-xl whitespace-nowrap'}`}> {label} </span>
         {subtitle && (
           <>
             <span className={`w-40 max-w-full h-px ${primary ? 'bg-black/80' : 'bg-brand-accent'}`} />
@@ -107,16 +118,35 @@ function DashboardPage() {
     const [popupNotifs, setPopupNotifs] = useState([])  //ειδοποιήσεις για το modal υπενθυμίσεων
 
     const [courtBookings, setCourtBookings] = useState([])  //όλες οι επιβεβαιωμένες κρατήσεις στα γήπεδα του owner
-
+    const [courts, setCourts] = useState([])   //όλα τα γήπεδα του owner (για το χρονοδιάγραμμα και την πληρότητα)
+    const [courtError, setCourtError] = useState(false)
+    const [playerError, setPlayerError] = useState(false)
+    const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()))   //η μέρα που βλέπει ο owner
+    const [courtLoaded, setCourtLoaded] = useState(false)   //για τους σκελετούς φόρτωσης
 
     const [nextOpenMatches, setNextOpenMatches] = useState([])
     const openCarouselRef = useRef(null)
     const [openIndex, setOpenIndex] = useState(0)
+    const [searchQuery, setSearchQuery] = useState('')
+    const [searchOpen, setSearchOpen] = useState(false)
+    const [activeIdx, setActiveIdx] = useState(-1)
+    const searchRef = useRef(null)
 
     //Ref στην κανονική κάρτα "Παίξε Τώρα" και flag αν φαίνεται στην οθόνη
     const playCardRef = useRef(null)
     const [playCardVisible, setPlayCardVisible] = useState(true)
 
+    const dayBookings = useMemo(
+      () => courtBookings
+        .filter((b) => isSameDay(new Date(b.startTime), selectedDate))
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime)),
+      [courtBookings, selectedDate]
+    )
+    const isSelectedToday = isSameDay(selectedDate, new Date())
+
+    //Στο χρονοδιάγραμμα φαίνονται προς το παρόν μόνο τα γήπεδα Padel          
+    const padelCourts = useMemo(() => courts.filter((c) => c.type === 'PADEL'), [courts])                              
+    const timelineBookings = useMemo(() => dayBookings.filter((b) => b.court?.type === 'PADEL'), [dayBookings])        
 
     //Οι σημερινές κρατήσεις υπολογίζονται από τις παραπάνω (για το Πρόγραμμα σήμερα)
     const todayBookings = useMemo(() => {
@@ -125,6 +155,58 @@ function DashboardPage() {
         .filter((b) => new Date(b.startTime).toDateString() === today)
         .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
     }, [courtBookings])
+
+    //Αριθμοί για τη γραμμή εντολών του owner: σημερινές, σε εξέλιξη, χωρίς αποτέλεσμα
+    const ownerStats = useMemo(() => {
+      const now = new Date()
+      const cutoff = now.getTime() - 48 * 3600 * 1000   //ίδιο όριο με τις Εκκρεμότητες
+      return {
+        today: todayBookings.length,
+        live: todayBookings.filter((b) => new Date(b.startTime) <= now && new Date(b.endTime) >= now).length,
+        noResult: courtBookings.filter((b) =>
+          b.player &&   //οι κρατήσεις χωρίς λογαριασμό δεν έχουν αποτέλεσμα
+          new Date(b.endTime).getTime() >= cutoff &&
+          getPendingIssues(b, now).some((i) => i.type === 'NO_RESULT')
+        ).length,
+      }
+    }, [courtBookings, todayBookings])
+
+    //Αναζήτηση χωρίς τόνους/κεφαλαία (π.χ. "αλεξ" βρίσκει "Άλεξ")
+    const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ')
+
+    const searchResults = useMemo(() => {
+      const q = norm(searchQuery.trim())
+      if (q.length < 2) return []
+      const now = Date.now()
+      return courtBookings
+        .filter((b) =>
+          [b.player?.fullName, b.guestName, b.court?.name, b.player?.phone, b.guestPhone]
+            .some((f) => norm(f).includes(q))
+        )
+        //πρώτα οι επερχόμενες (η πιο κοντινή πρώτη), μετά οι περασμένες (η πιο πρόσφατη πρώτη)
+        .sort((a, b) => {
+          const ta = new Date(a.startTime).getTime(), tb = new Date(b.startTime).getTime()
+          const fa = ta >= now, fb = tb >= now
+          if (fa !== fb) return fa ? -1 : 1
+          return fa ? ta - tb : tb - ta
+        })
+        .slice(0, 5)
+    }, [searchQuery, courtBookings])
+
+    const openResult = (b) => {
+      setSearchOpen(false)
+      const who = b.player?.fullName || b.guestName || ''
+      navigate(b.matchRequest
+        ? `/my-court-bookings?highlightMatch=${b.matchRequest.id}`
+        : `/my-court-bookings?q=${encodeURIComponent(who)}`)
+    }
+
+    const handleSearchKey = (e) => {
+      if (e.key === 'Escape') { setSearchOpen(false); return }
+      if (!searchResults.length) return
+      if (e.key === 'ArrowDown') { e.preventDefault(); setSearchOpen(true); setActiveIdx((i) => (i + 1) % searchResults.length) }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx((i) => (i <= 0 ? searchResults.length - 1 : i - 1)) }
+    }
 
     //"Ενημερώθηκα" για απουσίες: ενημερώνουμε αμέσως την οθόνη και αποθηκεύουμε στο backend (ισχύει σε όλες τις συσκευές)
     const acknowledgeDeclines = async (ids) => {
@@ -145,6 +227,18 @@ function DashboardPage() {
         setCourtBookings(previous)   //αν αποτύχει η αποθήκευση, η απουσία ξαναεμφανίζεται
       }
     }
+
+    //Από την κάρτα στο hover του Χρονοδιαγράμματος
+    const cancelBooking = async (b) => {
+      if (!window.confirm('Σίγουρα θέλεις να ακυρώσεις αυτή την κράτηση;')) return
+      try {
+        await apiClient.patch(`/bookings/${b.id}/cancel`)
+        loadCourtBookings(true)
+      } catch (err) {
+        window.alert(err.response?.data?.message || 'Σφάλμα κατά την ακύρωση')
+      }
+    }
+    const moveBooking = (b) => navigate(`/my-court-bookings?edit=${b.id}`)
 
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο, αλλιως ελευθερο)
     const getOwnTeamSize = (courtType) => {
@@ -187,7 +281,7 @@ function DashboardPage() {
     }, [])
 
     //Δείχνει modal με υπενθυμίσεις και αλλαγές ώρας (μια φορά ανά session)
-    //Το φιλτράρισμα (αδιάβαστο, μελλοντικό ματς) γίνεται πια στο backend
+    //Το φιλτράρισμα (αδιάβαστο, μελλοντικό ματς) γίνεται στο backend
     useEffect(() => {
       if (popupNotifs.length === 0) return
 
@@ -266,8 +360,8 @@ function DashboardPage() {
     }, [])
 
     //Φερνει το επόμενο ματς το πιο οντινο ατς μςς ανοιχτη θεση και τα στατιστικα του παικτη(μονο για ρολο PLAYER)
-    useEffect(() => {
-      if (user.role != 'PLAYER') return
+    const loadPlayerData = () => {
+      setPlayerError(false) 
 
       Promise.all([
         apiClient.get('/bookings/list'),
@@ -309,22 +403,35 @@ function DashboardPage() {
           setStats(statsRes.data)
           setCurrentRating(userRes.data.rating)
         })
-        .catch(() => {})
+        .catch(() => setPlayerError(true))
+    }
+    useEffect(() => {
+      if (user.role !== 'PLAYER') return
+      loadPlayerData()                            
     }, [])
 
 
     //Κρατήσεις στα γήπεδα του OWNER: τις φέρνουμε όλες, και οι σημερινές υπολογίζονται από το useMemo
+    const loadCourtBookings = (silent = false) =>
+      apiClient
+        .get('/bookings/my-court-bookings', { skipLoading: silent })
+        .then((res) => {
+          setCourtBookings(res.data.filter((b) => b.status === 'CONFIRMED'))
+          setCourtError(false)
+        })
+        .catch(() => setCourtError(true))
+        .finally(() => setCourtLoaded(true))
+
+
     useEffect(() => {
       if (user.role !== 'OWNER') return
+      apiClient.get('/courts/my-courts').then((res) => setCourts(res.data)).catch(() => {})
+    }, [])
 
-      const load = (silent = false) =>
-        apiClient
-          .get('/bookings/my-court-bookings', { skipLoading: silent })
-          .then((res) => setCourtBookings(res.data.filter((b) => b.status === 'CONFIRMED')))
-          .catch(() => {})
-
-      load()
-      const interval = setInterval(load, 120000)  // ανανέωση κάθε 2 λεπτά
+    useEffect(() => {
+      if (user.role !== 'OWNER') return
+      loadCourtBookings()
+      const interval = setInterval(() => loadCourtBookings(true), 120000)
       return () => clearInterval(interval)
     }, [])
 
@@ -530,6 +637,7 @@ function DashboardPage() {
          if (notifRef.current && !notifRef.current.contains(e.target)) {
           setNotifOpen(false)
         }
+        if (searchRef.current && !searchRef.current.contains(e.target)) setSearchOpen(false)
       }
       document.addEventListener('mousedown', handleClickOutside)
       return () => document.removeEventListener('mousedown', handleClickOutside)
@@ -543,15 +651,18 @@ function DashboardPage() {
       {to: '/my-bookings', icon: CalendarDays, label: 'Οι κρατήσεις μου', subtitle: 'Διαχειρίσου τις κρατήσεις σου!'},
     ]
 
-    const ownerActions = [
-      {to: '/bookings/new', icon: PhoneCall, label: 'Νέα Κράτηση'},
-      {to: '/my-court-bookings', icon: Building2, label: 'Κρατήσεις στα γήπεδα μου'},
-      {to: '/matches/register', icon: ClipboardList, label: 'Καταγραφή Ματς'},
-      {to: '/my-leagues', icon: Trophy, label: 'Τα Πρωταθλήματά μου'},
-    ]
-
-    const actions = user.role === 'PLAYER' ? playerAction: (user.role === 'OWNER' ? ownerActions: [])
     
+
+    const actions = user.role === 'PLAYER' ? playerAction : []
+
+    const isOwner = user.role === 'OWNER'
+    //Ημερομηνία για το μικρό hero του owner, π.χ. "Κυριακή 8 Νοεμβρίου"
+    const todayLabel = (() => {
+      const s = new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })
+      return s.charAt(0).toUpperCase() + s.slice(1)
+    })()
+
+
     //Πηγαίνει στην επόμενη/προηγούμενη φωτογραφία μέσα στο lightbox, με κυκλική περιήγηση
     const showNextImage = () => {
         setLightboxIndex((prev) => (prev + 1) % GALLERY_IMAGES.length)
@@ -568,7 +679,7 @@ function DashboardPage() {
     const actionsGrid = (
       <div className={`grid gap-3 ${
           user.role === 'OWNER'
-            ? 'mb-6 grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
+            ? 'mb-6 grid-cols-1 sm:grid-cols-3'
             : 'mb-10 grid-cols-1 sm:grid-cols-2'
       }`}>
         {actions.map((a) => (
@@ -585,6 +696,101 @@ function DashboardPage() {
             />
           </div>
         ))}
+      </div>
+    )
+
+    const handleSearch = (e) => {
+      e.preventDefault()
+      if (activeIdx >= 0 && searchResults[activeIdx]) return openResult(searchResults[activeIdx])
+      const q = searchQuery.trim()
+      if (q) { setSearchOpen(false); navigate(`/my-court-bookings?q=${encodeURIComponent(q)}`) }
+    }
+
+    const ownerBar = (
+      <div className="mb-6 flex flex-col lg:flex-row lg:items-center gap-3 rounded-[28px] border border-zinc-800 ring-1 ring-brand-accent/10 bg-brand-surface p-3 shadow-lg shadow-black/40 card-grain">
+        <Link
+          to="/bookings/new"
+          className="group relative overflow-hidden flex items-center justify-center gap-3 h-14 lg:h-[68px] px-7 rounded-[20px] bg-gradient-to-br from-brand-accent to-lime-500 text-black font-bold text-lg lg:text-xl border border-lime-300/40 shadow-lg shadow-brand-accent/30 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-accent/40 transition-all duration-200 cursor-pointer"
+        >
+          <span className="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-white/30 blur-sm animate-shine" />
+          <Plus size={24} strokeWidth={2.5} className="relative" />
+          <span className="relative whitespace-nowrap ">Νέα Κράτηση</span>
+        </Link>
+
+        <form ref={searchRef} onSubmit={handleSearch} className="relative flex-1 min-w-0">
+          <label className="flex items-center gap-3 h-14 lg:h-[68px] px-5 rounded-[20px] bg-zinc-900 border border-zinc-600 text-slate-400 focus-within:border-brand-accent/60 transition-colors">
+            <Search size={20} className="flex-shrink-0" />
+            <input
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); setActiveIdx(-1) }}
+              onFocus={() => setSearchOpen(true)}
+              onKeyDown={handleSearchKey}
+              placeholder="Αναζήτηση παίκτη, γηπέδου ή τηλεφώνου…"
+              aria-label="Αναζήτηση κρατήσεων"
+              autoComplete="off"
+              className="w-full min-w-0 bg-transparent text-white placeholder:text-slate-500 outline-none"
+            />
+          </label>
+
+          {searchOpen && searchQuery.trim().length >= 2 && (
+            <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 p-2 shadow-xl shadow-black/60">
+              {searchResults.length === 0 ? (
+                <p className="px-3 py-4 text-center text-sm text-slate-400">Δεν βρέθηκε κράτηση</p>
+              ) : (
+                <>
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Κρατήσεις</p>
+                  {searchResults.map((b, i) => {
+                    const who = b.player?.fullName || b.guestName || '-'
+                    const missing = b.matchRequest?.playersNeeded
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIdx(i)}
+                        onClick={() => openResult(b)}
+                        className={`block w-full cursor-pointer rounded-xl border-l-4 px-3 py-2 text-left transition-colors ${
+                          i === activeIdx ? 'bg-zinc-800 border-l-brand-accent' : 'border-l-zinc-700 hover:bg-zinc-800'
+                        }`}
+                      >
+                        <p className="truncate text-white font-semibold">
+                          {who} <span className="font-normal text-slate-400">· {b.court?.name}</span>
+                        </p>
+                        <p className="text-sm text-slate-400">{formatMatchDate(b.startTime)}</p>
+                      </button>
+                    )
+                  })}
+                  <p className="px-3 pb-1 pt-2 text-xs text-slate-500">Enter για όλα τα αποτελέσματα</p>
+                </>
+              )}
+            </div>
+          )}
+        </form>
+
+        <div className="hidden lg:block w-px h-11 bg-zinc-700" />
+        
+        <div className="grid grid-cols-2 lg:flex gap-3">
+          <TopGlowLine />  
+          <Link
+            to="/my-court-bookings"
+            className="group flex items-center gap-3 h-14 lg:h-[68px] pl-4 pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-brand-accent/50 shadow-md shadow-black/30 hover:border-brand-accent/60 hover:bg-zinc-700 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+          >
+            <span className="text-3xl font-bold text-brand-accent tabular-nums">{ownerStats.today}</span>
+            <span className="text-sm font-semibold leading-tight text-slate-200">Κρατήσεις<br />στα γήπεδα μου</span>
+            <ChevronRight size={20} className="ml-auto text-brand-accent group-hover:translate-x-0.5 transition-transform" />
+          </Link>
+
+          <Link
+            to="/matches/register"
+            className="group flex items-center gap-3 h-14 lg:h-[68px] pl-4 pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-sky-500/40 shadow-md shadow-black/30 hover:border-sky-400 hover:bg-[#12354a] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+          >
+            <span className="text-3xl font-bold text-sky-400 tabular-nums">{ownerStats.noResult}</span>
+            <span className="text-sm font-semibold leading-tight text-slate-200">
+              Καταγραφή Ματς
+              <span className="block text-sky-400 font-medium">περιμένουν αποτέλεσμα</span>
+            </span>
+            <ChevronRight size={20} className="ml-auto text-sky-400 group-hover:translate-x-0.5 transition-transform" />
+          </Link>
+        </div>
       </div>
     )
 
@@ -723,18 +929,33 @@ function DashboardPage() {
                     </Link>
 
                     {user.role === 'OWNER' && (
-                      <Link
-                        to = "/my-courts"
-                        onClick = {() => setMenuOpen(false)}
-                        className = "flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
-                      >
-                        <span className = "w-32 flex items-center gap-2">
-                          <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
-                            <MapPin size = {16} />
+                      <>
+                        <Link
+                          to = "/my-courts"
+                          onClick = {() => setMenuOpen(false)}
+                          className = "flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                        >
+                          <span className = "w-32 flex items-center gap-2">
+                            <span className = "w-5 h-5 flex items-center justify-center flex-shrink-0">
+                              <MapPin size = {16} />
+                            </span>
+                            Τα Γήπεδά μου
                           </span>
-                          Τα Γήπεδά μου
-                        </span>
-                      </Link>
+                        </Link>
+
+                        <Link
+                          to="/my-leagues"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center justify-center px-4 py-2 text-slate-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+                        >
+                          <span className="w-32 flex items-center gap-2">
+                            <span className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                              <Trophy size={16} />
+                            </span>
+                            Πρωταθλήματα
+                          </span>
+                        </Link>
+                      </>
                     )}
 
                     <button
@@ -756,9 +977,11 @@ function DashboardPage() {
             {/* Κέντρο: κείμενο */}
             <div className="order-3 md:order-2 w-full md:w-auto flex flex-col items-center text-center">
               <h1 className="text-2xl sm:text-3xl md:text-3xl lg:text-4xl font-bold text-white">
-                Καλώς ήρθες, {user.fullName} {/*<span className="text-brand-accent">({user.role})</span>*/}
+                Καλώς ήρθες, {user.fullName} 
               </h1>
-              <p className="text-slate-300 text-xs sm:text-sm md:text-base lg:text-lg mt-1 sm:mt-2">Ετοιμος για το επόμενο ματς;</p>
+              <p className="text-slate-200 text-xs sm:text-sm md:text-base lg:text-lg mt-1 sm:mt-2">
+                {isOwner ? todayLabel : 'Ετοιμος για το επόμενο ματς;'}
+              </p>
             </div>
 
           </div>
@@ -948,46 +1171,51 @@ function DashboardPage() {
                 </div>
               )}
 
-              {/* OWNER: κουμπιά πάνω από το Πρόγραμμα σήμερα */}
-              {user.role === 'OWNER' && actionsGrid}
-              {user.role === 'OWNER' && <TodaySchedule bookings={todayBookings} />}
-              {user.role === 'OWNER' && <PendingActions bookings={courtBookings} onAcknowledge={acknowledgeDeclines} />}
+              {/* OWNER: κουμπιά, πρόγραμμα και εκκρεμότητες */}
+              {isOwner && ownerBar}
+              {isOwner && courtError && <LoadError onRetry={() => loadCourtBookings()} />}
+              {isOwner && <DayTimeline bookings={timelineBookings} courts={padelCourts} loading={!courtLoaded} date={selectedDate} onDateChange={setSelectedDate} onMoveBooking={moveBooking} onCancelBooking={cancelBooking} />}
+              {isOwner && <TodaySchedule bookings={dayBookings} loading={!courtLoaded} date={selectedDate} isToday={isSelectedToday} />}
+              {isOwner && <PendingActions bookings={courtBookings} onAcknowledge={acknowledgeDeclines} loading={!courtLoaded} />}
+
 
               {/* PLAYER: κουμπιά κάτω από τις κάρτες (όπως πριν) */}
               {user.role !== 'OWNER' && actionsGrid}
 
                 {/*Gallery με λωριδα απο φωτο του καλπμ*/}
-                <div>
-                  <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγκαταστάσεις μας</h2>
-                  <div className = "relative group">
-                    <div 
-                      ref = {galleryRef}
-                      className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                    >
-                      {GALLERY_IMAGES.map((src, index) => (
-                        <div key = {src} 
-                          onClick = {() => setLightboxIndex(index)}
-                          className="flex-shrink-0 w-[92%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
-                        >
-                          <img src= {src} loading="lazy" decoding="async" alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-150" />
-                        </div>
-                      ))}
-                    </div>
+                {user.role !== 'OWNER' && (
+                  <div>
+                    <h2 className="text-slate-400 text-sm font-semibold uppercase tracking-wide mb-3">Oι Εγκαταστάσεις μας</h2>
+                    <div className = "relative group">
+                      <div 
+                        ref = {galleryRef}
+                        className = "flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                      >
+                        {GALLERY_IMAGES.map((src, index) => (
+                          <div key = {src} 
+                            onClick = {() => setLightboxIndex(index)}
+                            className="flex-shrink-0 w-[92%] sm:w-[45%] lg:w-[31%] aspect-video rounded-xl overflow-hidden bg-zinc-900 cursor-pointer snap-start ring-1 ring-brand-accent/10"
+                          >
+                            <img src= {src} loading="lazy" decoding="async" alt="Elev8 Padel Club" className="w-full h-full object-cover hover:scale-105 transition-transform duration-150" />
+                          </div>
+                        ))}
+                      </div>
 
-                    <button   
-                      onClick = {() => scrollGallery('left')}
-                      className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                    >
-                      <ChevronLeft size = {20} />  
-                    </button>
-                    <button   
-                      onClick = {() => scrollGallery('right')}
-                      className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                    >
-                      <ChevronRight size = {20} />  
-                    </button>                    
+                      <button   
+                        onClick = {() => scrollGallery('left')}
+                        className = "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                      >
+                        <ChevronLeft size = {20} />  
+                      </button>
+                      <button   
+                        onClick = {() => scrollGallery('right')}
+                        className = "absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 bg-black/60 hover:bg-black/80 text-white rounded-full p-2 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                      >
+                        <ChevronRight size = {20} />  
+                      </button>                    
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Floating "Παίξε Τώρα": μόνο κινητό (md:hidden), εμφανίζεται όταν η κανονική κάρτα δεν φαίνεται */}
                 {user.role === 'PLAYER' && (
@@ -1044,7 +1272,9 @@ function DashboardPage() {
                             <p className="text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
                           )}
                           <p className="text-slate-300 text-sm leading-snug">{n.message}</p>
-                          <p className="text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
+                          {n.booking?.startTime && (
+                            <p className="text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
+                          )}
                         </div>
                       ))}
                     </div>

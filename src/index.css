@@ -91,3 +91,25 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .animate-nudge-x {
     animation: nudge-x 1.6s ease-in-out infinite;
 }
+
+/* ---------- fade-in-Dashboard ---------- */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.animate-fade-in-up { animation: fade-in-up .5s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up { animation: none; }
+}
+
+/* Grain στο φόντο των καρτών: ο θόρυβος είναι μέσα στο ίδιο το SVG, η διαφάνειά του ρυθμίζεται από το opacity='.06' */
+.card-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E");
+}
+
+/* Αχνή λαχανί λάμψη στην πάνω αριστερή γωνία (μόνο στο Χρονοδιάγραμμα) */
+.card-grain.card-glow {
+  background-image:
+    radial-gradient(520px 230px at 0% 0%, rgba(163, 230, 53, 0.12), transparent 62%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+}
