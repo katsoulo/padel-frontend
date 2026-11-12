@@ -75,7 +75,7 @@ const formatWhen = (iso) => {
 }
 
 const SectionLabel = ({ children, count }) => (
-  <div className="flex items-center gap-2 pt-3 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-300">
+  <div className="flex items-center gap-2 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2 text-xs sm:text-sm font-semibold uppercase tracking-wide text-slate-300">
     {children} <span className="text-slate-400">({count})</span>
   </div>
 )
@@ -86,7 +86,7 @@ function AckButton({ ids, onAcknowledge }) {
     <button
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAcknowledge?.(ids) }}
       title="Ενημερώθηκα, να φύγει από τις εκκρεμότητες"
-      className="flex-shrink-0 inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md border border-zinc-700 text-slate-300 hover:border-brand-accent hover:text-brand-accent cursor-pointer transition-colors"
+      className="flex-shrink-0 inline-flex items-center gap-1 text-xs sm:text-sm px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md border border-zinc-700 text-slate-300 hover:border-brand-accent hover:text-brand-accent cursor-pointer transition-colors"
     >
       <Check size={14} />
       Ενημερώθηκα
@@ -96,36 +96,40 @@ function AckButton({ ids, onAcknowledge }) {
 
 
 //Γραμμή κράτησης με όλες τις εκκρεμότητές της (προβολή Ώρα): ώρα | όνομα | κατάσταση | βελάκι
-//Κινητό: όλα στοιβάζονται και το βελάκι πάει πάνω δεξιά
+//Κινητό: όλα στοιβάζονται και το βελάκι μένει κεντραρισμένο δεξιά
 function PendingRow({ b, issues, onAcknowledge }) {
   const who = b.player?.fullName || b.guestName || '-'
   const main = GROUP_BY_TYPE[issues[0].type]
   const type = b.matchRequest ? (b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό') : null
+  const sub = [b.court?.name, type].filter(Boolean).join(' · ')
   return (
     <Link
       to={main.link(b)}
-      className={`relative grid gap-x-4 gap-y-1 p-3 rounded-xl border-y border-r border-zinc-800 border-l-4 ${TONES[main.tone].stripe} bg-zinc-900/70 shadow-md shadow-black/30 hover:bg-zinc-800/80 transition-colors sm:grid-cols-[150px_minmax(0,1fr)_auto_20px] sm:items-center`}
+      className={`relative flex items-center gap-2 p-2.5 rounded-xl border-y border-r border-zinc-800 border-l-4 ${TONES[main.tone].stripe} bg-zinc-900/70 shadow-md shadow-black/30 hover:bg-zinc-800/80 transition-colors sm:p-3 sm:grid sm:gap-x-4 sm:grid-cols-[150px_minmax(0,1fr)_auto_20px] sm:items-center`}
     >
-      <p className="text-lg font-bold text-white tabular-nums pr-7 sm:pr-0">{formatWhen(b.startTime)}</p>
+      {/* Κινητό: στοιβάζονται αριστερά, βελάκι κεντραρισμένο δεξιά. Από sm και πάνω το sm:contents τα κάνει στήλες */}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:contents">
+        <p className="text-base sm:text-lg font-bold text-white tabular-nums">{formatWhen(b.startTime)}</p>
 
-      <div className="min-w-0">
-        <p className="text-white text-base sm:text-lg font-semibold truncate">{b.court?.name} · {who}</p>
-        {type && <p className="text-slate-400 text-sm truncate">{type}</p>}
+        <div className="min-w-0">
+          <p className="text-white text-[15px] sm:text-lg font-semibold truncate">{who}</p>
+          {sub && <p className="text-slate-400 text-xs sm:text-sm truncate">{sub}</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 sm:justify-end">
+          {issues.map((issue) => {
+            const g = GROUP_BY_TYPE[issue.type]
+            return (
+              <span key={issue.type} className="inline-flex flex-wrap items-center gap-2">
+                <StatusDot className={`${TONES[g.tone].text} max-sm:text-xs`}>{g.text(issue)}</StatusDot>
+                {issue.type === 'DECLINED' && <AckButton ids={issue.ids} onAcknowledge={onAcknowledge} />}
+              </span>
+            )
+          })}
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end">
-        {issues.map((issue) => {
-          const g = GROUP_BY_TYPE[issue.type]
-          return (
-            <span key={issue.type} className="inline-flex flex-wrap items-center gap-2">
-              <StatusDot className={TONES[g.tone].text}>{g.text(issue)}</StatusDot>
-              {issue.type === 'DECLINED' && <AckButton ids={issue.ids} onAcknowledge={onAcknowledge} />}
-            </span>
-          )
-        })}
-      </div>
-
-      <ChevronRight size={20} className="absolute top-3 right-3 sm:static justify-self-end text-brand-accent animate-nudge-x motion-reduce:animate-none" />
+      <ChevronRight size={20} className="flex-shrink-0 sm:justify-self-end text-brand-accent animate-nudge-x motion-reduce:animate-none" />
     </Link>
   )
 }
@@ -197,23 +201,23 @@ function PendingActions({ bookings, onAcknowledge, loading = false }) {
 
   return (
     //το id χρησιμοποιείται από τα κουμπιά "δες παρακάτω" / KPI για scroll εδώ
-    <div id="pending-actions" className="relative overflow-hidden scroll-mt-4 bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 rounded-xl p-3 sm:p-5 shadow-lg shadow-black/40 mb-6 animate-fade-in-up card-grain">
+    <div id="pending-actions" className="relative overflow-hidden scroll-mt-4 bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 rounded-xl p-2.5 sm:p-5 shadow-lg shadow-black/40 mb-6 animate-fade-in-up card-grain">
       <TopGlowLine />
 
       {/* Header: τίτλος αριστερά, chips στο κέντρο, toggle δεξιά (στο κινητό στοιβάζονται) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3 mb-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 sm:gap-y-3 mb-3">
         <h2 className="flex items-center gap-2 text-white text-base lg:text-lg font-bold uppercase tracking-wide">
-          <span aria-hidden="true" className="w-[5px] h-[34px] rounded-full bg-lime-400 shadow-[0_0_14px_rgba(163,230,53,.6)] flex-shrink-0" />
-          <AlertCircle size={24} strokeWidth={2} className="-ml-1 flex-shrink-0 text-white" />
+          <span aria-hidden="true" className="w-[5px] h-7 sm:h-[34px] rounded-full bg-lime-400 shadow-[0_0_14px_rgba(163,230,53,.6)] flex-shrink-0" />
+          <AlertCircle size={24} strokeWidth={2} className="-ml-1 h-5 w-5 sm:h-6 sm:w-6 flex-shrink-0 text-white" />
           Εκκρεμότητες
         </h2>
 
-        <div className="flex flex-wrap items-center justify-start lg:justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-start lg:justify-center gap-1.5 sm:gap-2">
           {totalIssues === 0 ? (
             !loading && <span className="text-sm text-slate-400">Καμία εκκρεμότητα</span>
           ) : (
             groups.map((g) => (
-              <span key={g.type} className={`text-sm font-semibold px-3 py-1 rounded-full ${TONES[g.tone].chip}`}>
+              <span key={g.type} className={`text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full ${TONES[g.tone].chip}`}>
                 {g.chipText(g.items.length)}
               </span>
             ))
@@ -221,14 +225,14 @@ function PendingActions({ bookings, onAcknowledge, loading = false }) {
         </div>
 
         {totalIssues > 0 ? (
-          <div className="flex items-center gap-2 text-sm text-slate-400 justify-self-start lg:justify-self-end">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400 justify-self-start lg:justify-self-end">
             Ομαδοποίηση:
-            <div className="flex rounded-lg border border-zinc-700 overflow-hidden text-sm">
+            <div className="flex rounded-lg border border-zinc-700 overflow-hidden text-xs sm:text-sm">
               {[['time', 'Ώρα'], ['type', 'Τύπος']].map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => changeView(key)}
-                  className={`px-4 py-2 cursor-pointer transition-colors ${view === key ? 'bg-brand-accent text-black font-semibold' : 'text-slate-300 hover:bg-zinc-800'}`}
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 cursor-pointer transition-colors ${view === key ? 'bg-brand-accent text-black font-semibold' : 'text-slate-300 hover:bg-zinc-800'}`}
                 >
                   {label}
                 </button>
@@ -276,8 +280,8 @@ function PendingActions({ bookings, onAcknowledge, loading = false }) {
             const visible = isOpen ? g.items : g.items.slice(0, PREVIEW_COUNT)
 
             return (
-              <div key={g.type} className="rounded-xl border border-zinc-800 bg-black/30 shadow-inner shadow-black/40 px-2.5 sm:px-3 pb-3 min-w-0">
-                <div className="flex items-center gap-2 pt-3 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-300">
+              <div key={g.type} className="rounded-xl border border-zinc-800 bg-black/30 shadow-inner shadow-black/40 px-1.5 sm:px-3 pb-2.5 sm:pb-3 min-w-0">
+                <div className="flex items-center gap-2 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2 text-xs sm:text-sm font-semibold uppercase tracking-wide text-slate-300">
                   <Icon size={14} className={`flex-shrink-0 ${tone.text}`} />
                   <span className="truncate">{g.label}</span>
                   <span className="text-slate-400">({g.items.length})</span>
@@ -288,15 +292,15 @@ function PendingActions({ bookings, onAcknowledge, loading = false }) {
                     <Link
                       key={`${g.type}-${b.id}`}
                       to={g.link(b)}
-                      className={`flex items-center gap-2 p-3 rounded-xl border-y border-r border-zinc-800 border-l-4 ${tone.stripe} bg-zinc-900/70 shadow-md shadow-black/30 hover:bg-zinc-800/80 transition-colors`}
+                      className={`flex items-center gap-2 p-2.5 sm:p-3 rounded-xl border-y border-r border-zinc-800 border-l-4 ${tone.stripe} bg-zinc-900/70 shadow-md shadow-black/30 hover:bg-zinc-800/80 transition-colors`}
                     >
                       <div className="flex-1 min-w-0">
-                        <p className="text-white text-base font-semibold truncate">
-                          {b.court?.name} · {b.player?.fullName || b.guestName || '-'}
+                        <p className="text-white text-[15px] sm:text-base font-semibold truncate">
+                          {b.player?.fullName || b.guestName || '-'}
                         </p>
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm mt-0.5">
-                          {g.rowText && <StatusDot className={tone.text}>{g.rowText(issue)}</StatusDot>}
-                          <span className="text-slate-400">{formatWhen(b.startTime)}</span>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm mt-0.5">
+                          {g.rowText && <StatusDot className={`${tone.text} max-sm:text-xs`}>{g.rowText(issue)}</StatusDot>}
+                          <span className="text-slate-400">{b.court?.name} · {formatWhen(b.startTime)}</span>
                         </p>
                       </div>
                       {g.type === 'DECLINED' && <AckButton ids={issue.ids} onAcknowledge={onAcknowledge} />}

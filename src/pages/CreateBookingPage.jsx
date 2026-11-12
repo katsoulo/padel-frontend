@@ -36,6 +36,15 @@ const parsePrefill = (params) => {
                 const free = Number(u[1]) * 60 + Number(u[2]) - total
                 out.duration = free >= 90 ? '90' : '60'
             }
+            
+            //αν ο owner διάλεξε λήξη με σύρσιμο: η μεγαλύτερη διάρκεια (60/90/120) που δεν περνάει τη λήξη
+            const end = params.get('end')
+            const e = end && /^(\d{1,2}):(\d{2})$/.exec(end)
+            if (e) {
+                const mins = Number(e[1]) * 60 + Number(e[2]) - total
+                const fits = [60, 90, 120].filter((d) => d <= mins)
+                if (fits.length) out.duration = String(fits[fits.length - 1])
+            }
         }
     }
     return out

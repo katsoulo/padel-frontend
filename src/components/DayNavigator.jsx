@@ -15,10 +15,17 @@ function DayNavigator({ date, onChange, bare = false }) {
   const pickerRef = useRef(null)
   const diff = Math.round((startOfDay(date) - startOfDay(new Date())) / 86400000)
   const full = cap(date.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' }))
+  //Στο κινητό ο μήνας γράφεται σύντομα (π.χ. "Σάββατο 14 Νοε"), ώστε να χωράει σε μία γραμμή
+  const short = cap(date.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'short' }))
+  //Ο τίτλος στο κινητό έχει και σύντομη ημέρα (π.χ. "Παρ 14 Νοε"), γιατί η "Παρασκευή" δεν χωράει σε μία γραμμή
+  const tiny = cap(date.toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' }))
 
   //Σήμερα/Χθες/Αύριο: τίτλος η λέξη, από κάτω η ημερομηνία. Αλλιώς: τίτλος η ημερομηνία, από κάτω "σε Χ μέρες"
+  const isNear = Math.abs(diff) <= 1
   const title = diff === 0 ? 'Σήμερα' : diff === -1 ? 'Χθες' : diff === 1 ? 'Αύριο' : full
-  const subtitle = Math.abs(diff) <= 1 ? full : diff > 0 ? `σε ${diff} μέρες` : `πριν ${-diff} μέρες`
+  const titleShort = isNear ? title : tiny
+  const subtitle = isNear ? full : diff > 0 ? `σε ${diff} μέρες` : `πριν ${-diff} μέρες`
+  const subtitleShort = isNear ? short : subtitle
 
   const openPicker = () => {
     const el = pickerRef.current
@@ -34,11 +41,11 @@ function DayNavigator({ date, onChange, bare = false }) {
   }
 
   const arrow =
-    'w-11 h-11 sm:w-12 sm:h-12 flex-shrink-0 rounded-lg border border-zinc-700 bg-brand-accent/90 text-black  flex items-center justify-center hover:bg-brand-accent hover:text-black hover:border-brand-accent transition-colors cursor-pointer'
+    'w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 rounded-lg border border-zinc-700 bg-brand-accent/90 text-black  flex items-center justify-center hover:bg-brand-accent hover:text-black hover:border-brand-accent transition-colors cursor-pointer'
 
   return (
     <div className={bare
-      ? 'relative flex items-center justify-center gap-3'
+      ? 'relative flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-2'
       : 'mx-auto mb-4 flex w-full max-w-lg items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-black/30 px-3 py-2 shadow-inner shadow-black/40'}
     >
       <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -56,13 +63,17 @@ function DayNavigator({ date, onChange, bare = false }) {
           type="button"
           onClick={openPicker}
           aria-label="Επιλογή ημερομηνίας"
-          className="group relative flex min-w-[220px] flex-col items-center px-8 pt-1 pb-4 text-center cursor-pointer"
+          className="group relative flex min-w-0 sm:min-w-[220px] flex-col items-center px-2 sm:px-8 pt-1 pb-4 text-center cursor-pointer"
         >
-          <span className="flex items-center gap-2 text-white text-lg sm:text-xl font-bold uppercase tracking-wide">
-            {title}
+          <span className="flex items-center gap-2 whitespace-nowrap text-white text-base sm:text-xl font-bold uppercase tracking-wide">
+            <span className="sm:hidden">{titleShort}</span>
+            <span className="hidden sm:inline">{title}</span>
             <CalendarDays size={18} className="flex-shrink-0 text-brand-accent" />
           </span>
-          <span className="text-slate-400 text-sm">{subtitle}</span>
+          <span className="whitespace-nowrap text-slate-400 text-[13px] sm:text-sm">
+            <span className="sm:hidden">{subtitleShort}</span>
+            <span className="hidden sm:inline">{subtitle}</span>
+          </span>
 
           {/* Πινελιά-υπογράμμιση: μυτερή στις άκρες, λαχανί */}
           <svg
@@ -94,17 +105,19 @@ function DayNavigator({ date, onChange, bare = false }) {
       <button type="button" onClick={() => onChange(addDays(date, 1))} aria-label="Επόμενη μέρα" className={arrow}>
         <ChevronRight size={22} />
       </button>
-      {diff !== 0 && (
-        <button
-          type="button"
-          onClick={() => onChange(startOfDay(new Date()))}
-          className={`rounded-full bg-lime-400 px-3.5 py-1 text-xs font-bold text-black shadow-md shadow-black/30 hover:bg-lime-300 transition-colors cursor-pointer ${
-            bare ? 'absolute left-full top-1/2 ml-3 -translate-y-1/2 whitespace-nowrap' : ''
-          }`}
-        >
-          Επιστροφή
-        </button>
-      )}
+      {diff !== 0 && (() => {
+        const backBtn = (
+          <button
+            type="button"
+            onClick={() => onChange(startOfDay(new Date()))}
+            className="whitespace-nowrap rounded-full bg-lime-400 px-3.5 py-1 text-xs font-bold text-black shadow-md shadow-black/30 hover:bg-lime-300 transition-colors cursor-pointer"
+          >
+            Επιστροφή
+          </button>
+        )
+        //Στο bare mode μπαίνει σε δική του γραμμή, κεντραρισμένο κάτω από τη μπάρα (κινητό, tablet, desktop)
+        return bare ? <div className="flex basis-full justify-center">{backBtn}</div> : backBtn
+      })()}
     </div>
   )
 }

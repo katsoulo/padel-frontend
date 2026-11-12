@@ -9,6 +9,7 @@ import TopGlowLine from './TopGlowLine'
 import StatusDot from './StatusDot'
 import SkeletonRows from './SkeletonRows'
 import BookingHoverCard from './BookingHoverCard'
+import DayTimelineVertical from './DayTimelineVertical'
 
 const BLOCK = {
   ok: 'border-brand-accent bg-brand-accent text-[#1a3306]',
@@ -20,17 +21,26 @@ const BLOCK = {
 const pad = (h) => String(h).padStart(2, '0')
 const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
 const ceil15 = (m) => Math.ceil(m / 15) * 15
+const DURATIONS = [60, 90, 120]   //οι διάρκειες που επιτρέπει η φόρμα νέας κράτησης
 
 //Ο άξονας της ημέρας, μία σειρά ανά γήπεδο, ένα μπλοκ ανά κράτηση.
 //date: η μέρα που εμφανίζεται, courts: όλα τα γήπεδα που θέλουμε να φαίνονται (και όσα δεν έχουν κρατήσεις)
-//onMoveBooking / onCancelBooking: προαιρετικά, για τα κουμπιά της κάρτας στο hover
-function DayTimeline({ bookings, loading = false, date, courts = [], onDateChange, onMoveBooking, onCancelBooking }) {
+//onMoveBooking / onCancelBooking / onRequestConfirmation: προαιρετικά, για τα κουμπιά της κάρτας στο hover
+function DayTimeline({ bookings, loading = false, date, courts = [], onDateChange, onMoveBooking, onCancelBooking, onRequestConfirmation }) {
   const navigate = useNavigate()
   const [now, setNow] = useState(new Date())
   const [ghost, setGhost] = useState(null)   //{ court, min }: η ώρα κάτω από τον κέρσορα
   const [drag, setDrag] = useState(null)     //{ court, from, to, max }: σύρσιμο για διάρκεια
   const [hover, setHover] = useState(null)   //{ b, st, to, needsResult, rect }: κάρτα στο hover
   const hoverTimer = useRef(null)
+  //Κινητό και tablet (<1024px): κάθετο χρονοδιάγραμμα. Από 1024px και πάνω μένει το οριζόντιο
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)')
+    const on = () => setIsMobile(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const suppressClick = useRef(false)        //μετά από σύρσιμο με ποντίκι το click δεν πρέπει να ξαναπάει σε navigate
 
   useEffect(() => {
@@ -41,7 +51,10 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
   //Esc ακυρώνει το σύρσιμο. Scroll κλείνει την κάρτα (είναι fixed, δεν ακολουθεί το μπλοκ)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') setDrag(null) }
-    const onScroll = () => setHover(null)
+    const onScroll = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-booking-card]')) return   //scroll μέσα στην ίδια την κάρτα
+      setHover(null)
+    }
     window.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onScroll, true)
     return () => {
@@ -49,6 +62,34 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
       window.removeEventListener('scroll', onScroll, true)
       clearTimeout(hoverTimer.current)
     }
+  }, [])
+
+  //Κινητό: πάτημα έξω από την κάρτα την κλείνει. Δεν υπάρχει διάφανο φόντο που να μπλοκάρει, ώστε να μπορείς να κρατήσεις
+  //πατημένη άλλη κράτηση και η κάρτα να αλλάξει κατευθείαν. Το click που ακολουθεί το πάτημα-κλείσιμο αγνοείται
+  //(αλλιώς ένα απλό πάτημα έξω θα άνοιγε και την κράτηση που βρίσκεται από κάτω)
+  const dismissClick = useRef(false)
+  useEffect(() => {
+    if (!hover || !isMobile) return
+    const onDown = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-booking-card]')) return
+      setHover(null)
+      dismissClick.current = true
+      const release = () => setTimeout(() => { dismissClick.current = false }, 350)
+      window.addEventListener('pointerup', release, { once: true })
+      window.addEventListener('pointercancel', release, { once: true })
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [hover, isMobile])
+  useEffect(() => {
+    const onClick = (e) => {
+      if (!dismissClick.current) return
+      dismissClick.current = false
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
   }, [])
 
   const byCourt = useMemo(() => {
@@ -143,16 +184,23 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
     const max = s.until ?? endH * 60
     setHover(null)
     setGhost(null)
-    setDrag({ court, from: s.min, to: Math.min(s.min + 15, max), max })
+    setDrag({ court, from: s.min, to: Math.min(s.min + 60, max), max, startX: e.clientX, dragged: false })
   }
 
   const onRowMove = (e, court, list) => {
     if (drag) {
       if (drag.court !== court) return
-      const to = Math.min(drag.max, Math.max(drag.from + 15, ceil15(minAt(e))))
-      if (to !== drag.to) setDrag((d) => (d ? { ...d, to } : d))
+      //Η λήξη κουμπώνει στη πιο κοντινή επιτρεπτή διάρκεια (60/90/120') που χωράει πριν την επόμενη κράτηση
+      const dragged = drag.dragged || Math.abs(e.clientX - drag.startX) > 5   //κάτω από 5px = απλό κλικ
+      const raw = minAt(e) - drag.from
+      const fits = DURATIONS.filter((d) => drag.from + d <= drag.max)
+      if (!fits.length) return
+      const best = fits.reduce((a, d) => (Math.abs(d - raw) < Math.abs(a - raw) ? d : a), fits[0])
+      const to = drag.from + best
+      if (to !== drag.to || dragged !== drag.dragged) setDrag((d) => (d ? { ...d, to, dragged } : d))
       return
     }
+    if (e.pointerType !== 'mouse') return
     const s = slotAt(e, list)
     if (!s) return setGhost(null)
     const rect = e.currentTarget.getBoundingClientRect()
@@ -166,8 +214,8 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
     setDrag(null)
     suppressClick.current = true
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-    //Σύρσιμο μόνο 15' = απλό κλικ: δεν στέλνουμε λήξη
-    goNew(courtId, d.from, d.max === endH * 60 ? null : d.max, d.to - d.from > 15 ? d.to : null)
+    //Χωρίς πραγματικό σύρσιμο = απλό κλικ: δεν στέλνουμε λήξη
+    goNew(courtId, d.from, d.max === endH * 60 ? null : d.max, d.dragged ? d.to : null)
   }
 
   //Κάρτα στο hover: μόνο σε συσκευές με ποντίκι. Μικρή καθυστέρηση στο κλείσιμο ώστε να προλαβαίνει ο κέρσορας να πάει στην κάρτα
@@ -207,6 +255,21 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
         <SkeletonRows rows={2} />
         ) : byCourt.length === 0 ? (
           <p className="text-slate-400 text-sm py-4 text-center">Δεν υπάρχουν κρατήσεις για αυτή τη μέρα</p>
+      ) : isMobile ? (
+        <DayTimelineVertical
+          byCourt={byCourt}
+          startH={startH}
+          endH={endH}
+          now={now}
+          nowM={nowM}
+          isToday={isToday}
+          isPastDay={isPastDay}
+          dateKey={dateKey}
+          toneOf={toneOf}
+          goNew={goNew}
+          blockClasses={BLOCK}
+          onLongPress={setHover}
+        />
       ) : (
         <div className="overflow-x-auto pb-1">
           <div className="min-w-[780px] rounded-xl border border-zinc-800 bg-black/30 shadow-inner shadow-black/40 p-3 sm:p-4">
@@ -283,7 +346,7 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                     )}
 
                     {/* Επιλογή διάρκειας με σύρσιμο: διακεκομμένο μπλοκ + λαβή στη λήξη */}
-                    {drag?.court === court && (
+                    {drag?.dragged && drag.court === court && (
                       <div
                         className="pointer-events-none absolute top-[9px] bottom-[9px] z-[2] flex items-center justify-center rounded-[10px] border-2 border-dashed border-brand-accent bg-brand-accent/15 px-2"
                         style={{ left: `${pct(drag.from)}%`, width: `${pct(drag.to) - pct(drag.from)}%` }}
@@ -306,7 +369,7 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                           <div
                             key={item.id}
                             className="pointer-events-none absolute top-[9px] bottom-[9px] z-[1] rounded-[10px] border border-dashed border-zinc-500/60 flex items-center justify-center px-2 text-sm text-slate-300"
-                            style={{ left: `${left}%`, width: `${width}%`, backgroundImage: freeStripes }}
+                            style={{ left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)`, backgroundImage: freeStripes }}
                           >
                             <span className="truncate">{width > 8 ? `Ελεύθερο · ${formatDuration(item.minutes)}` : null}</span>
                           </div>
@@ -319,6 +382,13 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                       const left = pct(minsOf(new Date(item.startTime)))
                       const width = pct(endMins(item)) - left
                       const who = item.player?.fullName || item.guestName || '-'
+                      const isLive = new Date(item.startTime) <= now && new Date(item.endTime) >= now
+                      const progress = isLive
+                        ? Math.min(100, Math.max(0, ((now - new Date(item.startTime)) / (new Date(item.endTime) - new Date(item.startTime))) * 100))
+                        : 0
+                      const progressBg = isLive
+                        ? `linear-gradient(90deg, rgba(0,0,0,0.22) ${progress}%, rgba(255,255,255,0.15) ${progress}% calc(${progress}% + 2px), transparent calc(${progress}% + 2px))`
+                        : undefined
                       const to = needsResult
                         ? '/matches/register'
                         : item.matchRequest ? `/my-court-bookings?highlightMatch=${item.matchRequest.id}` : '/my-court-bookings'
@@ -326,12 +396,18 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                       <Link
                           key={item.id}
                           to={to}
-                          onMouseEnter={(e) => showCard(e, { b: item, st, to, needsResult })}
+                          onMouseEnter={(e) => showCard(e, { b: item, st, to, needsResult, tone })}
                           onMouseLeave={hideCard}
                           title={undefined}
                           className={`absolute top-[9px] bottom-[9px] z-[1] rounded-[10px] border px-3 flex flex-col justify-center overflow-hidden shadow-md shadow-black/35 hover:brightness-110 transition ${BLOCK[tone]} ${new Date(item.endTime) < now ? 'saturate-[.60] brightness-70' : ''}`}
-                          style={{ left: `${left}%`, width: `${width}%` }}
+                          style={{ left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)`, backgroundImage: progressBg }}
                         >
+                          {isLive && (
+                            <span className="absolute right-1.5 top-1.5 flex h-2 w-2" aria-hidden="true">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
+                              <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
+                            </span>
+                          )}
                           <span className="block text-[15px] font-semibold tabular-nums leading-tight whitespace-nowrap">
                             {width >= 10.5 ? `${formatTime(item.startTime)} – ${formatTime(item.endTime)}` : formatTime(item.startTime)}
                           </span>
@@ -348,28 +424,38 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
       )}
       {!loading && bookings.length === 0 && !isPastDay && (
         <p className="mt-3 text-center text-sm text-slate-400">
-          Καμία κράτηση {isToday ? 'σήμερα' : 'αυτή τη μέρα'} · πάτα ή σύρε πάνω σε μια ώρα για νέα κράτηση
+          Καμία κράτηση {isToday ? 'σήμερα' : 'αυτή τη μέρα'} · {isMobile ? 'πάτα σε μια ώρα για νέα κράτηση' : 'πάτα ή σύρε πάνω σε μια ώρα για νέα κράτηση'}
         </p>
       )}
 
+      {isMobile && bookings.length > 0 && (
+        <p className="mt-2 text-center text-xs text-slate-500">Κράτα πατημένη μια κράτηση για λεπτομέρειες</p>
+      )}
+
       {bookings.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-          <StatusDot className="text-brand-accent">Δεν χρειάζεται ενέργεια</StatusDot>
-          <StatusDot className="text-amber-400">Λείπουν παίκτες</StatusDot>
-          <StatusDot className="text-red-400">Απουσίες</StatusDot>
-          <StatusDot className="text-sky-400">Χωρίς αποτέλεσμα</StatusDot>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 gap-y-1">
+          <StatusDot className="text-brand-accent max-sm:text-[11px] max-sm:gap-1">Δεν χρειάζεται ενέργεια</StatusDot>
+          <StatusDot className="text-amber-400 max-sm:text-[11px] max-sm:gap-1">Λείπουν παίκτες</StatusDot>
+          <StatusDot className="text-red-400 max-sm:text-[11px] max-sm:gap-1">Απουσίες</StatusDot>
+          <StatusDot className="text-sky-400 max-sm:text-[11px] max-sm:gap-1">Χωρίς αποτέλεσμα</StatusDot>
         </div>
       )}
 
+      {/* Κινητό: σκούρο φόντο πίσω από την κάρτα. pointer-events-none, ώστε ένα νέο παρατεταμένο πάτημα σε άλλη κράτηση να δουλεύει */}
+      {hover && isMobile && <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-black/70" />}
+
       {hover && (() => {
-        const editable = new Date(hover.b.endTime) >= now
+        const editable = new Date(hover.b.endTime) >= now   //περασμένες κρατήσεις: χωρίς Μετακίνηση/Ακύρωση
         return (
           <BookingHoverCard
             data={hover}
-            onEnter={keepCard}
-            onLeave={hideCard}
+            modal={isMobile}
+            onClose={isMobile ? () => setHover(null) : undefined}
+            onEnter={isMobile ? undefined : keepCard}
+            onLeave={isMobile ? undefined : hideCard}
             onMove={editable && onMoveBooking ? (b) => { setHover(null); onMoveBooking(b) } : undefined}
             onCancel={editable && onCancelBooking ? (b) => { setHover(null); onCancelBooking(b) } : undefined}
+            onRequestConfirmation={editable ? onRequestConfirmation : undefined}
           />
         )
       })()}

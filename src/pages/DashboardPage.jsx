@@ -240,6 +240,16 @@ function DashboardPage() {
     }
     const moveBooking = (b) => navigate(`/my-court-bookings?edit=${b.id}`)
 
+    const requestConfirmation = async (b) => {
+      try {
+        await apiClient.post(`/bookings/${b.id}/request-confirmation`)
+        loadCourtBookings(true)
+      } catch (err) {
+        window.alert(err.response?.data?.message || 'Σφάλμα κατά το αίτημα επιβεβαίωσης')
+        throw err   //ώστε η κάρτα να μη δείξει "Στάλθηκε"
+      }
+    }
+
     //Ποσες θεσεις εχει η δικη σου ομαδα (Τενις/Παντελ εχουν σταθερο διαχωρισμο, αλλιως ελευθερο)
     const getOwnTeamSize = (courtType) => {
         if (courtType === 'TENNIS') return 1
@@ -718,14 +728,14 @@ function DashboardPage() {
         </Link>
 
         <form ref={searchRef} onSubmit={handleSearch} className="relative flex-1 min-w-0">
-          <label className="flex items-center gap-3 h-14 lg:h-[68px] px-5 rounded-[20px] bg-zinc-900 border border-zinc-600 text-slate-400 focus-within:border-brand-accent/60 transition-colors">
+          <label className="flex items-center gap-2 sm:gap-3 h-14 lg:h-[68px] px-4 sm:px-5 rounded-[20px] bg-zinc-900 border border-zinc-600 text-slate-400 focus-within:border-brand-accent/60 transition-colors">
             <Search size={20} className="flex-shrink-0" />
             <input
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); setActiveIdx(-1) }}
               onFocus={() => setSearchOpen(true)}
               onKeyDown={handleSearchKey}
-              placeholder="Αναζήτηση παίκτη, γηπέδου ή τηλεφώνου…"
+              placeholder="Παίκτη, γήπεδο ή τηλέφωνο…"
               aria-label="Αναζήτηση κρατήσεων"
               autoComplete="off"
               className="w-full min-w-0 bg-transparent text-white placeholder:text-slate-500 outline-none"
@@ -768,27 +778,30 @@ function DashboardPage() {
 
         <div className="hidden lg:block w-px h-11 bg-zinc-700" />
         
-        <div className="grid grid-cols-2 lg:flex gap-3">
-          <TopGlowLine />  
+        <div className="grid grid-cols-2 lg:flex gap-2 sm:gap-3">
+          <TopGlowLine />
           <Link
             to="/my-court-bookings"
-            className="group flex items-center gap-3 h-14 lg:h-[68px] pl-4 pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-brand-accent/50 shadow-md shadow-black/30 hover:border-brand-accent/60 hover:bg-zinc-700 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+            className="group flex items-center gap-2 sm:gap-3 min-h-14 lg:h-[68px] py-2 lg:py-0 pl-3 sm:pl-4 pr-2.5 sm:pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-brand-accent/50 shadow-md shadow-black/30 hover:border-brand-accent/60 hover:bg-zinc-700 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
           >
-            <span className="text-3xl font-bold text-brand-accent tabular-nums">{ownerStats.today}</span>
-            <span className="text-sm font-semibold leading-tight text-slate-200">Κρατήσεις<br />στα γήπεδα μου</span>
-            <ChevronRight size={20} className="ml-auto text-brand-accent group-hover:translate-x-0.5 transition-transform" />
+            <span className="text-2xl sm:text-3xl font-bold text-brand-accent tabular-nums shrink-0">{ownerStats.today}</span>
+            <span className="min-w-0 text-xs sm:text-sm font-semibold leading-tight text-slate-200">Κρατήσεις<br />στα γήπεδα μου</span>
+            <ChevronRight size={20} className="hidden sm:block ml-auto shrink-0 text-brand-accent group-hover:translate-x-0.5 transition-transform" />
           </Link>
 
           <Link
             to="/matches/register"
-            className="group flex items-center gap-3 h-14 lg:h-[68px] pl-4 pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-sky-500/40 shadow-md shadow-black/30 hover:border-sky-400 hover:bg-[#12354a] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+            className="group flex items-center gap-2 sm:gap-3 min-h-14 lg:h-[68px] py-2 lg:py-0 pl-3 sm:pl-4 pr-2.5 sm:pr-3 lg:pl-5 rounded-[20px] bg-zinc-800 border border-sky-500/40 shadow-md shadow-black/30 hover:border-sky-400 hover:bg-[#12354a] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
           >
-            <span className="text-3xl font-bold text-sky-400 tabular-nums">{ownerStats.noResult}</span>
-            <span className="text-sm font-semibold leading-tight text-slate-200">
+            <span className="text-2xl sm:text-3xl font-bold text-sky-400 tabular-nums shrink-0">{ownerStats.noResult}</span>
+            <span className="min-w-0 whitespace-nowrap text-xs sm:text-sm font-semibold leading-tight text-slate-200">
               Καταγραφή Ματς
-              <span className="block text-sky-400 font-medium">περιμένουν αποτέλεσμα</span>
+              <span className="block text-sky-400 font-medium">
+                <span className="sm:hidden">σε αναμονή</span>
+                <span className="hidden sm:inline">περιμένουν αποτέλεσμα</span>
+              </span>
             </span>
-            <ChevronRight size={20} className="ml-auto text-sky-400 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={20} className="hidden sm:block ml-auto shrink-0 text-sky-400 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </div>
       </div>
@@ -1174,7 +1187,7 @@ function DashboardPage() {
               {/* OWNER: κουμπιά, πρόγραμμα και εκκρεμότητες */}
               {isOwner && ownerBar}
               {isOwner && courtError && <LoadError onRetry={() => loadCourtBookings()} />}
-              {isOwner && <DayTimeline bookings={timelineBookings} courts={padelCourts} loading={!courtLoaded} date={selectedDate} onDateChange={setSelectedDate} onMoveBooking={moveBooking} onCancelBooking={cancelBooking} />}
+              {isOwner && <DayTimeline bookings={timelineBookings} courts={padelCourts} loading={!courtLoaded} date={selectedDate} onDateChange={setSelectedDate} onMoveBooking={moveBooking} onCancelBooking={cancelBooking} onRequestConfirmation={requestConfirmation} />}
               {isOwner && <TodaySchedule bookings={dayBookings} loading={!courtLoaded} date={selectedDate} isToday={isSelectedToday} />}
               {isOwner && <PendingActions bookings={courtBookings} onAcknowledge={acknowledgeDeclines} loading={!courtLoaded} />}
 
