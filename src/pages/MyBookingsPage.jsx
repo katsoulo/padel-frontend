@@ -119,27 +119,30 @@ const shareBtn =
 const dangerBtn =
     "h-9 px-2.5 sm:px-3 shrink-0 rounded-lg border border-white/10 bg-zinc-800 text-slate-300 text-sm font-medium whitespace-nowrap hover:text-red-300 hover:border-red-400/40 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
     
-function PlayersRow({ players, isFull, className }) {
+function PlayersRow({ players, isFull, className, big = false }) {
+    const avatarSize = big ? 'w-[58px] h-[58px]' : 'w-9 h-9'
+    const overlap = big ? '-ml-2' : '-ml-2'
+
     return (
-        <div className={`items-center gap-3 ${className}`}>
-            <div className="flex items-center shrink-0">
+        <div className={`${big ? 'flex w-full flex-col items-center gap-3' : `items-center gap-3 ${className}`}`}>
+            <div className={`flex items-center shrink-0 ${big ? 'w-full justify-center' : ''}`}>
                 {players.people.map((p, i) => (
-                    <div key={i} className="-ml-2 first:ml-0 rounded-full ring-2 ring-brand-surface">
-                        <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-9 h-9" textSize="text-xs" />
+                    <div key={i} className={`${overlap} first:ml-0 rounded-full ring-2 ring-brand-surface`}>
+                        <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size={avatarSize} textSize={big ? 'text-base' : 'text-xs'} />
                     </div>
                 ))}
                 {Array.from({ length: players.left }).map((_, i) => (
-                    <div key={`f-${i}`} className="-ml-2 w-9 h-9 rounded-full border-[1.5px] border-dashed border-brand-accent text-brand-accent bg-brand-surface flex items-center justify-center">
-                        <Plus size={14} />
+                    <div key={`f-${i}`} className={`${overlap} ${avatarSize} rounded-full border-[1.5px] border-dashed border-brand-accent text-brand-accent bg-brand-surface flex items-center justify-center`}>
+                        <Plus size={big ? 20 : 14} />
                     </div>
                 ))}
             </div>
             {isFull ? (
-                <span className="flex items-center gap-1 text-xs sm:text-base font-mediumsm:font-semibold text-emerald-400">
-                    <Check size={16} /> Γεμάτο · {players.total}/{players.total}
+                <span className={`flex items-center gap-1 text-xs sm:text-base font-medium sm:font-semibold text-emerald-400 ${big ? 'lg:text-sm' : ''}`}>
+                    <Check size={big ? 18 : 16} /> Γεμάτο · {players.total}/{players.total}
                 </span>
             ) : (
-                <span className={`text-xs sm:text-base font-medium sm:font-semibold ${players.left === 1 ? 'text-yellow-400' : 'text-brand-accent'}`}>
+                <span className={`text-xs sm:text-base font-medium sm:font-semibold ${big ? 'lg:text-sm' : ''} ${players.left === 1 ? 'text-yellow-400' : 'text-brand-accent'}`}>
                     Χρειάζονται {players.left} ακόμα
                 </span>
             )}
@@ -195,7 +198,7 @@ function BookingCard({ item, past, onOpen, onCancel, onLeave, onDelete, onReplay
             <TopGlowLine />
             <div className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
 
-            <div className="p-4 pl-5 sm:p-5 sm:pl-6">
+            <div className="p-4 pl-5 sm:p-5 sm:pl-6 lg:py-6">
                 <ChevronRight size={20} className="absolute right-2 top-1/3 sm:top-1/2 -translate-y-1/2 text-brand-accent animate-nudge-x motion-reduce:animate-none" />
                 <div className="flex gap-3 sm:gap-4">
                     {/* Ημερολογιο και Ωρα */}                    
@@ -207,12 +210,9 @@ function BookingCard({ item, past, onOpen, onCancel, onLeave, onDelete, onReplay
                             <span className={`block text-3xl sm:text-4xl font-semibold leading-none my-0.5 ${past ? 'text-white' : 'text-black'}`}>{start.getDate()}</span>
                             <span className={`block text-xs sm:text-base font-bold uppercase tracking-wide leading-tight ${past ? 'text-slate-400' : 'text-black/70'}`}>{month}</span>
                         </div>
-                        <div className={`hidden sm:block py-2 text-base font-bold leading-tight ${past ? 'bg-zinc-800 text-slate-200' : 'bg-brand-accent/15 text-brand-accent'}`}>
-                            {fmtTime(item.startTime)}
-                        </div>
                     </div>
 
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 lg:flex-none lg:max-w-[50%]">
                         {/* Τίτλος + αντίστροφη μέτρηση / rating */}
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
@@ -226,7 +226,7 @@ function BookingCard({ item, past, onOpen, onCancel, onLeave, onDelete, onReplay
                             </div>
 
                             {countdown && (
-                                <span className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md ${TONE[countdown.tone]}`}>
+                                <span className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md lg:absolute lg:right-5 lg:top-4 ${TONE[countdown.tone]}`}>
                                     {countdown.tone === 'warn' && <Hourglass size={12} />}
                                     {countdown.label}
                                 </span>
@@ -268,8 +268,15 @@ function BookingCard({ item, past, onOpen, onCancel, onLeave, onDelete, onReplay
                         )}
 
                         {/* Παίκτες και θέσεις (desktop) */}
-                        {players && !past && <PlayersRow players={players} isFull={isFull} className="hidden sm:flex mt-3" />}
+                        {players && !past && <PlayersRow players={players} isFull={isFull} className="hidden sm:flex lg:hidden mt-3" />}
                     </div>
+                    
+                    {/* Παίκτες και θέσεις (μεγάλη οθόνη): στο κενό ανάμεσα στις πληροφορίες και το > */}
+                    {players && !past && (
+                        <div className="hidden lg:flex flex-1 min-w-0 self-stretch items-center justify-center">
+                            <PlayersRow players={players} isFull={isFull} big className="flex flex-col items-center text-center" />
+                        </div>
+                    )}
                 </div>
 
                 {/* Παίκτες και θέσεις (κινητό) */}
@@ -535,19 +542,28 @@ function MyBookingsPage() {
                 title="Οι Κρατήσεις μου"
                 subtitle="Διαχειρίσου τις κρατήσεις και τα ματς στα οποία συμμετέχεις"
                 image={HERO_IMAGE}
+                compact
                 backTo="/dashboard"
             />
 
-            <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16 mt-2">
-                {/* Καρτέλες με μετρητές */}
-                <div className="relative z-10 inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 mb-4 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">
-                    <button onClick={() => setShowPast(false)} className={tabClass(!showPast)}>
-                        Επερχόμενες ({upcomingItems.length})
-                    </button>
-                    <button onClick={() => setShowPast(true)} className={tabClass(showPast)}>
-                        Ιστορικό ({pastItems.length})
-                    </button>
+            <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 pb-16 mt-2">
+
+                {/* Frame πίσω από τα tabs */}
+                <div className="inline-flex mb-3 lg:mb-1 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm p-2 shadow-inner shadow-black/40">
+                    {/* Καρτέλες με μετρητές */}
+                    <div className="relative z-10 inline-flex p-1 rounded-lg bg-brand-surface border border-white/5 shadow-md shadow-black/20 ring-1 ring-brand-accent/10">
+                        <button onClick={() => setShowPast(false)} className={tabClass(!showPast)}>
+                            Επερχόμενες ({upcomingItems.length})
+                        </button>
+
+                        <button onClick={() => setShowPast(true)} className={tabClass(showPast)}>
+                            Ιστορικό ({pastItems.length})
+                        </button>
+                    </div>
                 </div>
+
+                {/* Μεγάλο frame πίσω από τις κρατήσεις */}
+                <div className="mt-2 lg:mt-0 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm p-3 sm:p-4 shadow-inner shadow-black/40">
 
                 {error && (
                     <div className="mb-4 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 sm:text-base">
@@ -610,6 +626,7 @@ function MyBookingsPage() {
                         )}
                     </div>
                 )}
+                </div>
             </div>
         </div>
     )

@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import logo from "../assets/elev8-logo.png";
 import HeaderActions from "./HeaderActions";
+import TopGlowLine from "./TopGlowLine";
 
 // Προεπιλεγμένη φωτογραφία, αν η σελίδα δεν δώσει δική της
 const DEFAULT_HERO_IMAGE =
@@ -15,8 +16,10 @@ const DEFAULT_HERO_IMAGE =
 // - image:    προαιρετική φωτογραφία (αλλιώς η προεπιλεγμένη)
 // - onBack:   προαιρετική συνάρτηση για το "Πίσω" (π.χ. η handleBack του OpenMatchesPage)
 // - backTo:   προαιρετικό path για το "Πίσω" (π.χ. "/dashboard"). Αν δεν δοθεί ούτε onBack ούτε backTo, κάνει navigate(-1)
+// - compact: αν είναι true, το hero στο κινητό είναι πιο χαμηλό (το λογότυπο και το "Πίσω" μένουν ίδια, ο τίτλος πηγαίνει κάτω-κάτω)
+// - glow: αν είναι true, στο κινητό το hero παίρνει και την απαλή λαχανί γραμμή (TopGlowLine) στο κάτω περίγραμμα, όπως στο desktop
 // - compactTitle: αν είναι true, στο κινητό ο τίτλος γίνεται μικρότερος και μένει σε μία γραμμή (για μεγάλους τίτλους, ώστε το εικονίδιο να μένει δίπλα στο κείμενο)
-function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onBack, backTo, compactTitle = false }) {
+function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onBack, backTo, compactTitle = false, compact = false, glow = false }) {
     const navigate = useNavigate()
 
     const handleBack = () => {
@@ -28,13 +31,14 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
     return (
         <>
             {/* ΚΙΝΗΤΟ: όπως ήταν μέχρι τώρα */}
-            <div className="md:hidden relative h-56 sm:h-72 w-full overflow-hidden">
+            <div className={`md:hidden relative w-full overflow-hidden ${compact ? 'h-44 sm:h-60' : 'h-56 sm:h-72'}`}>
                 <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-brand-bg" />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/30" />
                 <div className="absolute inset-x-0 -bottom-px h-1 bg-brand-bg" />
+                {glow && <TopGlowLine position="bottom" />}
 
-                <div className="relative h-full p-6">
+                <div className={`relative h-full ${compact ? 'p-4' : 'p-6'}`}>
                     <div className="absolute top-3 sm:top-6 left-3 sm:left-6 right-3 sm:right-6 flex justify-between items-start">
                         <button
                             type="button"
@@ -50,7 +54,7 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
                         </Link>
                     </div>
 
-                    <div className="h-full flex-col flex items-center justify-center text-center mt-4">
+                    <div className={`h-full flex-col flex items-center text-center ${compact ? 'justify-end pb-6' : 'justify-center mt-4'}`}>
                         <h1 className={`flex items-center justify-center gap-2 font-bold text-white drop-shadow-md px-4 leading-tight sm:text-3xl ${
                             compactTitle ? 'text-lg whitespace-nowrap sm:whitespace-normal' : 'text-xl'
                         }`}>
@@ -98,11 +102,12 @@ function PageHero({ title, subtitle, icon: Icon, image = DEFAULT_HERO_IMAGE, onB
                     </div>
 
                     {/* Δεξιά στήλη: ειδοποιήσεις + avatar */}
-                    <div className="flex-1 flex justify-end items-center -translate-y-[60%]">
+                    <div className="relative z-10 flex-1 flex justify-end items-center -translate-y-[60%]">   {/* z-10: τα μενού (προφίλ/ειδοποιήσεις) να είναι πάνω από τη γραμμή glow */}
                         <HeaderActions />
                     </div>
                 </div>
                 <div className="absolute inset-x-0 bottom-0 h-[2px] bg-brand-bg" />
+                <TopGlowLine position="bottom" />
             </div>
         </>
     )

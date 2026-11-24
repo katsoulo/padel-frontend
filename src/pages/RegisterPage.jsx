@@ -4,6 +4,7 @@ import apiClient from "../api/client";
 import logo from "../assets/elev8-logo.png";
 
 
+
 function RegisterPage() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -34,7 +35,7 @@ function RegisterPage() {
 
     return (
     <div className="relative min-h-screen flex flex-col md:flex-row bg-brand-bg overflow-hidden">
-
+      
       {/* διαγώνιες γραμμές γηπέδου — τώρα σε όλη τη σελίδα */}
       <div
         className="absolute inset-0 pointer-events-none opacity-[0.06]"
@@ -53,7 +54,7 @@ function RegisterPage() {
       >
         {/* watermark "8" */}
         <span
-          className="absolute top-20 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
+          className="hidden sm:block absolute top-20 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
                      font-['Oswald'] font-bold leading-none text-brand-accent/35
                      text-[130px] md:text-[650px]"
         >
@@ -63,7 +64,7 @@ function RegisterPage() {
         {/* top: logo */}
         <div className="relative z-10 flex items-center gap-2.5">
           <img src={logo} alt="elev8 Padel Club" className="h-30 w-auto -ml-10" />
-          <span className="ml-auto text-[11px] font-semibold tracking-[3px] uppercase text-zinc-400">
+          <span className="ml-auto text-[11px] font-semibold tracking-[10px] uppercase text-zinc-400">
             Elevate your game
           </span>
         </div>
@@ -75,8 +76,8 @@ function RegisterPage() {
             Μπες στο<br />
             <span className="text-brand-accent">παιχνιδι.</span>
           </h1>
-          <p className="text-[15px] text-zinc-400 max-w-[360px] leading-relaxed">
-            Κλείσε γήπεδο, βρες παρέα και μπες στη λίστα του elev8 σε λιγότερο από ένα λεπτό.
+          <p className="text-[15px] text-zinc-400 max-w-[380px] leading-relaxed">
+            Κλείσε γήπεδο, βρες παρέα και μπες σε ματς με ενα κλικ. <br />Μπες στη κοινότητα του <span className="text-brand-accent/80 font-semibold">elev8</span> τώρα!
           </p>
 
           {/* smash graphic — κρύβεται σε πολύ μικρές οθόνες */}

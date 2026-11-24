@@ -1,86 +1,152 @@
-import { useEffect, useState, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import apiClient from "../api/client";
-import { PhoneCall, Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
-import Avatar from "../components/Avatar";
+import { PhoneCall, Check, CalendarClock, Clock, User, AlertCircle } from "lucide-react";
 import PageHero from "../components/PageHero";
+import TopGlowLine from "../components/TopGlowLine";
 import PageBackground from "../components/PageBackground";
+import DateStrip from "../components/booking/DateStrip";
+import CourtPicker from "../components/booking/CourtPicker";
+import TimeSlotGrid from "../components/booking/TimeSlotGrid";
+import DayMiniTimeline from "../components/booking/DayMiniTimeline";
+import CustomerPicker from "../components/booking/CustomerPicker";
+import MatchOptions from "../components/booking/MatchOptions";
+import BookingSummary from "../components/booking/BookingSummary";
+import BookingSuccess from "../components/booking/BookingSuccess";
+import OpenMatchesPanel from "../components/booking/OpenMatchesPanel";
+import MatchPreviewModal from "../components/MatchPreviewModal";
+import { formatDuration } from "../utils/daySchedule";
+import {
+    DURATIONS, STATUS_MESSAGES, buildSlotTimes, dateTimeOf, formatDateLong,
+    isRangeFree, minsToLabel, slotStatus, todayStr, courtTypeLabel,
+    matchTimeLabel, openSpotsOf, getOwnerMatchFit, toDateStr, unavailableSlots,
+} from "../utils/bookingSlots";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_b823c527a7ed4aa19b6a4cc1a4b8f690~mv2.jpg";
+const RECENTS_KEY = 'elev8.recentBookingPlayers'
+
+const readRecentIds = () => {
+    try { return JSON.parse(localStorage.getItem(RECENTS_KEY)) || [] } catch { return [] }
+}
+const saveRecentId = (id) => {
+    try { localStorage.setItem(RECENTS_KEY, JSON.stringify([id, ...readRecentIds().filter((x) => x !== id)].slice(0, 5))) } catch { /* αγνοούμε */ }
+}
 
 //Προσυμπλήρωση από το χρονοδιάγραμμα του dashboard: /bookings/new?courtId=3&date=2026-11-09&start=17:30&until=19:00
 const parsePrefill = (params) => {
-    const out = { courtId: '', date: '', hour: '', minute: '', duration: '60' }
+    const out = { courtId: '', date: '', startMins: null, duration: 60 }
 
     const court = params.get('courtId')
     if (court && /^\d+$/.test(court)) out.courtId = court
 
     const date = params.get('date')
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) out.date = date
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= todayStr()) out.date = date
 
     const start = params.get('start')
     const m = start && /^(\d{1,2}):(\d{2})$/.exec(start)
     if (m) {
-        //στρογγυλεύουμε προς τα πάνω στα 15', γιατί ο επιλογέας έχει μόνο 00/15/30/45
+        //στρογγυλεύουμε προς τα πάνω στα 15'
         const total = Math.ceil((Number(m[1]) * 60 + Number(m[2])) / 15) * 15
         const h = Math.floor(total / 60)
-        //ο επιλογέας ωρών έχει μόνο 09 έως 22
+        //το ωράριο ξεκινάει στις 09 και η τελευταία έναρξη είναι 22:45
         if (h >= 9 && h <= 22) {
-            out.hour = String(h).padStart(2, '0')
-            out.minute = String(total % 60).padStart(2, '0')
+            out.startMins = total
 
             //αν ξέρουμε πόσο χωράει (until): 90' αν χωράει, αλλιώς 60'
             const until = params.get('until')
             const u = until && /^(\d{1,2}):(\d{2})$/.exec(until)
             if (u) {
                 const free = Number(u[1]) * 60 + Number(u[2]) - total
-                out.duration = free >= 90 ? '90' : '60'
+                out.duration = free >= 90 ? 90 : 60
             }
-            
+
             //αν ο owner διάλεξε λήξη με σύρσιμο: η μεγαλύτερη διάρκεια (60/90/120) που δεν περνάει τη λήξη
             const end = params.get('end')
             const e = end && /^(\d{1,2}):(\d{2})$/.exec(end)
             if (e) {
                 const mins = Number(e[1]) * 60 + Number(e[2]) - total
-                const fits = [60, 90, 120].filter((d) => d <= mins)
-                if (fits.length) out.duration = String(fits[fits.length - 1])
+                const fits = DURATIONS.filter((d) => d <= mins)
+                if (fits.length) out.duration = fits[fits.length - 1]
             }
         }
     }
     return out
 }
 
-function CreateBookingPage() {
+//Σκούρο πλαίσιο μέσα στην κάρτα, ίδιο με το χρονοδιάγραμμα του dashboard (με την αχνή λαχανί λάμψη στη γωνία)
+const frameClass = "relative overflow-hidden rounded-xl border border-zinc-800 bg-black/30 shadow-inner shadow-black/40 p-3 sm:p-4 card-grain card-glow"
+const frameLabel = "text-xs text-slate-300 mb-2"
+
+const sectionClass = "relative bg-zinc-800/80 rounded-xl p-2.5 sm:p-5 border border-white/10 ring-1 ring-brand-accent/10 card-grain"
+
+function SectionTitle({ children, done }) {
+    return (
+        <h2 className="flex items-center gap-2 text-white text-base font-semibold mb-3">
+            {children}
+            {done && (
+                <span className="w-4 h-4 rounded-full bg-brand-accent text-black flex items-center justify-center" aria-label="Ολοκληρώθηκε">
+                    <Check size={11} strokeWidth={3} />
+                </span>
+            )}
+        </h2>
+    )
+}
+
+//Τίτλος πλαισίου με φωτεινή μπάρα και εικονίδιο, όπως το "Χρονοδιάγραμμα" του dashboard
+function FrameHeading({ icon: Icon, children, done, className = '' }) {
+    return (
+        <h3 className={`flex items-center gap-2 text-white text-base font-bold uppercase tracking-wide mb-4 ${className}`}>
+            <span aria-hidden="true" className="w-[5px] h-[28px] rounded-full bg-lime-400 shadow-[0_0_14px_rgba(163,230,53,.6)] shrink-0" />
+            <Icon size={20} strokeWidth={2} className="-ml-1 shrink-0 text-white" />
+            {children}
+            {done && (
+                <span className="w-4 h-4 rounded-full bg-brand-accent text-black flex items-center justify-center" aria-label="Ολοκληρώθηκε">
+                    <Check size={11} strokeWidth={3} />
+                </span>
+            )}
+        </h3>
+    )
+}
+
+function CreateBookingForm({ usePrefill, onReset }) {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
-    const [prefill] = useState(() => parsePrefill(searchParams))   //διαβάζεται μία φορά, στο άνοιγμα της σελίδας
+    const [prefill] = useState(() => usePrefill ? parsePrefill(searchParams) : parsePrefill(new URLSearchParams()))   //διαβάζεται μία φορά, στο άνοιγμα της σελίδας
     const [courts, setCourts] = useState([])
     const [players, setPlayers] = useState([])
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
-    const [error, setError] = useState('')
-    const [success, setSuccess] = useState(false)
+    const [serverError, setServerError] = useState('')
+    const [previewOpen, setPreviewOpen] = useState(false)   //modal επιβεβαίωσης με την πλήρη σύνοψη
+    const [attempted, setAttempted] = useState(false)
+    const [created, setCreated] = useState(null)   //στοιχεία της κράτησης για την οθόνη επιβεβαίωσης
 
-    const [courtId, setCourtId] = useState(prefill.courtId)
-    const [date, setDate] = useState(prefill.date)
-    const [startTime, setStartTime] = useState('')
+    const [courtId, setCourtId] = useState(prefill.courtId)   // '' | 'any' | id γηπέδου
+    const [date, setDate] = useState(prefill.date || todayStr())
+    const [startMins, setStartMins] = useState(prefill.startMins)
     const [duration, setDuration] = useState(prefill.duration)
-    const [availability, setAvailability] = useState([]) // πιασμένα slots [{startTime, endTime}]
-    const [openMatch, setOpenMatch] = useState(false) // false = ολόκληρο γήπεδο, true = χρειάζονται κι άλλοι
+    const [availState, setAvailState] = useState({ key: '', data: {} })   // data: { [courtId]: πιασμένα slots [{startTime, endTime}] }
+    const [now, setNow] = useState(() => Date.now())
+
+    const [openMatch, setOpenMatch] = useState(false)   // false = ολόκληρο γήπεδο, true = χρειάζονται κι άλλοι
     const [playersNeeded, setPlayersNeeded] = useState('1')
     const [isFriendlyMatch, setIsFriendlyMatch] = useState(false)
-    const [teammates, setTeammates] = useState([]) // [{type:'registered', id, fullName, avatarUrl}] ή [{type:'guest', name}]
-    const [teammateSearch, setTeammateSearch] = useState('')
-    const [teammateGuestName, setTeammateGuestName] = useState('')
-    const [dayMatches, setDayMatches] = useState([])
-    const [dayMatchesLoading, setDayMatchesLoading] = useState(false)
-    const [showDayMatches, setShowDayMatches] = useState(false)
-    const [customPlayersMode, setCustomPlayersMode] = useState(false)
-    
+    const [teammates, setTeammates] = useState([])   // [{type:'registered', id, fullName, avatarUrl}] ή [{type:'guest', name}]
+
+    const [openMatches, setOpenMatches] = useState([])               // όλα τα ανοιχτά αιτήματα ματς (φιλτράρονται ανά μέρα/γήπεδο παρακάτω)
+    const [highlightMatchId, setHighlightMatchId] = useState(null)   // ματς που επιλέχθηκε από το χρονοδιάγραμμα ή το grid ωρών
+    const [addingMatchId, setAddingMatchId] = useState(null)
+    const [matchError, setMatchError] = useState('')
+    //Modal "Προσθήκη παίκτη" σε ανοιχτό ματς (πελάτης + προαιρετικά συμπαίκτες)
+    const [previewMatch, setPreviewMatch] = useState(null)
+    const [party, setParty] = useState([])                 // συμπαίκτες του πελάτη: [{type:'registered', id, fullName}] ή [{type:'guest', name}]
+    const [partyQuery, setPartyQuery] = useState('')
+    const [partyGuestName, setPartyGuestName] = useState('')
+    const [joinError, setJoinError] = useState('')
+    const [successTitle, setSuccessTitle] = useState('Η κράτηση καταχωρήθηκε')
 
     //registered user ή ελεύθερο όνομα (τηλεφωνική κράτηση χωρίς λογαριασμό)
-    const [customerMode, setCustomerMode] = useState('registered') // 'registered' || 'guest'
-    const [playerSearch, setPlayerSearch] = useState('')
+    const [customerMode, setCustomerMode] = useState('registered')   // 'registered' || 'guest'
     const [selectedPlayer, setSelectedPlayer] = useState(null)
     const [guestName, setGuestName] = useState('')
     const [guestPhone, setGuestPhone] = useState('')
@@ -93,97 +159,270 @@ function CreateBookingPage() {
             .then(([courtsRes, usersRes]) => {
                 setCourts(courtsRes.data)
                 setPlayers(usersRes.data.filter((u) => u.role === 'PLAYER'))
+                //αν έχει μόνο ένα γήπεδο, το επιλέγουμε μόνοι μας
+                if (courtsRes.data.length === 1) setCourtId((cur) => cur || String(courtsRes.data[0].id))
             })
-            .catch(() => setError('Δεν ήταν δυνατή η φόρτωση δεδομένων'))
+            .catch(() => setServerError('Δεν ήταν δυνατή η φόρτωση δεδομένων'))
             .finally(() => setLoading(false))
     }, [])
 
-    const filteredPlayers = playerSearch.trim()
-        ? players.filter((p) =>
-            p.fullName?.toLowerCase().includes(playerSearch.toLowerCase()) ||
-            p.email?.toLowerCase().includes(playerSearch.toLowerCase())
-          )
-        : []
+    //Η "τώρα" ανανεώνεται κάθε λεπτό ώστε οι ώρες που περνάνε να κλειδώνουν μόνες τους
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 60000)
+        return () => clearInterval(id)
+    }, [])
 
-    const filteredTeammates = teammateSearch.trim()
-        ? players.filter((p) =>
-            p.id !== selectedPlayer?.id &&
-            !teammates.some((t) => t.type === 'registered' && t.id === p.id) &&
-            (p.fullName?.toLowerCase().includes(teammateSearch.toLowerCase()) ||
-             p.email?.toLowerCase().includes(teammateSearch.toLowerCase()))
-          )
-        : []
+    //Τα ανοιχτά ματς φορτώνονται μία φορά (και ανανεώνονται κάθε λεπτό, όπως η "τώρα") και φιλτράρονται τοπικά ανά μέρα και γήπεδο
+    const loadOpenMatches = () =>
+        apiClient.get('/matches/open', { skipLoading: true })
+            .then((res) => setOpenMatches(res.data))
+            .catch(() => {})
 
-    const addRegisteredTeammate = (p) => {
-        setTeammates((prev) => [...prev, { type: 'registered', id: p.id, fullName: p.fullName, avatarUrl: p.avatarUrl }])
-        setTeammateSearch('')
+    useEffect(() => {
+        loadOpenMatches()
+        const id = setInterval(loadOpenMatches, 60000)
+        return () => clearInterval(id)
+    }, [])
+
+    const availKey = `${date}|${courts.length}`
+    const availability = availState.data
+    const availLoading = courts.length > 0 && availState.key !== availKey
+
+    //Διαθεσιμότητα ΟΛΩΝ των γηπέδων για την επιλεγμένη μέρα (για τις κάρτες, το "όποιο είναι ελεύθερο" και το χρονοδιάγραμμα)
+    useEffect(() => {
+        if (!courts.length) return
+        let cancelled = false
+        Promise.all(courts.map((c) =>
+            apiClient.get(`/courts/${c.id}/availability`, { params: { date } })
+                .then((res) => [String(c.id), unavailableSlots(res.data)])
+                .catch(() => [String(c.id), []])
+        )).then((entries) => {
+            if (cancelled) return
+            setAvailState({ key: availKey, data: Object.fromEntries(entries) })
+        })
+        return () => { cancelled = true }
+    }, [courts, date, availKey])
+
+    // ---------- Παράγωγα ----------
+    //"όποιο είναι ελεύθερο" ισχύει ανά τύπο γηπέδου (courtId = 'any:PADEL'), ώστε να μην κλείνει π.χ. τένις όταν θες padel
+    const anyMode = courtId.startsWith('any:')
+    const anyType = anyMode ? courtId.slice(4) : ''
+    const scopeCourts = anyMode
+        ? courts.filter((c) => c.type === anyType)
+        : courtId ? courts.filter((c) => String(c.id) === courtId) : courts
+    const bookedLists = scopeCourts.map((c) => availability[String(c.id)] ?? [])
+    const statusOf = (mins) => slotStatus({ date, mins, duration, bookedLists, now })
+    const firstFree = buildSlotTimes(15).find((m) => statusOf(m) === 'free') ?? null
+
+    //για κάθε κάρτα γηπέδου: πόσες ώρες έναρξης (ανά 30') είναι ελεύθερες
+    const countFree = (list) => buildSlotTimes(30).filter((m) => slotStatus({ date, mins: m, duration, bookedLists: list, now }) === 'free').length
+    const typeKeys = [...new Set(courts.map((c) => c.type))].filter((t) => courts.filter((c) => c.type === t).length > 1)
+    const summaries = availLoading ? {} : {
+        ...Object.fromEntries(courts.map((c) => [String(c.id), { count: countFree([availability[String(c.id)] ?? []]) }])),
+        ...Object.fromEntries(typeKeys.map((t) => [`any:${t}`, { count: countFree(courts.filter((c) => c.type === t).map((c) => availability[String(c.id)] ?? [])) }])),
     }
 
-    const addGuestTeammate = () => {
-        if (!teammateGuestName.trim()) return
-        setTeammates((prev) => [...prev, { type: 'guest', name: teammateGuestName.trim() }])
-        setTeammateGuestName('')
+    // ---------- Ανοιχτά ματς της επιλεγμένης μέρας (μόνο στα γήπεδα του owner) ----------
+    const ownedCourtIds = new Set(courts.map((c) => String(c.id)))
+    const dayOpen = openMatches
+        .map((m) => ({ ...m, cid: String(m.courtId ?? m.court?.id), spots: openSpotsOf(m) }))
+        .filter((m) =>
+            ownedCourtIds.has(m.cid) && m.spots > 0 &&
+            toDateStr(new Date(m.requestedTime)) === date &&
+            new Date(m.requestedTime).getTime() > now   // μόνο ματς που δεν έχουν ξεκινήσει
+        )
+        .sort((a, b) => new Date(a.requestedTime) - new Date(b.requestedTime))
+    const courtTypeOf = (cid) => courts.find((c) => String(c.id) === cid)?.type
+    const openCounts = {
+        ...Object.fromEntries(courts.map((c) => [String(c.id), dayOpen.filter((m) => m.cid === String(c.id)).length])),
+        ...Object.fromEntries(typeKeys.map((t) => [`any:${t}`, dayOpen.filter((m) => courtTypeOf(m.cid) === t).length])),
     }
+    //ώρες του grid στις οποίες ξεκινά ανοιχτό ματς σε γήπεδο που ισχύει για την τρέχουσα επιλογή
+    const scopeIds = new Set(scopeCourts.map((c) => String(c.id)))
+    const openHours = new Set(dayOpen.filter((m) => scopeIds.has(m.cid)).map((m) => new Date(m.requestedTime).getHours()))
 
-    const removeTeammate = (index) => {
-        setTeammates((prev) => prev.filter((_, i) => i !== index))
+    //Το χρονοδιάγραμμα δείχνει όλα τα γήπεδα του ίδιου τύπου με την επιλογή (π.χ. και τα δύο Padel), ώστε να συγκρίνεις και να αλλάζεις γήπεδο με ένα κλικ
+    const selectedCourt = courtId && !courtId.startsWith('any:') ? courts.find((c) => String(c.id) === courtId) : null
+    const timelineType = courtId.startsWith('any:') ? courtId.slice(4) : selectedCourt?.type
+    const timelineCourts = timelineType ? courts.filter((c) => c.type === timelineType) : courts
+    const timelineIds = new Set(timelineCourts.map((c) => String(c.id)))
+    const panelMatches = dayOpen.filter((m) => timelineIds.has(m.cid))
+
+    //Το γήπεδο που τελικά θα κλειστεί (στο "όποιο είναι ελεύθερο": το πρώτο ελεύθερο στην ώρα που διάλεξες)
+    const resolvedCourt = (() => {
+        if (!courtId) return null
+        if (!anyMode) return courts.find((c) => String(c.id) === courtId) ?? null
+        if (startMins == null) return null
+        const startMs = dateTimeOf(date, startMins).getTime()
+        return scopeCourts.find((c) => isRangeFree(availability[String(c.id)] ?? [], startMs, duration)) ?? null
+    })()
+    const isFlexibleCourtType = resolvedCourt && resolvedCourt.type !== 'TENNIS' && resolvedCourt.type !== 'PADEL'
+    const isTennis = resolvedCourt?.type === 'TENNIS'
+
+    //Στο ανταγωνιστικό δεν υπάρχει "Αντίπαλη ομάδα", και το 1 υπάρχει μόνο στο tennis χωρίς συμπαίκτη (single).
+    //Αν η τιμή δεν ισχύει πια, πάμε στη μεγαλύτερη έγκυρη
+    useEffect(() => {
+        if (!openMatch || isFlexibleCourtType || isFriendlyMatch) return
+        const minNeeded = isTennis && teammates.length === 0 ? 1 : 2
+        if (playersNeeded === 'team' || Number(playersNeeded) < minNeeded) setPlayersNeeded(String(3 - teammates.length))
+    }, [openMatch, isFlexibleCourtType, isFriendlyMatch, isTennis, playersNeeded, teammates.length])
+
+    const selectedStatus = startMins == null ? null : statusOf(startMins)
+    const endMins = startMins == null ? null : startMins + duration
+
+    const recents = readRecentIds().map((id) => players.find((p) => p.id === id)).filter(Boolean)
+
+    //Ανταγωνιστικό ανοιχτό ματς σε padel/tennis: με 2 θέσεις χρειάζεται συμπαίκτης
+    const competitive = openMatch && !isFlexibleCourtType && !isFriendlyMatch
+
+    //Μηνύματα επικύρωσης (εμφανίζονται μετά την πρώτη προσπάθεια καταχώρησης)
+    const errors = {
+        court: !courtId ? 'Επίλεξε γήπεδο' : '',
+        time: startMins == null
+            ? 'Επίλεξε ώρα έναρξης'
+            : selectedStatus && selectedStatus !== 'free' ? STATUS_MESSAGES[selectedStatus] : '',
+        customer: customerMode === 'registered' && !selectedPlayer ? 'Επίλεξε παίκτη'
+            : customerMode === 'guest' && !guestName.trim() ? 'Συμπλήρωσε όνομα πελάτη' : '',
+        players: openMatch && (!playersNeeded || (playersNeeded !== 'team' && Number(playersNeeded) < 1))
+            ? 'Όρισε πόσοι παίκτες χρειάζονται ακόμα'
+            : competitive && playersNeeded === '2' && teammates.length === 0
+                ? 'Με 2 παίκτες χρειάζεσαι συμπαίκτη'
+                : '',
     }
+    const firstError = errors.court || errors.time || errors.customer || errors.players
+    const show = (key) => (attempted ? errors[key] : '')
+    //η ώρα που δεν χωράει εμφανίζεται αμέσως (όχι μόνο μετά το submit), γιατί αλλάζει όταν αλλάξεις διάρκεια
+    const timeError = show('time') || (selectedStatus && selectedStatus !== 'free' ? STATUS_MESSAGES[selectedStatus] : '')
 
-    const loadDayMatches = async () => {
-        setShowDayMatches(true)
-        setDayMatchesLoading(true)
-        try {
-            const res = await apiClient.get('/matches/open')
-            const now = Date.now()
-            const filtered = res.data.filter((m) => {
-                const matchCourtId = m.courtId ?? m.court?.id
-                const matchTime = new Date(m.requestedTime)
-                const matchLocalDate = matchTime.toLocaleDateString('en-CA')
-                return (
-                    String(matchCourtId) === String(courtId) &&
-                    matchLocalDate === date &&
-                    matchTime.getTime() > now // μόνο ματς που δεν έχουν ξεκινήσει
-                )
-            })
-            setDayMatches(filtered)
-        } catch {
-            setDayMatches([])
-        } finally {
-            setDayMatchesLoading(false)
+    const customerLabel = customerMode === 'registered' ? selectedPlayer?.fullName : guestName.trim()
+    const price = resolvedCourt?.pricePerHour != null ? ((Number(resolvedCourt.pricePerHour) * duration) / 60).toFixed(2) : null
+    const timeLabel = startMins != null ? `${minsToLabel(startMins)}–${minsToLabel(endMins)}` : ''
+    const matchLabel = openMatch
+        ? `Ανοιχτό · ${playersNeeded === 'team' ? 'Αντίπαλη ομάδα' : `${Number(playersNeeded) || 0} ${Number(playersNeeded) === 1 ? 'θέση' : 'θέσεις'}`} · ${isFriendlyMatch ? 'Φιλικό' : 'Ανταγωνιστικό'}`
+        : ''
+    const missing = [
+        !courtId && 'γήπεδο',
+        startMins == null && 'ώρα',
+        errors.customer && 'πελάτης',
+    ].filter(Boolean)
+
+    // ---------- Ενέργειες ----------
+    const switchCustomerMode = (mode) => {
+        setCustomerMode(mode)
+        if (mode === 'registered') {
+            setGuestName(''); setGuestPhone('')
+        } else {
+            setSelectedPlayer(null); setOpenMatch(false); setTeammates([])
         }
     }
 
-    const getInitials = (name) => {
-        if (!name) return '?'
-        return name.split(' ').filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 2).join('')
+    //Από το χρονοδιάγραμμα: κλικ/σύρσιμο σε ελεύθερο σημείο ορίζει γήπεδο, ώρα και διάρκεια με μία κίνηση
+    const pickFromTimeline = ({ courtId: pickedCourt, from, duration: pickedDuration }) => {
+        setCourtId(String(pickedCourt))
+        setStartMins(from)
+        setDuration(pickedDuration)
+    }
+
+    //Κλικ σε ανοιχτό ματς (χρονοδιάγραμμα ή grid ωρών): το επιλέγουμε στη λίστα. Στο κινητό η λίστα είναι μέσα στη ροή, οπότε πάμε εκεί
+    const focusOpenMatch = (id) => {
+        setHighlightMatchId(id)
+        if (window.matchMedia('(max-width: 1023px)').matches) {
+            document.getElementById('open-matches-inline')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+    }
+    const focusOpenHour = (h) => {
+        const m = panelMatches.find((x) => new Date(x.requestedTime).getHours() === h)
+        if (m) focusOpenMatch(m.id)
+    }
+
+    //Ανοίγει το modal για να βάλεις τον επιλεγμένο πελάτη (και συμπαίκτες του) σε ανοιχτό ματς, αντί να κλείσεις νέο γήπεδο
+    const openJoinPreview = (m) => {
+        if (customerMode !== 'registered' || !selectedPlayer) return
+        setMatchError('')
+        setJoinError('')
+        setParty([])
+        setPartyQuery('')
+        setPartyGuestName('')
+        setPreviewMatch(m)
+    }
+    const closeJoinPreview = () => { setPreviewMatch(null); setPartyQuery(''); setPartyGuestName('') }
+
+    const addPartyMember = (u, limit) => {
+        if (party.length >= limit) return
+        if (party.some((t) => t.type === 'registered' && t.id === u.id)) return
+        setParty((prev) => [...prev, { type: 'registered', id: u.id, fullName: u.fullName }])
+        setPartyQuery('')
+    }
+    const addPartyGuest = (limit) => {
+        if (!partyGuestName.trim() || party.length >= limit) return
+        setParty((prev) => [...prev, { type: 'guest', name: partyGuestName.trim() }])
+        setPartyGuestName('')
+    }
+
+    const confirmJoin = async () => {
+        const m = previewMatch
+        if (!m || !selectedPlayer) return
+        const fit = getOwnerMatchFit(m, party)
+        setJoinError('')
+        setAddingMatchId(m.id)
+        try {
+            await apiClient.post(`/matches/open/${m.id}/add-player`, {
+                userId: selectedPlayer.id,
+                team: fit.team,
+                teammateIds: party.filter((t) => t.type === 'registered').map((t) => t.id),
+                teammateGuestNames: party.filter((t) => t.type === 'guest').map((t) => t.name),
+            })
+            saveRecentId(selectedPlayer.id)
+            setPreviewMatch(null)
+            setSuccessTitle(party.length > 0 ? 'Οι παίκτες μπήκαν στο ματς' : 'Ο παίκτης μπήκε στο ματς')
+            setCreated([
+                ['Ματς', m.court?.name ?? ''],
+                ['Ημερομηνία', formatDateLong(date)],
+                ['Ώρα', matchTimeLabel(m)],
+                ['Παίκτες', [selectedPlayer.fullName, ...party.map((t) => (t.type === 'registered' ? t.fullName : `${t.name} (guest)`))].join(', ')],
+            ])
+        } catch (err) {
+            setJoinError(err.response?.data?.message || 'Δεν ήταν δυνατή η προσθήκη στο ματς')
+            loadOpenMatches()   // ίσως γέμισε στο μεταξύ
+        } finally {
+            setAddingMatchId(null)
+        }
+    }
+
+    //Αναζήτηση συμπαικτών από τη λίστα παικτών που έχουμε ήδη φορτώσει
+    const pq = partyQuery.trim().toLowerCase()
+    const partyResults = pq.length >= 2
+        ? players.filter((p) => p.id !== selectedPlayer?.id && p.fullName?.toLowerCase().includes(pq)).slice(0, 8)
+        : []
+
+    //Κουμπί "Προεπισκόπηση κράτησης": αν λείπει κάτι πάμε στο πρώτο λάθος, αλλιώς ανοίγει το modal επιβεβαίωσης
+    const openPreview = () => {
+        setServerError('')
+        setAttempted(true)
+        if (firstError || !resolvedCourt) {
+            requestAnimationFrame(() => [...document.querySelectorAll('[data-invalid="true"]')].find((el) => el.offsetParent !== null)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+            return
+        }
+        setPreviewOpen(true)
     }
 
     const handleSubmit = async (e) => {
         e.preventDefault()
-        setError('')
+        setServerError('')
+        setAttempted(true)
 
-        if (!courtId) return setError('Επίλεξε γήπεδο')
-        if (!date || !startTime) return setError('Επίλεξε ημερομηνία και ώρα')
-        if (customerMode === 'registered' && !selectedPlayer) return setError('Επίλεξε παίκτη')
-        if (customerMode === 'guest' && !guestName.trim()) return setError('Συμπλήρωσε όνομα πελάτη')
-        if (openMatch && (!playersNeeded || Number(playersNeeded) < 1)) return setError('Όρισε πόσοι παίκτες χρειάζονται ακόμα')
-        
-        const startDateTime = new Date(`${date}T${startTime}`)
-        const endDateTime = new Date(startDateTime.getTime() + Number(duration) * 60000)
-
-        //δεν επιτρέπεται ώρα στο παρελθόν
-        if (startDateTime.getTime() < Date.now()) {
-            return setError('Δεν μπορείς να επιλέξεις ώρα που έχει ήδη περάσει')
+        if (firstError || !resolvedCourt) {
+            requestAnimationFrame(() => [...document.querySelectorAll('[data-invalid="true"]')].find((el) => el.offsetParent !== null)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+            return
         }
 
-        if (selectedConflict) {
-            return setError('Το γήπεδο δεν είναι διαθέσιμο για αυτό το χρονικό διάστημα')
-        }
+        const startDateTime = dateTimeOf(date, startMins)
+        const endDateTime = new Date(startDateTime.getTime() + duration * 60000)
 
         setSubmitting(true)
         try {
             await apiClient.post('/bookings/create-by-owner', {
-                courtId: Number(courtId),
+                courtId: Number(resolvedCourt.id),
                 playerId: customerMode === 'registered' ? selectedPlayer.id : null,
                 startTime: startDateTime.toISOString(),
                 endTime: endDateTime.toISOString(),
@@ -193,557 +432,314 @@ function CreateBookingPage() {
                 }),
                 ...(customerMode === 'registered' && openMatch && {
                     openMatch: true,
-                    playersNeeded: Number(playersNeeded),
                     // Ο owner βλέπει "πόσοι ΑΛΛΟΙ χρειάζονται" - το backend όμως θέλει το συνολικό αριθμό θέσεων πέρα από τον δημιουργό, άρα προσθέτουμε τους ήδη δηλωμένους teammates
-                    playersNeeded: Number(playersNeeded) + teammates.length,
+                    playersNeeded: (playersNeeded === 'team' ? 8 : Number(playersNeeded)) + (isFlexibleCourtType ? 0 : teammates.length),   // 'Αντίπαλη ομάδα' = 8 (ίδια τιμή με το RequestMatchPage)
                     isFriendlyMatchRequest: isFriendlyMatch,
-                    ...(teammates.some((t) => t.type === 'registered') && {
+                    //στο 5x5 δεν υπάρχει επιλογή συμπαίκτη
+                    ...(!isFlexibleCourtType && teammates.some((t) => t.type === 'registered') && {
                         teammateIds: teammates.filter((t) => t.type === 'registered').map((t) => t.id),
                     }),
-                    ...(teammates.some((t) => t.type === 'guest') && {
+                    ...(!isFlexibleCourtType && teammates.some((t) => t.type === 'guest') && {
                         teammateGuestNames: teammates.filter((t) => t.type === 'guest').map((t) => t.name),
                     }),
                 }),
             })
-            setSuccess(true)
-            setTimeout(() => navigate('/my-court-bookings'), 1200)
+            if (selectedPlayer) saveRecentId(selectedPlayer.id)
+            setCreated([
+                ['Γήπεδο', resolvedCourt.name],
+                ['Ημερομηνία', formatDateLong(date)],
+                ['Ώρα', `${timeLabel} (${formatDuration(duration)})`],
+                ['Πελάτης', customerLabel],
+                ...(price != null ? [['Κόστος', `${price}€`]] : []),
+            ])
         } catch (err) {
-            setError(err.response?.data?.message || 'Σφάλμα κατά τη δημιουργία κράτησης')
+            setServerError(err.response?.data?.message || 'Σφάλμα κατά τη δημιουργία κράτησης')
+            //αν είναι ανοιχτό το modal, το σφάλμα φαίνεται μέσα του
+            if (!previewOpen) window.scrollTo({ top: 0, behavior: 'smooth' })
         } finally {
             setSubmitting(false)
         }
     }
 
-    //για να βρισκουμε τυπο του γηπεδου(επιλογες στο χρειαζονται παικτες)
-    const selectedCourt = courts.find((c) => String(c.id) === String(courtId))
-    const isFlexibleCourtType = selectedCourt && selectedCourt.type !== 'TENNIS' && selectedCourt.type !== 'PADEL'
-
-    const today = new Date().toISOString().split('T')[0] // "YYYY-MM-DD"
-
-    const hours = Array.from({ length: 14 }, (_, i) => String(i + 9).padStart(2, '0')) //απο 09.00 εως 22.00
-    const minutes = ['00', '15', '30', '45']
-
-    const [selectedHour, setSelectedHour] = useState(prefill.hour)
-    const [selectedMinute, setSelectedMinute] = useState(prefill.minute)
-
-    // συγχρονισμός με το startTime κάθε φορά που αλλάζει ώρα/λεπτά
-    useEffect(() => {
-        if (selectedHour && selectedMinute) {
-            setStartTime(`${selectedHour}:${selectedMinute}`)
-        }
-    }, [selectedHour, selectedMinute])
-
-    useEffect(() => {
-        if (!courtId || !date) {
-            setAvailability([])
-            return
-        }
-        apiClient.get(`/courts/${courtId}/availability`, { params: { date } })
-            .then((res) => setAvailability(res.data.bookedSlots || []))
-            .catch(() => setAvailability([]))
-    }, [courtId, date])
-
-    useEffect(() => {
-        setShowDayMatches(false)
-        setDayMatches([])
-        setCustomPlayersMode(false)
-    }, [courtId, date])
-
-    const formatSlotTime = (iso) =>
-        new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
-
-    // Ελεγχος αν η επιλεγμένη ώρα+διάρκεια συγκρούεται με ήδη κλεισμένο slot
-    const selectedConflict = (() => {
-        if (!date || !startTime) return null
-        const start = new Date(`${date}T${startTime}`)
-        const end = new Date(start.getTime() + Number(duration) * 60000)
-        return availability.find((slot) => {
-            const slotStart = new Date(slot.startTime)
-            const slotEnd = new Date(slot.endTime)
-            return start < slotEnd && end > slotStart
-        })
-    })()
-
-
     if (loading) return <p className="text-slate-400 p-8">Φόρτωση...</p>
+
+    const miniRows = timelineCourts.map((c) => ({
+        id: c.id,
+        name: c.name,
+        booked: availability[String(c.id)] ?? [],
+        open: dayOpen.filter((m) => m.cid === String(c.id)).map((m) => ({ id: m.id, startMs: new Date(m.requestedTime).getTime(), spots: m.spots })),
+    }))
+
+    const matchesPanel = panelMatches.length > 0 ? (
+        <OpenMatchesPanel
+            matches={panelMatches}
+            selectedPlayer={selectedPlayer}
+            customerMode={customerMode}
+            highlightId={highlightMatchId}
+            addingId={addingMatchId}
+            error={matchError}
+            onAdd={openJoinPreview}
+        />
+    ) : null
 
     return (
         <div className="relative min-h-screen overflow-hidden ">
             <PageBackground />
-            {/* Hero band */}
             <PageHero
                 title="Νέα Κράτηση"
-                subtitle="Καταχώρησε νέα κράτηση για κάποιο από τα γήπεδά σου"
+                subtitle="Καταχώρησε νέα κράτηση στα γήπεδά σου"
                 icon={PhoneCall}
+                compact
                 image={HERO_IMAGE}
                 backTo="/dashboard"
             />
 
-            <div className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 py-8">
-
-                {error && (
-                    <div className="mb-4 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-                        {error}
+            <div className="relative z-10 max-w-[1480px] mx-auto px-4 sm:px-6 pt-3 sm:pt-8 pb-28">
+                {serverError && !previewOpen && (
+                    <div role="alert" className="mb-4 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+                        {serverError}
                     </div>
                 )}
 
-                {success && (
-                    <div className="mb-4 px-4 py-3 rounded-lg bg-brand-accent/10 border border-brand-accent/20 text-brand-accent text-sm flex items-center gap-2">
-                        <Check size={16} />
-                        Η κράτηση καταχωρήθηκε επιτυχώς!
-                    </div>
-                )}
+                {created ? (
+                    <BookingSuccess details={created} onAnother={onReset} title={successTitle} />
+                ) : (
+                    <form onSubmit={handleSubmit} noValidate className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+                        <div className="space-y-5 min-w-0">
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                            {/* Πού και πότε */}
+                            <section className={`${sectionClass} flex flex-col gap-2.5 sm:gap-4`}>
+                                <TopGlowLine />
+                                <FrameHeading className="!mb-0 px-1.5 sm:px-0" icon={CalendarClock} done={!!courtId && startMins != null && !timeError}>Πού και πότε</FrameHeading>
 
-                    {/* Γήπεδο */}
-                    <div className="bg-brand-surface rounded-xl p-4 border border-white/5 ring-1 ring-brand-accent/10">
-                        <label className="block text-slate-200 text-sm font-semibold uppercase tracking-wide mb-2">Γήπεδο</label>
-                        <select
-                            value={courtId}
-                            onChange={(e) => setCourtId(e.target.value)}
-                            className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none cursor-pointer"
-                        >
-                            <option value="">Επίλεξε γήπεδο</option>
-                            {courts.map((c) => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    {/* Ημερομηνία / Ώρα / Διάρκεια */}
-                    <div className="bg-brand-surface rounded-xl p-4 border border-white/5 ring-1 ring-brand-accent/10 space-y-4">
-                        <label className="block text-slate-200 text-sm font-semibold uppercase tracking-wide">Ημερομηνία & ώρα</label>
-
-                        <div>
-                            <label className="block text-slate-300 text-xs mb-1.5">Ημερομηνία</label>
-                            <input
-                                type="date"
-                                value={date}
-                                min={today}
-                                onChange={(e) => setDate(e.target.value)}
-                                className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
-                            />
-                        </div>
-
-                        {courtId && date && (
-                            <button
-                                type="button"
-                                onClick={loadDayMatches}
-                                className="text-sm sm:text-base font-semibold text-brand-accent hover:underline cursor-pointer flex items-center gap-1.5 "
-                            >
-                                <Sparkles size={20} />
-                                Δες ανοιχτά ματς αυτής της ημέρας σε αυτό το γήπεδο
-                                <Sparkles size={20} />
-                            </button>
-                        )}
-
-                        {showDayMatches && (
-                            <div className="rounded-xl border border-brand-accent/30 bg-brand-accent/5 p-3">
-                                <div className="flex items-center justify-between mb-2">
-                                    <p className="text-sm font-semibold text-white">Ανοιχτά ματς αυτής της ημέρας</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowDayMatches(false)}
-                                        className="text-slate-400 hover:text-white cursor-pointer"
-                                    >
-                                        <X size={16} />
-                                    </button>
+                                {/* Ημερομηνία */}
+                                <div className={frameClass}>
+                                    <p className={frameLabel}>Ημερομηνία</p>
+                                    <DateStrip value={date} onChange={setDate} />
+                                    <p className="text-slate-300 text-xs mt-2">{formatDateLong(date)}</p>
                                 </div>
 
-                                {dayMatchesLoading && <p className="text-slate-400 text-xs">Φόρτωση...</p>}
-
-                                {!dayMatchesLoading && dayMatches.length === 0 && (
-                                    <p className="text-slate-400 text-xs">Δεν υπάρχουν ανοιχτά ματς αυτή τη μέρα σε αυτό το γήπεδο.</p>
-                                )}
-
-                                {!dayMatchesLoading && dayMatches.length > 0 && (
-                                    <div className="space-y-2">
-                                        {dayMatches.map((m) => {
-                                            const totalSpots = m.playersNeeded + 1
-                                            const openSpots = totalSpots - (m.participants.length + 1)
-                                            return (
-                                                <div
-                                                    key={m.id}
-                                                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-black/20 p-2.5"
-                                                >
-                                                    <div className="text-xs text-slate-300">
-                                                        {new Date(m.requestedTime).toLocaleString('el-GR', {
-                                                            hour: '2-digit', minute: '2-digit', hour12: false,
-                                                        })}
-                                                        {' · '}
-                                                        {openSpots} {openSpots === 1 ? 'θέση' : 'θέσεις'} ελεύθερες
-                                                        {' · '}
-                                                        {m.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => navigate(`/my-court-bookings?highlightMatch=${m.id}`)}
-                                                        className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-lg bg-brand-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-brand-accent-hover cursor-pointer"
-                                                    >
-                                                        Δες το ματς <ArrowRight size={12} />
-                                                    </button>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                        {courtId && date && (
-                            <div>
-                                <label className="block text-slate-300 text-sm mb-1.5">Διαθεσιμότητα</label>
-                                {availability.length === 0 ? (
-                                    <p className="text-emerald-400 text-xs">Το γήπεδο είναι ελεύθερο όλη τη μέρα.</p>
-                                ) : (
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {availability.map((slot, i) => (
-                                            <span key={i} className="text-xs px-2 py-1 rounded bg-red-500/10 text-red-400 border border-red-500/20">
-                                                {formatSlotTime(slot.startTime)} - {formatSlotTime(slot.endTime)}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        <div>
-                            <label className="block text-slate-300 text-xs mb-1.5">Ώρα (24ωρη μορφή)</label>
-                            <div className="grid grid-cols-2 gap-3">
-                                <select
-                                    value={selectedHour}
-                                    onChange={(e) => setSelectedHour(e.target.value)}
-                                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none cursor-pointer"
-                                >
-                                    <option value="">Ώρα</option>
-                                    {hours.map((h) => (
-                                        <option key={h} value={h}>{h}</option>
-                                    ))}
-                                </select>
-
-                                <select
-                                    value={selectedMinute}
-                                    onChange={(e) => setSelectedMinute(e.target.value)}
-                                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none cursor-pointer"
-                                >
-                                    <option value="">Λεπτά</option>
-                                    {minutes.map((m) => (
-                                        <option key={m} value={m}>{m}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-slate-300 text-xs mb-2">Διάρκεια</label>
-                            <div className="flex gap-2">
-                                {['60', '90', '120'].map((mins) => (
-                                    <button
-                                        key={mins}
-                                        type="button"
-                                        onClick={() => setDuration(mins)}
-                                        className={`px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                            duration === mins ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                        }`}
-                                    >
-                                        {mins} λεπτά
-                                    </button>
-                                ))}
-                            </div>
-                            {selectedConflict && (
-                                    <p className="text-red-400 text-xs mt-2">
-                                        Η επιλεγμένη ώρα συγκρούεται με ήδη κλεισμένο slot ({formatSlotTime(selectedConflict.startTime)} - {formatSlotTime(selectedConflict.endTime)}).
-                                    </p>
-                                )}
-                        </div>
-                    </div>
-
-                    {/* Πελάτης */}
-                    <div className="bg-brand-surface rounded-xl p-4 border border-white/5 ring-1 ring-brand-accent/10">
-                        <label className="block text-slate-200 text-sm font-semibold uppercase tracking-wide mb-3">Πελάτης</label>
-
-                        <div className="flex gap-2 mb-4">
-                            <button
-                                type="button"
-                                onClick={() => { setCustomerMode('registered'); setGuestName(''); setGuestPhone('') }}
-                                className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                    customerMode === 'registered' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                }`}
-                            >
-                                Εγγεγραμμένος Παίκτης
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => { setCustomerMode('guest'); setSelectedPlayer(null); setPlayerSearch(''); setOpenMatch(false)  }}
-                                className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                    customerMode === 'guest' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                }`}
-                            >
-                                Xωρίς λογαριασμό
-                            </button>
-                        </div>
-
-                        {customerMode === 'registered' ? (
-                            <div>
-                                {selectedPlayer ? (
-                                    <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-zinc-800 border border-brand-accent/30">
-                                        <div className="flex items-center gap-3">
-                                            <Avatar name={selectedPlayer.fullName} avatarUrl={selectedPlayer.avatarUrl} size="w-9 h-9" />
-                                            <div>
-                                                <p className="text-white text-sm font-medium">{selectedPlayer.fullName}</p>
-                                                <p className="text-slate-500 text-xs">{selectedPlayer.email}</p>
-                                            </div>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => {setSelectedPlayer(null); setTeammates([])}}
-                                            className="text-slate-400 hover:text-white cursor-pointer p-1"
-                                        >
-                                            <X size={16} />
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="relative">
-                                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                                        <input
-                                            type="text"
-                                            value={playerSearch}
-                                            onChange={(e) => setPlayerSearch(e.target.value)}
-                                            placeholder="Αναζήτηση με όνομα ή email..."
-                                            className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
+                                <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
+                                    {/* Γήπεδο */}
+                                    <div className={frameClass} data-invalid={!!show('court')}>
+                                        <p className={`${frameLabel} flex items-center gap-2`}>
+                                            Γήπεδο
+                                            {courtId && (
+                                                <span className="w-4 h-4 rounded-full bg-brand-accent text-black flex items-center justify-center" aria-label="Ολοκληρώθηκε">
+                                                    <Check size={11} strokeWidth={3} />
+                                                </span>
+                                            )}
+                                        </p>
+                                        <CourtPicker
+                                            courts={courts}
+                                            value={courtId}
+                                            onChange={setCourtId}
+                                            summaries={summaries}
+                                            openCounts={openCounts}
                                         />
-                                        {filteredPlayers.length > 0 && (
-                                            <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-zinc-700 divide-y divide-zinc-800">
-                                                {filteredPlayers.slice(0, 8).map((p) => (
-                                                    <button
-                                                        key={p.id}
-                                                        type="button"
-                                                        onClick={() => { setSelectedPlayer(p); setPlayerSearch('') }}
-                                                        className="w-full flex items-center gap-3 px-3 py-2.5 bg-zinc-800 hover:bg-zinc-700 cursor-pointer text-left transition-colors"
-                                                    >
-                                                        <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-8 h-8" textSize="text-xs" />
-                                                        <div className="min-w-0">
-                                                            <p className="text-white text-sm truncate">{p.fullName}</p>
-                                                            <p className="text-slate-500 text-xs truncate">{p.email}</p>
-                                                        </div>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
+                                        {show('court') && <p className="text-red-400 text-xs mt-2">{errors.court}</p>}
                                     </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                <input
-                                    type="text"
-                                    value={guestName}
-                                    onChange={(e) => setGuestName(e.target.value)}
-                                    placeholder="Ονοματεπώνυμο πελάτη"
-                                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
-                                />
-                                <input
-                                    type="tel"
-                                    value={guestPhone}
-                                    onChange={(e) => setGuestPhone(e.target.value)}
-                                    placeholder="Τηλέφωνο (προαιρετικό)"
-                                    className="w-full p-3 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
-                                />
-                            </div>
-                        )}
-                    </div>
 
-                    {customerMode === 'registered' && selectedPlayer && (
-                        <div className="bg-brand-surface rounded-xl p-4 border border-white/5 ring-1 ring-brand-accent/10">
-                            <label className="block text-slate-100 text-sm font-semibold uppercase tracking-wide mb-3">Επιλογές Ματς</label>
-
-                            <div className="flex gap-2 mb-4">
-                                <button
-                                    type="button"
-                                    onClick={() => {setOpenMatch(false); setTeammates([]); setTeammateGuestName('')}}
-                                    className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                        !openMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    Ολόκληρο γήπεδο
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setOpenMatch(true)}
-                                    className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                        openMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    Χρειάζονται κι άλλοι παίκτες
-                                </button>
-                            </div>
-
-                            {openMatch && (
-                                <div className="space-y-3">
-                                    <div>
-                                        <label className="block text-slate-300 text-xs mb-1.5">Συμπαίκτες (προαιρετικό)</label>
-
-                                        {teammates.length > 0 && (
-                                            <div className="flex flex-wrap gap-2 mb-2">
-                                                {teammates.map((t, i) => (
-                                                    <span key={i} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-zinc-800 border border-brand-accent/30">
-                                                        {t.type === 'registered' ? (
-                                                            <>
-                                                                <Avatar name={t.fullName} avatarUrl={t.avatarUrl} size="w-6 h-6" textSize="text-[10px]" />
-                                                                <span className="text-white text-xs">{t.fullName}</span>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <span className="w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center text-[10px] text-slate-300">
-                                                                    {getInitials(t.name)}
-                                                                </span>
-                                                                <span className="text-white text-xs">{t.name}</span>
-                                                                <span className="text-slate-500 text-[10px]">(guest)</span>
-                                                            </>
-                                                        )}
-                                                        <button type="button" onClick={() => removeTeammate(i)} className="text-slate-400 hover:text-white cursor-pointer">
-                                                            <X size={12} />
-                                                        </button>
-                                                    </span>
-                                                ))}
-                                            </div>
+                                    {/* Η μέρα με μια ματιά (επιλογέας) + ώρα + διάρκεια */}
+                                    <div className={frameClass} data-invalid={!!timeError}>
+                                        <FrameHeading icon={Clock} done={startMins != null && !timeError}>Η μέρα με μια ματιά</FrameHeading>
+                                        {availLoading ? (
+                                            <div className="h-28 rounded-lg bg-zinc-700/40 animate-pulse" aria-busy="true" />
+                                        ) : (
+                                            <DayMiniTimeline
+                                                rows={miniRows}
+                                                date={date}
+                                                now={now}
+                                                duration={duration}
+                                                selection={resolvedCourt && startMins != null ? { courtId: resolvedCourt.id, from: startMins, to: endMins } : null}
+                                                onPick={pickFromTimeline}
+                                                onClear={() => setStartMins(null)}
+                                                onOpenMatchClick={focusOpenMatch}
+                                                highlightId={highlightMatchId}
+                                            />
                                         )}
 
-                                        <div className="relative mb-2">
-                                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                                            <input
-                                                type="text"
-                                                value={teammateSearch}
-                                                onChange={(e) => setTeammateSearch(e.target.value)}
-                                                placeholder="Αναζήτηση εγγεγραμμένου συμπαίκτη..."
-                                                className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
-                                            />
-                                            {filteredTeammates.length > 0 && (
-                                                <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-zinc-700 divide-y divide-zinc-800">
-                                                    {filteredTeammates.slice(0, 8).map((p) => (
+                                        <div className="mt-5 border-t border-white/10 pt-4">
+                                            <p className={frameLabel}>Ώρα έναρξης</p>
+                                            {courtId ? (
+                                                <TimeSlotGrid
+                                                    statusOf={statusOf}
+                                                    startMins={startMins}
+                                                    duration={duration}
+                                                    onPick={setStartMins}
+                                                    firstFree={firstFree}
+                                                    loading={availLoading}
+                                                    openHours={openHours}
+                                                    onOpenHour={focusOpenHour}
+                                                />
+                                            ) : (
+                                                <p className="text-slate-400 text-sm">Επίλεξε γήπεδο ή κάνε κλικ σε ελεύθερο σημείο του χρονοδιαγράμματος.</p>
+                                            )}
+                                            {timeError && (
+                                                <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-sm font-semibold text-red-300">
+                                                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                                                    {timeError}
+                                                </p>
+                                            )}
+                                            {anyMode && resolvedCourt && !timeError && (
+                                                <p className="text-slate-300 text-xs mt-2">Θα κλειστεί το γήπεδο «{resolvedCourt.name}».</p>
+                                            )}
+
+                                            {/* Διάρκεια */}
+                                            <div className="mt-4" style={{ display: 'grid', gridTemplateColumns: '52px 1fr', columnGap: '10px', alignItems: 'center' }}>
+                                                <span className="text-xs text-slate-300">Διάρκεια</span>
+                                                <div className="flex gap-2">
+                                                    {DURATIONS.map((mins) => (
                                                         <button
-                                                            key={p.id}
+                                                            key={mins}
                                                             type="button"
-                                                            onClick={() => addRegisteredTeammate(p)}
-                                                            className="w-full flex items-center gap-3 px-3 py-2.5 bg-zinc-800 hover:bg-zinc-700 cursor-pointer text-left transition-colors"
+                                                            aria-pressed={duration === mins}
+                                                            onClick={() => setDuration(mins)}
+                                                            className={`flex-1 whitespace-nowrap px-1.5 py-2.5 rounded-lg text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors ${
+                                                                duration === mins ? 'bg-brand-accent text-black' : 'bg-zinc-700/60 text-slate-200 hover:bg-zinc-600/80'
+                                                            }`}
                                                         >
-                                                            <Avatar name={p.fullName} avatarUrl={p.avatarUrl} size="w-8 h-8" textSize="text-xs" />
-                                                            <div className="min-w-0">
-                                                                <p className="text-white text-sm truncate">{p.fullName}</p>
-                                                                <p className="text-slate-500 text-xs truncate">{p.email}</p>
-                                                            </div>
+                                                            {formatDuration(mins)}
                                                         </button>
                                                     ))}
                                                 </div>
-                                            )}
-                                        </div>
-
-                                        <p className="text-slate-300 text-xs mb-1.5">Ή πρόσθεσε φίλο χωρίς λογαριασμό:</p>
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                value={teammateGuestName}
-                                                onChange={(e) => setTeammateGuestName(e.target.value)}
-                                                placeholder="Όνομα guest συμπαίκτη"
-                                                className="flex-1 p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={addGuestTeammate}
-                                                disabled={!teammateGuestName.trim()}
-                                                className="px-4 rounded-lg bg-brand-accent text-black text-sm font-semibold hover:bg-brand-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                                            >
-                                                Προσθήκη
-                                            </button>
+                                            </div>
+                                            <p className="mt-3 text-sm text-slate-200">
+                                                {startMins != null ? (
+                                                    <>
+                                                        Έναρξη <span className="font-semibold text-brand-accent">{minsToLabel(startMins)}</span>
+                                                        {' → '}
+                                                        λήξη <span className="font-semibold text-brand-accent">{minsToLabel(endMins)}</span>
+                                                    </>
+                                                ) : (
+                                                    'Διάλεξε ώρα έναρξης για να δεις πότε τελειώνει.'
+                                                )}
+                                            </p>
                                         </div>
                                     </div>
-                                    <div>
-                                        <label className="block text-slate-300 text-xs mb-1.5">
-                                            Πόσοι άλλοι παίκτες χρειάζονται ακόμα (πέρα από τους παραπάνω συμπαίκτες);
-                                        </label>
-                                        <div className="flex gap-2">
-                                            {['1', '2', '3'].map((n) => (
-                                                <button
-                                                    key={n}
-                                                    type="button"
-                                                    onClick={() => { setPlayersNeeded(n); setCustomPlayersMode(false) }}
-                                                    className={`flex-1 rounded-lg py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
-                                                        playersNeeded === n && !customPlayersMode
-                                                            ? 'bg-brand-accent text-black'
-                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                                    }`}
-                                                >
-                                                    {n}
-                                                </button>
-                                            ))}
-                                            {isFlexibleCourtType && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setCustomPlayersMode(true)}
-                                                    className={`flex-1 rounded-lg py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
-                                                        customPlayersMode
-                                                            ? 'bg-brand-accent text-black'
-                                                            : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                                    }`}
-                                                >
-                                                    Άλλο
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        {customPlayersMode && (
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                max="10"
-                                                value={playersNeeded}
-                                                onChange={(e) => setPlayersNeeded(e.target.value)}
-                                                placeholder="Αριθμός παικτών"
-                                                className="w-full mt-2 p-3 rounded-lg bg-zinc-800 text-white text-sm border border-brand-accent focus:outline-none"
-                                                autoFocus
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="pt-1">
-                                        <label className="block text-slate-300 text-xs mb-1.5">Τύπος ματς</label>
-                                        <div className="flex gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsFriendlyMatch(false)}
-                                                className={`flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                                    !isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                                }`}
-                                            >
-                                                Ανταγωνιστικό
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsFriendlyMatch(true)}
-                                                className={`flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
-                                                    isFriendlyMatch ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-300 hover:bg-zinc-700'
-                                                }`}
-                                            >
-                                                Φιλικό
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <p className="text-slate-400 text-xs">Το ματς θα εμφανιστεί στις "Ανοιχτές θέσεις" για να μπουν κι άλλοι παίκτες.</p>
                                 </div>
-                            )}
-                        </div>
-                    )}
+                            </section>
 
-                    <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-50 disabled:cursor-not-allowed text-black font-semibold py-3 rounded-lg cursor-pointer transition-colors"
-                    >
-                        {submitting ? 'Καταχώρηση...' : 'Καταχώρηση Κράτησης'}
-                    </button>
-                </form>
+                            {/* Ανοιχτά ματς - στο κινητό μέσα στη ροή, στο desktop στη δεξιά στήλη κάτω από τη σύνοψη (με δικό τους scroll) */}
+                            {matchesPanel && <div id="open-matches-inline" className="lg:hidden">{matchesPanel}</div>}
+
+                            {/* Πελάτης και επιλογές ματς σε μία κάρτα: πρώτα ο πελάτης, μετά τι ματς θέλει */}
+                            <section className={`${sectionClass} flex flex-col gap-2.5 sm:gap-4`} data-invalid={!!(show('customer') || show('players'))}>
+                                <TopGlowLine />
+                                <FrameHeading className="!mb-0 px-1.5 sm:px-0" icon={User} done={!errors.customer && !errors.players}>Πελάτης και επιλογές ματς</FrameHeading>
+
+                                <div className={frameClass}>
+                                    <p className={frameLabel}>Πελάτης</p>
+                                    <CustomerPicker
+                                        mode={customerMode}
+                                        onModeChange={switchCustomerMode}
+                                        players={players}
+                                        recents={recents}
+                                        selectedPlayer={selectedPlayer}
+                                        onSelect={(p) => {
+                                            setSelectedPlayer(p)
+                                            //ο πελάτης δεν μπορεί να είναι και συμπαίκτης του εαυτού του
+                                            setTeammates((prev) => prev.filter((t) => !(t.type === 'registered' && t.id === p?.id)))
+                                        }}
+                                        onClear={() => setSelectedPlayer(null)}
+                                        onUseAsGuest={(name) => { switchCustomerMode('guest'); setGuestName(name) }}
+                                        guestName={guestName}
+                                        onGuestName={setGuestName}
+                                        guestPhone={guestPhone}
+                                        onGuestPhone={setGuestPhone}
+                                        error={show('customer')}
+                                    />
+                                </div>
+
+                                <div className={frameClass}>
+                                    <p className={frameLabel}>Ματς</p>
+                                    <MatchOptions
+                                            players={players}
+                                            selectedPlayer={selectedPlayer}
+                                            openMatch={openMatch}
+                                            onOpenMatchChange={(v) => { setOpenMatch(v); if (!v) setTeammates([]) }}
+                                            teammates={teammates}
+                                            onTeammatesChange={(list) => {
+                                                setTeammates(list)
+                                                //το σύνολο δεν μπορεί να ξεπερνά τους 4: μειώνουμε τις θέσεις που ζητάμε αν χρειάζεται
+                                                if (!isFlexibleCourtType && Number(playersNeeded) > 3 - list.length) setPlayersNeeded(String(Math.max(3 - list.length, 1)))
+                                            }}
+                                            playersNeeded={playersNeeded}
+                                            onPlayersNeededChange={setPlayersNeeded}
+                                            isFlexibleCourtType={isFlexibleCourtType}
+                                            isTennis={isTennis}
+                                            openMatchDisabled={customerMode === 'guest'}
+                                            isFriendlyMatch={isFriendlyMatch}
+                                            onFriendlyChange={(friendly) => {
+                                                setIsFriendlyMatch(friendly)
+                                                //Στο ανταγωνιστικό: μόνο εγγεγραμμένοι και ένα ζευγάρι → κόβουμε guests/περισσότερους συμπαίκτες
+                                                if (!friendly) {
+                                                    const registered = teammates.filter((t) => t.type === 'registered')
+                                                    const kept = isFlexibleCourtType ? registered : registered.slice(0, 1)
+                                                    setTeammates(kept)
+                                                    if (!isFlexibleCourtType && Number(playersNeeded) > 3 - kept.length) setPlayersNeeded(String(3 - kept.length))
+                                                }
+                                            }}
+                                            error={show('players')}
+                                        />
+                                </div>
+                            </section>
+                        </div>
+
+                        <BookingSummary
+                            courtName={resolvedCourt?.name ?? (anyMode ? `Όποιο ${courtTypeLabel(anyType)} ελεύθερο` : '')}
+                            dateLabel={formatDateLong(date)}
+                            timeLabel={timeLabel}
+                            durationLabel={formatDuration(duration)}
+                            customer={customerLabel}
+                            matchLabel={matchLabel}
+                            price={startMins != null ? price : null}
+                            missing={missing}
+                            submitting={submitting}
+                            onPreview={openPreview}
+                            previewOpen={previewOpen}
+                            onClosePreview={() => setPreviewOpen(false)}
+                            serverError={serverError}
+                        >
+                            {matchesPanel}
+                        </BookingSummary>
+                    </form>
+                )}
             </div>
+
+            {previewMatch && selectedPlayer && (() => {
+                const fit = getOwnerMatchFit(previewMatch, party)
+                return (
+                    <MatchPreviewModal
+                        match={previewMatch}
+                        fit={fit}
+                        team={fit.team}
+                        joiner={selectedPlayer}
+                        teammates={party}
+                        joining={addingMatchId === previewMatch.id}
+                        error={joinError}
+                        hideOpenPage
+                        teammateQuery={partyQuery}
+                        onTeammateQueryChange={setPartyQuery}
+                        teammateResults={partyResults}
+                        onAddTeammate={(u) => addPartyMember(u, fit.maxTeammates)}
+                        onRemoveTeammate={(i) => setParty((prev) => prev.filter((_, idx) => idx !== i))}
+                        guestName={partyGuestName}
+                        onGuestNameChange={setPartyGuestName}
+                        onAddGuest={() => addPartyGuest(fit.maxTeammates)}
+                        onJoin={confirmJoin}
+                        onClose={closeJoinPreview}
+                    />
+                )
+            })()}
         </div>
     )
+}
+
+//Το "Νέα κράτηση" μετά την επιβεβαίωση ξαναφτιάχνει τη φόρμα από την αρχή (χωρίς την προσυμπλήρωση του URL)
+function CreateBookingPage() {
+    const [run, setRun] = useState(0)
+    return <CreateBookingForm key={run} usePrefill={run === 0} onReset={() => setRun((r) => r + 1)} />
 }
 
 export default CreateBookingPage

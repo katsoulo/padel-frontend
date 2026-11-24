@@ -304,6 +304,7 @@ function ProfilePage() {
                     title={isOwnProfile ? 'Το προφίλ μου' : 'Προφίλ παίκτη'}
                     subtitle={isOwnProfile ? 'Στατιστικά, ιστορικό και ρυθμίσεις λογαριασμού' : player.fullName}
                     icon={User}
+                    compact
                     image={HERO_IMAGE}
                 />
 

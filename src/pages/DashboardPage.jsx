@@ -1,16 +1,16 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, useMemo } from "react";
-import { Bell, LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
+import { LogOut, User, CheckCheck, ChevronRight, ChevronLeft,
         MapPin, Swords, UserPlus, Users, CalendarDays, Building2, 
         ClipboardList, Podium, X, Award, Percent, AlarmClockCheck, 
         Plus, ChartSpline, Trophy, PhoneCall, Clock, Share2, Search} from "lucide-react";
 import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
+import NotificationBell from "../components/NotificationBell";
 import logo from "../assets/elev8-logo.png";
 import ModalShell from "../components/ModalShell";
 import PageBackground from "../components/PageBackground";
-import TodaySchedule from "../components/TodaySchedule";
-import PendingActions from "../components/PendingActions";
+import DayOverview from "../components/DayOverview";
 import MatchTypeBadge from "../components/MatchTypeBadge";
 import PlayModal from "../components/PlayModal";
 import Card, {GLOW} from "../components/Card";
@@ -18,6 +18,10 @@ import TopGlowLine from "../components/TopGlowLine";
 import DayTimeline from "../components/DayTimeline";
 import { startOfDay, isSameDay } from "../components/DayNavigator";
 import { getPendingIssues } from "../utils/bookingStatus";
+import { isAttendanceModalOpen } from "../utils/attendanceModalState";
+
+//Κλειδί ομάδας υπενθύμισης: μία γραμμή ανά κράτηση και τύπο
+const reminderKey = (n) => (n.booking?.id ?? `n${n.id}`) + ':' + n.type
 
 //Φωτογραφιες, ηπρωτη σαν hero οι υποπλοιπες gallery
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_95631a6c5cc14619b569d54f2e342317~mv2.jpg"
@@ -100,21 +104,18 @@ function DashboardPage() {
     const navigate = useNavigate()
     const user = JSON.parse(localStorage.getItem('user'))
     const [menuOpen, setMenuOpen] = useState(false)
-    const [notifOpen, setNotifOpen] = useState(false)
     const [notifications, setNotifications] = useState([])
     const menuRef = useRef(null)
-    const notifRef = useRef(null)
     const galleryRef = useRef(null)
     const [lightboxIndex, setLightboxIndex] = useState(null)
     const [nextMatch, setNextMatch] = useState(null)
     const [stats, setStats] = useState(null)
     const [currentRating, setCurrentRating] = useState(user.rating)
-    const [showReminderModal, setShowReminderModal] = useState(false)
-    const [reminderNotifs, setReminderNotifs] = useState([])
+    const [dismissedReminderIds, setDismissedReminderIds] = useState([])  //υπενθυμίσεις που είδε/έκλεισε ο χρήστης
+    const [attendanceOpen, setAttendanceOpen] = useState(isAttendanceModalOpen())  //όσο είναι ανοιχτό το αίτημα παρουσίας, οι υπενθυμίσεις περιμένουν
     const [shareCopied, setShareCopied] = useState(false)
     const [playOpen, setPlayOpen] = useState(false)
 
-    const [unreadCount, setUnreadCount] = useState(0)   //το badge έρχεται πια από το backend
     const [popupNotifs, setPopupNotifs] = useState([])  //ειδοποιήσεις για το modal υπενθυμίσεων
 
     const [courtBookings, setCourtBookings] = useState([])  //όλες οι επιβεβαιωμένες κρατήσεις στα γήπεδα του owner
@@ -279,7 +280,6 @@ function DashboardPage() {
           .get('/notifications/summary', { skipLoading: true })
           .then(({ data }) => {
             setNotifications(data.recent)
-            setUnreadCount(data.unreadCount)
             //το αίτημα παρουσίας το χειρίζεται το AttendanceConfirmModal
             setPopupNotifs(data.popups.filter((n) => n.type !== 'ATTENDANCE_CONFIRM_REQUEST'))
           })
@@ -290,23 +290,33 @@ function DashboardPage() {
       return () => clearInterval(interval)
     }, [])
 
-    //Δείχνει modal με υπενθυμίσεις και αλλαγές ώρας (μια φορά ανά session)
-    //Το φιλτράρισμα (αδιάβαστο, μελλοντικό ματς) γίνεται στο backend
+    //Ακούει αν είναι ανοιχτό το modal επιβεβαίωσης παρουσίας (έχει προτεραιότητα)
     useEffect(() => {
-      if (popupNotifs.length === 0) return
+      const sync = () => setAttendanceOpen(isAttendanceModalOpen())
+      sync()
+      window.addEventListener('attendance-modal:changed', sync)
+      return () => window.removeEventListener('attendance-modal:changed', sync)
+    }, [])
 
-      const shownIds = JSON.parse(sessionStorage.getItem('shownReminderIds') || '[]')
-      const newReminders = popupNotifs.filter((n) => !shownIds.includes(n.id))
+    //Αδιάβαστες υπενθυμίσεις/αλλαγές ώρας που δεν έχει κλείσει ο χρήστης
+    //(το φιλτράρισμα αδιάβαστο / μελλοντικό ματς / ενεργή κράτηση γίνεται στο backend)
+    const pendingReminders = useMemo(
+      () => popupNotifs.filter((n) => !dismissedReminderIds.includes(n.id)),
+      [popupNotifs, dismissedReminderIds]
+    )
 
-      if (newReminders.length > 0) {
-        setReminderNotifs(newReminders)
-        setShowReminderModal(true)
-        sessionStorage.setItem(
-          'shownReminderIds',
-          JSON.stringify([...shownIds, ...newReminders.map((n) => n.id)])
-        )
-      }
-    }, [popupNotifs])
+    //Στην οθόνη: μία γραμμή ανά κράτηση και τύπο (η πιο πρόσφατη, το backend τις στέλνει νεότερη πρώτα)
+    const visibleReminders = useMemo(() => {
+      const seen = new Set()
+      return pendingReminders.filter((n) => {
+        const key = reminderKey(n)
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    }, [pendingReminders])
+
+    const showReminderModal = visibleReminders.length > 0 && !attendanceOpen
 
     //Μετακινει το carousel(φωτογραφιες) αριστερα δεξια(με λουπα φωτογραφιων)
     const scrollGallery = (direction) => {
@@ -609,9 +619,8 @@ function DashboardPage() {
             setNotifications((prev) =>
                 prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x))
             )
-            setUnreadCount((c) => Math.max(0, c - 1))
+            window.dispatchEvent(new Event('notifications:changed'))   //το καμπανάκι ξαναφορτώνει το badge
         }
-        setNotifOpen(false)
         if (!n.booking) return
         const item = {
             courtName: n.booking.court?.name,
@@ -623,15 +632,27 @@ function DashboardPage() {
         navigate('/booking-detail', { state: { item } })
     }
 
-
-    const handleMarkAllRead = (e) => {
-        e.stopPropagation()
-        apiClient.patch('/notifications/read-all').catch(() => {})
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
-        setUnreadCount(0)
+    //Μαρκάρει διαβασμένη μια ομάδα υπενθυμίσεων (backend + τοπικά) και ενημερώνει το καμπανάκι
+    const markRemindersRead = (items) => {
+      if (items.length === 0) return
+      const ids = items.map((n) => n.id)
+      ids.forEach((id) => apiClient.patch(`/notifications/${id}/read`).catch(() => {}))
+      setDismissedReminderIds((prev) => [...prev, ...ids])
+      setNotifications((prev) => prev.map((x) => (ids.includes(x.id) ? { ...x, isRead: true } : x)))
+      window.dispatchEvent(new Event('notifications:changed'))
     }
 
-    
+    //Κλείσιμο (Χ, κλικ έξω, Esc ή "Το είδα"): τις θεωρούμε ότι τις είδε, όλες (και τις κρυφές παλιότερες της ίδιας κράτησης)
+    const dismissReminders = () => markRemindersRead(pendingReminders)
+
+    //Κλικ σε υπενθύμιση: κλείνει μόνο η δική της ομάδα, οι υπόλοιπες μένουν για όταν γυρίσει
+    const openReminder = (n) => {
+      const key = reminderKey(n)
+      markRemindersRead(pendingReminders.filter((x) => reminderKey(x) === key))
+      handleNotifClick({ ...n, isRead: true })   //έχει ήδη μαρκαριστεί, μένει μόνο η πλοήγηση
+    }
+
+
     const handleLogout = () => {
         localStorage.removeItem('token')
         localStorage.removeItem('user')
@@ -644,17 +665,11 @@ function DashboardPage() {
         if (menuRef.current && !menuRef.current.contains(e.target)) {
           setMenuOpen(false)
         }
-         if (notifRef.current && !notifRef.current.contains(e.target)) {
-          setNotifOpen(false)
-        }
         if (searchRef.current && !searchRef.current.contains(e.target)) setSearchOpen(false)
       }
       document.addEventListener('mousedown', handleClickOutside)
       return () => document.removeEventListener('mousedown', handleClickOutside)
     },  [])
-
-    //Δειχνουμε μονο τις 5 πιο πρόσφατες στο dropdown
-    const recentNotifications = notifications.slice(0, 5)
 
     const playerAction = [
       {onClick: () => setPlayOpen(true), icon: Swords, label: 'Παίξε Τώρα', subtitle: 'Κλείσε γήπεδο, βρες ματς ή παίκτες!', primary: true},
@@ -797,7 +812,7 @@ function DashboardPage() {
             <span className="min-w-0 whitespace-nowrap text-xs sm:text-sm font-semibold leading-tight text-slate-200">
               Καταγραφή Ματς
               <span className="block text-sky-400 font-medium">
-                <span className="sm:hidden">σε αναμονή</span>
+                <span className="sm:hidden"> σε αναμονή</span>
                 <span className="hidden sm:inline">περιμένουν αποτέλεσμα</span>
               </span>
             </span>
@@ -830,75 +845,7 @@ function DashboardPage() {
 
             {/* Bell + avatar - πάντα ορατά. Στο κινητό: πάνω γραμμή, τέρμα δεξιά. Στο tablet/desktop: δεξιά στήλη */}
             <div className="order-2 md:order-3 flex-shrink-0 md:w-auto md:flex-1 flex justify-end items-center gap-3 sm:gap-4  pr-1.5 sm:pr-0">
-              <div className = "relative" ref = {notifRef}>
-                <button
-                  onClick={() => setNotifOpen((prev) => !prev)}
-                  className="relative w-11 h-11 lg:w-14 lg:h-14 flex items-center justify-center text-brand-accent hover:text-brand-accent cursor-pointer"
-                >
-                  {/* Wrapper με το μέγεθος του εικονιδίου, ώστε το badge να κολλάει πάνω στην καμπάνα */}
-                  <span className="relative inline-flex w-[35px] h-[35px] lg:w-11 lg:h-11">
-                    <Bell className="w-full h-full" />
-                    {unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 lg:-top-1.5 lg:-right-1.5 bg-red-500 text-white text-[10px] lg:text-xs font-bold rounded-full min-w-[16px] h-4 lg:min-w-[20px] lg:h-5 px-1 flex items-center justify-center ring-2 ring-brand-bg">
-                        {unreadCount > 9 ? '9+' : unreadCount}
-                      </span>
-                    )}
-                  </span>
-                </button>
-
-                {notifOpen && (
-                  <div className = "fixed left-1/2 top-20 z-50 w-[calc(100vw-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:z-10 sm:mt-2 sm:w-80 sm:translate-x-0">
-                    <div className = "flex justify-between items-center px-4 py-3 border-b border-zinc-700">
-                      <p className = "text-white text-sm font-semibold">Ειδοποιήσεις</p>
-                      {unreadCount > 0 && (
-                        <button
-                          onClick = {handleMarkAllRead}
-                          className = "text-xs text-slate-400 hover:text-brand-accent cursor-pointer inline-flex items-center gap-1"
-                        >
-                          <CheckCheck size = {14} />
-                          Όλα διαβασμένα
-                        </button>
-                      )}
-                    </div>
-
-                    <div className = "max-h-80 overflow-y-auto">
-                      {recentNotifications.length === 0 && (
-                        <p className = "text-slate-400 text-sm px-4 py-6 text-center">Δεν υπάρχουν ειδοποιήσεις</p>
-                      )}
-                      {recentNotifications.map((n) => (
-                        <div
-                          key = {n.id}
-                          onClick = {() => handleNotifClick(n)}
-                          className = {`flex items-start gap-2 px-4 py-3 border-b border-zinc-800 cursor-pointer hover:bg-zinc-800 ${
-                            n.isRead ? '' : 'bg-zinc-800/40'
-                          }`}
-                        >
-                          {!n.isRead && (
-                            <span className = "inline-block w-2 h-2 rounded-full bg-brand-accent mt-1.5 flex-shrink-0" />
-                          )}
-                          <div className = "flex-1 min-w-0">
-                            <p className = {`text-sm leading-snug ${n.isRead ? 'text-slate-400' : 'text-white'}`}>
-                              {n.message}
-                            </p>
-                            <p className = "text-slate-500 text-xs mt-1">{formatRelative(n.createdAt)}</p>
-                          </div>
-                          {n.booking && (
-                            <ChevronRight size = {16} className = "text-brand-accent flex-shrink-0 mt-1" />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    <Link
-                      to = "/notifications"
-                      onClick = {() => setNotifOpen(false)}
-                      className = "block text-center text-sm text-brand-accent py-3 hover:bg-zinc-800"
-                    >
-                      Δες όλες τις ειδοποιήσεις
-                    </Link>
-                  </div>
-                )}
-              </div>
+              <NotificationBell />
 
               <div className = "relative" ref = {menuRef}>
                 <button
@@ -1188,8 +1135,7 @@ function DashboardPage() {
               {isOwner && ownerBar}
               {isOwner && courtError && <LoadError onRetry={() => loadCourtBookings()} />}
               {isOwner && <DayTimeline bookings={timelineBookings} courts={padelCourts} loading={!courtLoaded} date={selectedDate} onDateChange={setSelectedDate} onMoveBooking={moveBooking} onCancelBooking={cancelBooking} onRequestConfirmation={requestConfirmation} />}
-              {isOwner && <TodaySchedule bookings={dayBookings} loading={!courtLoaded} date={selectedDate} isToday={isSelectedToday} />}
-              {isOwner && <PendingActions bookings={courtBookings} onAcknowledge={acknowledgeDeclines} loading={!courtLoaded} />}
+              {isOwner && <DayOverview dayBookings={dayBookings} courtBookings={courtBookings} date={selectedDate} isToday={isSelectedToday} onAcknowledge={acknowledgeDeclines} loading={!courtLoaded} />}
 
 
               {/* PLAYER: κουμπιά κάτω από τις κάρτες (όπως πριν) */}
@@ -1254,60 +1200,53 @@ function DashboardPage() {
                   <PlayModal onClose={() => setPlayOpen(false)} openCount={nextOpenMatches.length} />
                 )}
             
-                {/* Modal υπενθυμίσεων ματς - μία φορά ανά session μετά το login */}
+                {/* Modal υπενθυμίσεων ματς - εμφανίζεται όσο υπάρχουν αδιάβαστες, μετά το αίτημα παρουσίας αν υπάρχει */}
                 {showReminderModal && (
                   <ModalShell
-                    onClose={() => setShowReminderModal(false)}
+                    onClose={dismissReminders}
                     title={
                       <span className="flex items-center gap-2 text-brand-accent">
-                        <AlarmClockCheck size={20} />
+                        <AlarmClockCheck size={20} aria-hidden="true" />
                         <span className="text-white">
-                          {reminderNotifs.every((n) => n.type === 'BOOKING_RESCHEDULED')
+                          {visibleReminders.every((n) => n.type === 'BOOKING_RESCHEDULED')
                             ? 'Αλλαγή ώρας ματς'
-                            : reminderNotifs.every((n) => n.type === 'BOOKING_REMINDER')
+                            : visibleReminders.every((n) => n.type === 'BOOKING_REMINDER')
                               ? 'Υπενθύμιση Ματς'
                               : 'Ενημερώσεις Ματς'}
                         </span>
                       </span>
                     }
                   >
-                    <div className="max-h-80 overflow-y-auto divide-y divide-zinc-800">
-                      {reminderNotifs.map((n) => (
-                        <div
-                          key={n.id}
-                          onClick={() => {
-                            setShowReminderModal(false)
-                            handleNotifClick(n)
-                          }}
-                          className="px-5 py-4 hover:bg-zinc-800 cursor-pointer transition-colors"
-                        >
-                          {n.booking?.court?.name && (
-                            <p className="text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
-                          )}
-                          <p className="text-slate-300 text-sm leading-snug">{n.message}</p>
-                          {n.booking?.startTime && (
-                            <p className="text-slate-500 text-xs mt-1">{formatRelative(n.booking.startTime)}</p>
-                          )}
-                        </div>
+                    <ul className="max-h-80 overflow-y-auto divide-y divide-zinc-800">
+                      {visibleReminders.map((n) => (
+                        <li key={n.id}>
+                          <button
+                            type="button"
+                            onClick={() => openReminder(n)}
+                            className="w-full text-left px-5 py-4 hover:bg-zinc-800 focus-visible:bg-zinc-800 focus-visible:outline-none transition-colors cursor-pointer"
+                          >
+                            {n.booking?.court?.name && (
+                              <p className="text-white font-semibold text-sm mb-1">{n.booking.court.name}</p>
+                            )}
+                            {n.booking?.startTime ? (
+                              <p className="text-slate-300 text-sm leading-snug">
+                                {n.type === 'BOOKING_RESCHEDULED' ? 'Άλλαξε η ώρα. Νέα ώρα: ' : 'Ώρα ματς: '}
+                                <span className="text-white font-medium">{formatRelative(n.booking.startTime)}</span>
+                              </p>
+                            ) : (
+                              <p className="text-slate-300 text-sm leading-snug">{n.message}</p>
+                            )}
+                          </button>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
 
                     <button
-                      onClick={() => {
-                        reminderNotifs.forEach((n) => {
-                          apiClient.patch(`/notifications/${n.id}/read`).catch(() => {})
-                        })
-                        setNotifications((prev) =>
-                          prev.map((x) =>
-                            reminderNotifs.some((r) => r.id === x.id) ? { ...x, isRead: true } : x
-                          )
-                        )
-                        setUnreadCount((c) => Math.max(0, c - reminderNotifs.length))
-                        setShowReminderModal(false)
-                      }}
+                      type="button"
+                      onClick={dismissReminders}
                       className="w-full py-3 text-sm font-semibold text-brand-accent hover:bg-zinc-800 transition-colors cursor-pointer"
                     >
-                      Tο είδα
+                      Το είδα
                     </button>
                   </ModalShell>
                 )}

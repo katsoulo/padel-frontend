@@ -4,16 +4,9 @@ import apiClient from "../api/client";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import { isCompetitiveBooking } from "../utils/bookingStatus";
 
 const HERO_IMAGE = "https://www.athlisou.gr/assets/uploads/Venue_Photos/ATH-01436/elev800009.jpg";
-
-// Σε αυτή τη σελίδα καταγράφονται ΜΟΝΟ ανταγωνιστικά ματς (επηρεάζουν το elo).
-// Τα φιλικά, οι ακυρωμένες κρατήσεις και οι κρατήσεις με guest πελάτη δεν εμφανίζονται.
-const isCompetitiveBooking = (b) => {
-    if (b.status === 'CANCELLED') return false
-    if (b.matchRequest) return !b.matchRequest.isFriendlyMatchRequest
-    return Boolean(b.player) // κράτηση ολόκληρου γηπέδου από εγγεγραμμένο παίκτη
-}
 
 // Μορφοποίηση ημέρας και ώρας (24ωρη μορφή) για τις κάρτες
 const formatBookingDate = (iso) => {
@@ -272,8 +265,9 @@ function RegisterMatchPage() {
             <PageBackground />
             <PageHero
                 title="Καταγραφή Αποτελέσματος"
-                subtitle="Καταχώρησε το αποτέλεσμα ενός ματς που ολοκληρώθηκε"
+                subtitle="Καταχώρησε το αποτέλεσμα για ενημέρωση των ratings "
                 icon={ClipboardList}
+                compact
                 image={HERO_IMAGE}
                 backTo="/dashboard"
                 compactTitle

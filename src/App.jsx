@@ -35,8 +35,8 @@ function AppRoutes() {
   }, [startRequest, endRequest]);
 
   const { pathname } = useLocation();
-  // Οι σελίδες σύνδεσης/εγγραφής έχουν ήδη δικό τους footer
-  const showFooter = !['/', '/login', '/register'].includes(pathname);
+    // Οι σελίδες σύνδεσης/εγγραφής έχουν ήδη δικό τους footer, η Νέα Κράτηση έχει σταθερή κάτω μπάρα
+  const showFooter = !['/', '/login', '/register', '/bookings/new'].includes(pathname);
 
   return (
     <>

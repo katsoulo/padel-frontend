@@ -175,6 +175,7 @@ function BookingDetailPage() {
             <PageHero
                 title="Λεπτομέρειες κράτησης"
                 image={HERO_IMAGE}
+                compact
             />
 
             {/* Περιεχόμενο */}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { X, CalendarDays, Timer, Clock, CheckCircle2 } from "lucide-react";
 import apiClient from "../api/client";
 import { getCourtImage } from "../utils/courtImages";
+import { unavailableSlots } from "../utils/bookingSlots";
 
 // Ωράριο του club (πρώτη ώρα έναρξης και ώρα κλεισίματος)
 const OPENING_HOUR = 8
@@ -56,7 +57,7 @@ function BookingModal({ court, onClose }) {
         setLoadingSlots(true)
         apiClient
             .get(`/courts/${court.id}/availability`, { params: { date } })
-            .then((res) => { if (!cancelled) setBookedSlots(res.data.bookedSlots) })
+            .then((res) => { if (!cancelled) setBookedSlots(unavailableSlots(res.data)) })
             .catch(() => { if (!cancelled) setError('Δεν ήταν δυνατή η φόρτωση διαθεσιμότητας') })
             .finally(() => { if (!cancelled) setLoadingSlots(false) })
         return () => { cancelled = true }
@@ -296,7 +297,12 @@ function BookingModal({ court, onClose }) {
                                 <p className="mb-1 text-xs text-slate-400">Κλεισμένες ώρες:</p>
                                 <div className="flex flex-wrap gap-2">
                                     {bookedSlots.map((slot, i) => (
-                                        <span key={i} className="rounded bg-red-900/40 px-2 py-1 text-xs text-red-300">
+                                        <span
+                                            key={i}
+                                            title={slot.blocked ? (slot.reason || 'Μη διαθέσιμο') : undefined}
+                                            className={`rounded px-2 py-1 text-xs ${slot.blocked ? 'bg-amber-900/40 text-amber-300' : 'bg-red-900/40 text-red-300'}`}
+                                        >
+                                            {slot.blocked && 'Εκτός λειτουργίας · '}
                                             {formatTime(slot.startTime)} - {formatTime(slot.endTime)}
                                         </span>
                                     ))}

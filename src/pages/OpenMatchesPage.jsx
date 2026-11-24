@@ -344,6 +344,7 @@ function OpenMatchesPage() {
                     : 'Βρες ένα ματς και μπες στο γήπεδο'
             }
             image={HERO_IMAGE_URL}
+            compact
             onBack={handleBack}
         />
 

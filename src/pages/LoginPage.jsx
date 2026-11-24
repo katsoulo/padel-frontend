@@ -48,8 +48,8 @@ function LoginPage() {
       >
         {/* watermark "8" */}
         <span
-          className="absolute top-20 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
-                     font-['Oswald'] font-bold leading-none text-brand-accent/55
+          className="hidden sm:block absolute top-20 -right-6 md:top-auto md:-right-10 md:-bottom-32 select-none pointer-events-none
+                     font-['Oswald'] font-bold leading-none text-brand-accent/35
                      text-[130px] md:text-[650px]"
         >
           8
@@ -58,7 +58,7 @@ function LoginPage() {
         {/* top: logo */}
         <div className="relative z-10 flex items-center gap-2.5">
           <img src={logo} alt="elev8 Padel Club" className="h-30 w-auto -ml-10" />
-          <span className="ml-auto text-[11px] font-semibold tracking-[3px] uppercase text-zinc-400">
+          <span className="ml-auto text-[11px] font-semibold tracking-[10px] uppercase text-zinc-400">
             Elevate Your Game
           </span>
         </div>
@@ -71,7 +71,7 @@ function LoginPage() {
             <span className="text-brand-accent">παιξεις.</span>
           </h1>
           <p className="text-[15px] text-zinc-400 max-w-[360px] leading-relaxed">
-            Συνδέσου για να κλείσεις γήπεδο, να δεις τις κρατήσεις σου και να μπεις ξανά στο παιχνίδι.
+            Συνδέσου για να κλείσεις γήπεδο, να βρεις αντιπάλους και να μπεις ξανά στο παιχνίδι.
           </p>
 
           {/* smash graphic — κρύβεται σε πολύ μικρές οθόνες */}

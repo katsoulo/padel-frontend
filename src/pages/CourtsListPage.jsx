@@ -59,6 +59,7 @@ function CourtsListPage() {
                 title="Γήπεδα"
                 subtitle="Δες τα διαθέσιμα γήπεδα και κάνε κράτηση"
                 image={HERO_IMAGE}
+                compact
                 backTo="/dashboard"
             />
 

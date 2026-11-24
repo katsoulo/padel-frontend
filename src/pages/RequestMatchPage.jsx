@@ -403,14 +403,15 @@ function RequestMatchPage() {
                 title="Ζήτησε Ματς"
                 subtitle="Βρες αντιπάλους ή συμπαίκτες για το επόμενό σου ματς"
                 image={HERO_IMAGE}
+                compact
                 backTo="/dashboard"
             />
 
-            <div className="px-2 pb-12 pt-0 sm:p-6 md:p-8 -mt-1 sm:-mt-4 md:-mt-6 relative">
+            <div className="px-2 pb-12 pt-0 sm:p-6 md:p-8 -mt-2 sm:-mt-4 md:-mt-6 relative">
                 <div className="mx-auto w-full max-w-5xl">
                     
                     {/*Τελιτσες Πλοηγησης*/}
-                    <div ref={stepsRef} className="mt-3 flex scroll-mt-2 flex-col items-center gap-1 lg:hidden">
+                    <div ref={stepsRef} className="mt-3 flex scroll-mt-2 flex-col items-center lg:hidden">
                         <div className="flex items-center">
                             {[1, 2].map((n) => (
                                 <button
@@ -427,7 +428,7 @@ function RequestMatchPage() {
                                 </button>
                             ))}
                         </div>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-slate-300">
                             Βήμα {mobileStep} από 2 · {mobileStep === 1 ? 'Πότε και πού' : 'Ποιοι παίζουν'}
                         </p>
                     </div>

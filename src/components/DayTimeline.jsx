@@ -236,7 +236,7 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
   const freeStripes = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 6px, transparent 6px 12px)'
 
   return (
-    <div className="relative overflow-hidden bg-brand-surface border border-zinc-800 ring-1 ring-brand-accent/10 rounded-xl p-3 sm:p-5 shadow-lg shadow-black/40 mb-6 animate-fade-in-up card-grain card-glow">
+    <div className="relative overflow-hidden bg-brand-surface border border-brand-accent/30 ring-1 ring-brand-accent/10 rounded-xl p-3 sm:p-5 shadow-[0_10px_30px_rgba(0,0,0,0.4),0_0_40px_rgba(163,230,53,0.10)] mb-6 animate-fade-in-up card-grain card-glow-timeline">
       <TopGlowLine />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3 mb-4">
@@ -383,6 +383,7 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                       const width = pct(endMins(item)) - left
                       const who = item.player?.fullName || item.guestName || '-'
                       const isLive = new Date(item.startTime) <= now && new Date(item.endTime) >= now
+                      const showCount = st.total !== null && width >= 10.5   // ίδιο όριο πλάτους με την ώρα, για να μην στριμώχνεται
                       const progress = isLive
                         ? Math.min(100, Math.max(0, ((now - new Date(item.startTime)) / (new Date(item.endTime) - new Date(item.startTime))) * 100))
                         : 0
@@ -411,7 +412,13 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
                           <span className="block text-[15px] font-semibold tabular-nums leading-tight whitespace-nowrap">
                             {width >= 10.5 ? `${formatTime(item.startTime)} – ${formatTime(item.endTime)}` : formatTime(item.startTime)}
                           </span>
-                          <span className="block truncate text-sm font-medium leading-tight mt-0.5">{who}</span>
+                          <span className={`block truncate text-sm font-medium leading-tight mt-0.5 ${showCount ? 'pr-9' : ''}`}>{who}</span>
+                          {/* Παίκτες κάτω δεξιά (π.χ. 2/4): μόνο σε ματς με match request και όταν χωράει στο μπλοκ */}
+                          {showCount && (
+                            <span className="absolute right-2 bottom-1.5 rounded-md bg-black/15 px-1.5 text-xs font-bold tabular-nums leading-5" title={`${st.filled} από ${st.total} παίκτες`}>
+                              {st.filled}/{st.total}
+                            </span>
+                          )}
                         </Link>
                       )
                     })}
@@ -433,12 +440,16 @@ function DayTimeline({ bookings, loading = false, date, courts = [], onDateChang
       )}
 
       {bookings.length > 0 && (
+        <>
+        {/* λεπτή λευκή διαχωριστική γραμμή που ξεθωριάζει στα άκρα */}
+        <div aria-hidden="true" className="mt-4 h-px bg-gradient-to-r from-transparent via-brand-accent/50 via-60% to-amber-400/50" />
         <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 gap-y-1">
           <StatusDot className="text-brand-accent max-sm:text-[11px] max-sm:gap-1">Δεν χρειάζεται ενέργεια</StatusDot>
           <StatusDot className="text-amber-400 max-sm:text-[11px] max-sm:gap-1">Λείπουν παίκτες</StatusDot>
           <StatusDot className="text-red-400 max-sm:text-[11px] max-sm:gap-1">Απουσίες</StatusDot>
           <StatusDot className="text-sky-400 max-sm:text-[11px] max-sm:gap-1">Χωρίς αποτέλεσμα</StatusDot>
         </div>
+        </>
       )}
 
       {/* Κινητό: σκούρο φόντο πίσω από την κάρτα. pointer-events-none, ώστε ένα νέο παρατεταμένο πάτημα σε άλλη κράτηση να δουλεύει */}

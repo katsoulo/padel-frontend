@@ -1,22 +1,35 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import apiClient from "../api/client";
-import { Trash2, Plus, X, CalendarClock, BellRing, Phone, Pencil,ChevronDown } from "lucide-react";
+import { Trash2, Plus, X, CalendarClock, BellRing, Phone, Pencil, ChevronDown, Check, Clock, Search, CalendarDays } from "lucide-react";
 import Avatar from "../components/Avatar";
 import PageHero from "../components/PageHero";
 import PageBackground from "../components/PageBackground";
+import TopGlowLine from "../components/TopGlowLine";
+import AddPlayerModal from "../components/AddPlayerModal";
 
 const HERO_IMAGE = "https://static.wixstatic.com/media/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg/v1/fill/w_1897,h_867,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/821c26_8327bcba9aa2455d9e1c04b3db4f07c3~mv2.jpg";
 
 // Πόσο συχνά ξανακάνουμε fetch τις κρατήσεις αυτόματα (σε ms) ώστε ο owner
 // να βλέπει τις απαντήσεις επιβεβαίωσης των παικτών χωρίς να κάνει manual reload
 const AUTO_REFRESH_INTERVAL = 120000 // 2 λεπτα
+const HISTORY_FIRST_PAGE = 10   // πρώτη εμφάνιση ιστορικού
+const HISTORY_PAGE_SIZE = 20    // πόσες ακόμα ανοίγει το «Εμφάνισε περισσότερα»
+// Κινητό/tablet (αφής): το τηλέφωνο γίνεται link και πατώντας το ξεκινά κλήση. Στον υπολογιστή μένει απλό κείμενο
+const IS_TOUCH_DEVICE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true
 
 // Μεταδεδομένα (χρώμα/ετικέτα) για κάθε κατάσταση επιβεβαίωσης παρουσίας παίκτη
 const CONFIRMATION_META = {
     PENDING:   { color: 'bg-amber-400',   label: 'Σε αναμονή' },
     CONFIRMED: { color: 'bg-emerald-400', label: 'Επιβεβαίωσε' },
     DECLINED:  { color: 'bg-red-400',     label: 'Δεν θα έρθει' },
+}
+
+// Χρώματα κειμένου ανά κατάσταση επιβεβαίωσης (για τις γραμμές της λίστας επιβεβαιώσεων)
+const CONFIRMATION_TEXT = {
+    PENDING:   'text-amber-400',
+    CONFIRMED: 'text-emerald-400',
+    DECLINED:  'text-red-400',
 }
 
 // Βρίσκει το confirmation record ενός συγκεκριμένου παίκτη (userId) μέσα σε μια κράτηση.
@@ -29,6 +42,36 @@ const getConfirmationFor = (booking, userId) => {
 // Επιλογέας ώρας 24ωρης μορφής (ώρα + λεπτά ανά 15'), ανεξάρτητος από τη γλώσσα του browser.
 // value / onChange δουλεύουν με string "HH:MM", όπως το type="time"
 const MINUTES = ['00', '15', '30', '45']
+
+
+// Μικρά κουμπιά χειροκίνητης επιβεβαίωσης παρουσίας (✓ επιβεβαίωσε, ✕ δεν θα έρθει - το ✕ μόνο όσο είναι σε αναμονή)
+function ConfirmButtons({ status, onConfirm, onDecline }) {
+    return (
+        <div className="flex items-center gap-1">
+            <button
+                type="button"
+                onClick={onConfirm}
+                title="Επιβεβαίωσε χειροκίνητα"
+                aria-label="Επιβεβαίωσε χειροκίνητα"
+                className="w-11 h-11 flex items-center justify-center rounded-lg border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
+            >
+                <Check size={18} />
+            </button>
+            {status === 'PENDING' && (
+                <button
+                    type="button"
+                    onClick={onDecline}
+                    title="Δεν θα έρθει"
+                    aria-label="Δεν θα έρθει"
+                    className="w-11 h-11 flex items-center justify-center rounded-lg border border-red-400/40 text-red-400 hover:bg-red-400 hover:text-black transition-colors cursor-pointer"
+                >
+                    <X size={18} />
+                </button>
+            )}
+        </div>
+    )
+}
+
 
 function TimeSelect24({ value, onChange, maxHour = 22 }) {
     // Ώρες από 09 μέχρι maxHour
@@ -59,6 +102,36 @@ function TimeSelect24({ value, onChange, maxHour = 22 }) {
     )
 }
 
+// Βοηθητικά για ώρες / ημερομηνίες / ομαδοποίηση ανά μέρα
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
+const ymd = (d) => new Date(d).toLocaleDateString('sv-SE') // YYYY-MM-DD (τοπική ώρα)
+const fmtShort = (s) => (s ? s.split('-').reverse().slice(0, 2).join('/') : '…') // 2026-11-26 -> 26/11
+
+const dayLabel = (iso) => {
+    const d = new Date(iso)
+    const now = new Date()
+    const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
+    const full = d.toLocaleDateString('el-GR', {
+        weekday: 'long', day: 'numeric', month: 'long',
+        ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+    })
+    if (diff === 0) return `Σήμερα · ${full}`
+    if (diff === 1) return `Αύριο · ${full}`
+    return full
+}
+
+// Ομαδοποιεί μια ήδη ταξινομημένη λίστα κρατήσεων σε διαδοχικές ομάδες ανά ημέρα
+const groupByDay = (list) => {
+    const groups = []
+    list.forEach((b) => {
+        const key = new Date(b.startTime).toDateString()
+        const last = groups[groups.length - 1]
+        if (last && last.key === key) last.items.push(b)
+        else groups.push({ key, label: dayLabel(b.startTime), items: [b] })
+    })
+    return groups
+}
+
 function MyCourtBookingsPage() {
     const [bookings, setBookings] = useState([])
     const [loading, setLoading] =useState(true)
@@ -69,10 +142,12 @@ function MyCourtBookingsPage() {
     const [searchQuery, setSearchQuery] = useState('')
     const [dateFrom, setDateFrom] = useState('')
     const [dateTo, setDateTo] = useState('')
+    const [showDates, setShowDates] = useState(false) // ανοίγει τα πεδία Από/Έως
     const [activeSlot, setActiveSlot] = useState({}) // { [matchRequestId]: team | 'free' }
     const [confirmingBookingId, setConfirmingBookingId] = useState(null) // ποιο αίτημα επιβεβαίωσης είναι σε εξέλιξη (loading state κουμπιού)
     const [searchParams, setSearchParams] = useSearchParams()
     const [highlightedBookingId, setHighlightedBookingId] = useState(null)
+    const [historyVisible, setHistoryVisible] = useState(HISTORY_FIRST_PAGE) // πόσες κρατήσεις ιστορικού εμφανίζονται (10, μετά +20 κάθε φορά)
     // Επεξεργασία κράτησης (modal)
     const [editingBookingId, setEditingBookingId] = useState(null)
     const [editDate, setEditDate] = useState('')
@@ -132,6 +207,9 @@ function MyCourtBookingsPage() {
 
         highlightHandledRef.current = true
         setActiveTab(getBookingTab(target, new Date()))
+        const pastNewestFirst = bookings.filter((x) => new Date(x.endTime) < new Date()).sort((a, b) => new Date(b.startTime) - new Date(a.startTime))
+        const pastIndex = pastNewestFirst.findIndex((x) => x.id === target.id)
+        if (pastIndex >= 0) setHistoryVisible((v) => Math.max(v, pastIndex + 1))
         setHighlightedBookingId(target.id)
 
         // Καθαρίζουμε το query param ώστε ένα refresh να μην ξανατριγκάρει το highlight
@@ -206,14 +284,15 @@ function MyCourtBookingsPage() {
         }
     }
 
-    const handleAddPlayer = async (matchRequestId, team) => {
+    const handleAddPlayer = async (matchRequestId, team, party = {}) => {
         const userId = selectedPlayer[matchRequestId]
         if (!userId) return
         setError('')
         try {
-            await apiClient.post(`/matches/open/${matchRequestId}/add-player`,
-                team ? { userId: parseInt(userId), team } : {userId: parseInt(userId)}
-            )
+            const body = team ? { userId: parseInt(userId), team } : { userId: parseInt(userId) }
+            if (party.teammateIds?.length) body.teammateIds = party.teammateIds
+            if (party.teammateGuestNames?.length) body.teammateGuestNames = party.teammateGuestNames
+            await apiClient.post(`/matches/open/${matchRequestId}/add-player`, body)
             setActiveSlot((prev) => { const c = {...prev}; delete c[matchRequestId]; return c})
             setSelectedPlayer((prev) => { const c = {...prev}; delete c[matchRequestId]; return c})
             loadBookings()
@@ -318,33 +397,6 @@ function MyCourtBookingsPage() {
     }
     
 
-    const formatDateTime = (iso) => {
-        return new Date(iso).toLocaleString('el-GR', {
-            weekday: 'long', 
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit', hour12: false,
-        })
-    }
-
-    //Εμφανιζει σημερα και αυριο αντι για ημερομηνεια για καλυτερη σαφηνεια
-    const formatRelative = (iso) => {
-        const date = new Date(iso)
-        const now = new Date()
-
-        const isToday = date.toDateString() === now.toDateString()
-
-        const tommorow = new Date(now)
-        tommorow.setDate(now.getDate() + 1)
-        const isTommorow = date.toDateString() === tommorow.toDateString()
-
-        const time = date.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false})
-
-        if(isToday) return `Σήμερα, ${time}`
-        if (isTommorow) return `Αύριο, ${time}`
-
-        return formatDateTime(iso)
-    }
-
     //Παιρνει τα αρχικα απο το ονομα για τα avatar οταν δεν υπαρχει φωτο
     const getInitials = (name) => {
         if (!name) return '?'
@@ -383,7 +435,7 @@ function MyCourtBookingsPage() {
     const toPlayerLike = (p) => {
         if (!p) return null
         if (p.user) return p.user
-        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined, phone: null }
+        if (p.guestName) return { id: null, fullName: p.guestName, avatarUrl: null, rating: undefined, phone: null, addedById: p.addedById ?? null }
         return null
     }
 
@@ -391,16 +443,16 @@ function MyCourtBookingsPage() {
     // Το `confirmation` (αν υπάρχει) δείχνει την κατάσταση επιβεβαίωσης παρουσίας
     // αυτού του παίκτη ως έγχρωμο δοτάκι πάνω-δεξιά στο avatar, και το τηλέφωνό
     // του από κάτω αν είναι ακόμα σε αναμονή ή δήλωσε πως δεν θα έρθει
-    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove, confirmation, isAnonymous = false) => (
-        <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0">
-            <div className = "relative">
+    const renderAddableSlot = (player, key, canOpen, team, requestId, canRemove, confirmation, isAnonymous = false, bookingId = null, label = null, isCreator = false) => (
+        <div key={key} className="flex flex-col items-center gap-1 flex-shrink-0 w-20 sm:w-24">
+            <div className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full ${isCreator ? 'ring-2 ring-brand-accent ring-offset-2 ring-offset-brand-surface' : ''}`}>
                 {isAnonymous ? (
                 <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-violet-500 flex items-center justify-center text-white text-lg font-semibold">
                     ?
                 </div>
                 ) : player ? (
                     player.id ? (
-                        <Link to={`/players/${player.id}`}>
+                        <Link to={`/players/${player.id}`} className="block">
                             <Avatar name={player.fullName} avatarUrl={player.avatarUrl} size="w-14 h-14 sm:w-16 sm:h-16" textSize="text-base sm:text-lg" />
                         </Link>
                     ) : (
@@ -408,7 +460,7 @@ function MyCourtBookingsPage() {
                     )
                 ) : (
                     <div
-                        onClick={canOpen ? () => setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) : undefined}
+                        onClick={canOpen ? () => { setError(''); setActiveSlot({...activeSlot, [requestId]: team ?? 'free'}) } : undefined}
                         className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-dashed flex items-center justify-center transition-colors
                             ${canOpen
                                 ? 'border-brand-accent text-brand-accent cursor-pointer hover:bg-brand-accent hover:text-black'
@@ -426,34 +478,48 @@ function MyCourtBookingsPage() {
                     />
                 )}
             </div>
-            <span className="text-slate-300 text-xs sm:text-sm truncate max-w-[80px] sm:max-w-[100px] text-center">
+            <span className="text-slate-300 text-xs sm:text-sm truncate max-w-full text-center">
                 {isAnonymous ? (
-                <span className="text-slate-300">GuestPlayer</span>
+                <>
+                    <span className="block text-slate-300">GuestPlayer</span>
+                    {/* Ποιος πρόσθεσε τον guest: σε παρένθεση από κάτω (όπως το rating) */}
+                    {label && (label.startsWith('(')
+                        ? <span className="block text-slate-300" title={`Προστέθηκε από ${label.slice(1, -1)}`}>{label}</span>
+                        : <span className="block text-xs text-slate-500">{label}</span>)}
+                </>
                 ) : player ? (
                     <>
-                        <span className = "block">{player.fullName?.split(' ')[0] || '-'}</span>
+                        <span className = "block" title={player.email}>{player.fullName?.split(' ')[0] || '-'}</span>
                         {player.rating !== undefined && <span className = "block text-slate-300">({player.rating})</span>}
-                        {/* Μικρό κλικαρίσιμο εικονίδιο τηλεφώνου φαίνεται όσο υπάρχει ενεργό
-                           αίτημα επιβεβαίωσης, χρωματισμένο ανάλογα με την κατάσταση. Το tel: link
-                           ανοίγει κατευθείαν κλήση όταν πατηθεί από κινητό */}
-                        {confirmation && player.phone && (
-                            <a
-                                href={`tel:${player.phone}`}
-                                onClick={(e) => e.stopPropagation()} 
-                                title={`${CONFIRMATION_META[confirmation.status]?.label} — ${player.phone}`}
-                                className={`flex items-center justify-center gap-0.5 mt-0.5 ${
-                                    confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300'
-                                    : confirmation.status === 'CONFIRMED' ? 'text-emerald-400 hover:text-emerald-300'
-                                    : 'text-amber-400 hover:text-amber-300'
-                                }`}>
-                                    <Phone size={11} />
-                            </a>
-                        )}
+                        {label && (label.startsWith('(')
+                        ? <span className="block text-slate-300" title={`Προστέθηκε από ${label.slice(1, -1)}`}>{label}</span>
+                        : <span className="block text-xs text-slate-500">{label}</span>)}
                     </>    
                 ) : (
                     <span className="text-slate-500">Ελεύθερη</span>
                 )}
             </span>    
+            {/* Παρουσία: τηλέφωνο + χειροκίνητη επιβεβαίωση, ακριβώς κάτω από τον παίκτη που δεν έχει επιβεβαιώσει */}
+            {bookingId != null && confirmation && confirmation.status !== 'CONFIRMED' && player?.id && (
+                <div className="flex flex-col items-center gap-1">
+                    {player.phone && (
+                        <a
+                            href={IS_TOUCH_DEVICE ? `tel:${player.phone}` : undefined}
+                            onClick={(e) => e.stopPropagation()}
+                            title={CONFIRMATION_META[confirmation.status]?.label}
+                            className={`flex items-center gap-1 text-xs ${IS_TOUCH_DEVICE ? 'py-1 underline underline-offset-2' : 'cursor-default'} ${CONFIRMATION_TEXT[confirmation.status]}`}
+                        >
+                            <Phone size={10} />
+                            {player.phone}
+                        </a>
+                    )}
+                    <ConfirmButtons
+                        status={confirmation.status}
+                        onConfirm={() => handleManualConfirmation(bookingId, player.id, 'CONFIRMED')}
+                        onDecline={() => handleManualConfirmation(bookingId, player.id, 'DECLINED')}
+                    />
+                </div>
+            )}
         </div>
     )
 
@@ -541,10 +607,29 @@ function MyCourtBookingsPage() {
     //Αν υπάρχει ενεργό φίλτρο ψάχνουμε σε ΟΛΕΣ τις κρατήσεις (επερχόμενες πρώτα, μετά ιστορικό), αλλιώς δείχνουμε το ενεργό tab
     const visibleBookings = hasActiveFilters
         ? applyFilter([...upcoming, ...history])
-        : tabData[activeTab]
+        : isHistoryTab ? history.slice(0, historyVisible) : tabData[activeTab]
 
     // Η κράτηση που επεξεργαζόμαστε, πάντα από τα φρέσκα δεδομένα ώστε η λίστα παικτών να ενημερώνεται μετά από αφαίρεση
     const editingBooking = bookings.find((x) => x.id === editingBookingId)
+
+    const tabs = [
+        { id: 'ready', label: 'Έτοιμα', count: ready.length },
+        { id: 'pending', label: 'Εκκρεμή', count: pending.length, warn: pending.length > 0 },
+        { id: 'cancelled', label: 'Ακυρωμένα', count: cancelled.length },
+        { id: 'history', label: 'Ιστορικό', count: history.length },
+    ]
+
+    // Γρήγορα φίλτρα ημερομηνίας
+    const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d) }
+    const quickRanges = [
+        { id: 'today', label: 'Σήμερα', from: plusDays(0), to: plusDays(0) },
+        { id: 'tomorrow', label: 'Αύριο', from: plusDays(1), to: plusDays(1) },
+        { id: 'week', label: 'Αυτή την εβδομάδα', from: plusDays(0), to: plusDays(6) },
+    ]
+    const isRangeActive = (r) => dateFrom === r.from && dateTo === r.to
+    const chipBase = 'h-11 px-3.5 rounded-[10px] border text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer'
+    const chipOn = 'bg-brand-accent/15 border-brand-accent text-brand-accent'
+    const chipOff = 'bg-brand-surface border-zinc-700 text-slate-300 hover:border-brand-accent/50'
 
     return (
         <div className="relative min-h-screen overflow-hidden ">
@@ -554,105 +639,111 @@ function MyCourtBookingsPage() {
                 title="Οι Κρατήσεις μου"
                 subtitle="Διαχειρίσου τις κρατήσεις και τα ματς σου"
                 icon={CalendarClock}
+                compact
                 image={HERO_IMAGE}
                 backTo="/dashboard"
             />
 
-            <div className="bg-brand-surface rounded-lg p-4 mb-6 space-y-4">
-                <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Αναζήτηση με γήπεδο, παίκτη, τηλέφωνο ή email..."
-                    className="relative z-10 w-full p-3 rounded-lg bg-zinc-800 text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
-                />
-
-                <div className="relative z-10 grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1">
-                        <label className="text-slate-400 text-xs font-medium">Από</label>
-                        <input
-                            type="date"
-                            value={dateFrom}
-                            onChange={(e) => setDateFrom(e.target.value)}
-                            className="p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+            <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16 mt-2 sm:mt-6">
+                <div className="rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm p-3 sm:p-4 shadow-inner shadow-black/40">
+                    {/* Καρτέλες (το κίτρινο badge στα Εκκρεμά αντικαθιστά το παλιό banner) */}
+                    <div className="relative -mx-4 sm:mx-0">
+                        <div
+                            ref={tabsRef}
+                            onScroll={updateTabsFade}
+                            className="relative z-10 flex gap-2.5 overflow-x-auto pb-1 px-4 sm:px-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                        >
+                            {tabs.map((t) => {
+                                const active = activeTab === t.id
+                                return (
+                                    <button
+                                        key={t.id}
+                                        onClick={() => { setActiveTab(t.id); setHistoryVisible(HISTORY_FIRST_PAGE) }}
+                                        className={`h-11 px-4 rounded-[10px] border text-sm font-semibold whitespace-nowrap flex-shrink-0 inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                                            active ? 'bg-brand-accent border-brand-accent text-black' : 'bg-brand-surface border-zinc-700 text-slate-400 hover:bg-zinc-800'
+                                        }`}
+                                    >
+                                        {t.label}
+                                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                                            active ? 'bg-black text-brand-accent' : t.warn ? 'bg-amber-400 text-black' : 'bg-white/10 text-slate-300'
+                                        }`}>
+                                            {t.count}
+                                        </span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                        <div
+                            className={`pointer-events-none absolute right-0 top-0 bottom-1 w-14 z-20 sm:hidden bg-gradient-to-l from-brand-bg to-transparent transition-opacity duration-200 ${
+                                showTabsFade ? 'opacity-100' : 'opacity-0'
+                            }`}
                         />
                     </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-slate-400 text-xs font-medium">Έως</label>
-                        <input
-                            type="date"
-                            value={dateTo}
-                            onChange={(e) => setDateTo(e.target.value)}
-                            className="p-2.5 rounded-lg bg-zinc-800 text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
-                        />
+
+                    {/* Αναζήτηση + γρήγορα φίλτρα ημερομηνίας σε μία γραμμή */}
+                    <div className="mt-3 flex flex-wrap gap-2.5">
+                        <div className="relative flex-1 min-w-[240px]">
+                            <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                aria-label="Αναζήτηση κρατήσεων"
+                                placeholder="Γήπεδο, παίκτης, τηλέφωνο ή email…"
+                                className="w-full h-11 pl-10 pr-3 rounded-[10px] bg-brand-surface text-white text-sm placeholder-slate-500 border border-zinc-700 focus:border-brand-accent focus:outline-none transition-colors"
+                            />
+                        </div>
+                        {quickRanges.map((r) => (
+                            <button
+                                key={r.id}
+                                onClick={() => (isRangeActive(r) ? (setDateFrom(''), setDateTo('')) : (setDateFrom(r.from), setDateTo(r.to)))}
+                                className={`${chipBase} ${isRangeActive(r) ? chipOn : chipOff}`}
+                            >
+                                {r.label}
+                            </button>
+                        ))}
+                        <button
+                            onClick={() => setShowDates((v) => !v)}
+                            className={`${chipBase} ${(dateFrom || dateTo) && !quickRanges.some(isRangeActive) ? chipOn : chipOff}`}
+                        >
+                            <CalendarDays size={16} />
+                            {dateFrom || dateTo ? `${fmtShort(dateFrom)} – ${fmtShort(dateTo)}` : 'Ημερομηνίες'}
+                        </button>
                     </div>
+
+                    {showDates && (
+                        <div className="mt-3 flex flex-wrap items-end gap-3">
+                            <div className="flex flex-col gap-1 flex-1 min-w-[140px] sm:max-w-[200px]">
+                                <label className="text-slate-400 text-xs font-medium">Από</label>
+                                <input
+                                    type="date"
+                                    value={dateFrom}
+                                    onChange={(e) => setDateFrom(e.target.value)}
+                                    className="h-11 px-3 rounded-[10px] bg-brand-surface text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1 flex-1 min-w-[140px] sm:max-w-[200px]">
+                                <label className="text-slate-400 text-xs font-medium">Έως</label>
+                                <input
+                                    type="date"
+                                    value={dateTo}
+                                    onChange={(e) => setDateTo(e.target.value)}
+                                    className="h-11 px-3 rounded-[10px] bg-brand-surface text-white text-sm border border-zinc-700 focus:border-brand-accent focus:outline-none [color-scheme:dark]"
+                                />
+                            </div>
+                            {(dateFrom || dateTo) && (
+                                <button
+                                    onClick={() => { setDateFrom(''); setDateTo('') }}
+                                    className="h-11 text-slate-400 hover:text-white text-sm underline cursor-pointer"
+                                >
+                                    Καθαρισμός ημερομηνιών
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
 
-                {(dateFrom || dateTo) && (
-                    <button
-                        onClick={() => { setDateFrom(''); setDateTo('') }}
-                        className="text-slate-400 hover:text-white text-xs underline cursor-pointer"
-                    >
-                        Καθαρισμός ημερομηνιών
-                    </button>
-                )}
-                
-                {/* Banner προειδοποίησης όταν υπάρχει τουλάχιστον 1 εκκρεμής κράτηση, ώστε
-                να μην περνάει απαρατήρητη - ορατό ανεξαρτήτως ποιο tab είναι ενεργό */}
-
-                {pending.length > 0 && (
-                    <div
-                        onClick = {() => setActiveTab('pending')}
-                        className = "mb-4 px-4 py-3 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-300 text-sm sm:text-base flex items-center justify-between gap-2 cursor-pointer hover:bg-amber-400/15 transition-colors"
-                    >
-                        <span>
-                            ⚠️ Έχεις {pending.length} {pending.length === 1 ? 'εκκρεμή κράτηση' : 'εκκρεμείς κρατήσεις'} που {pending.length === 1 ? 'χρειάζεται' : 'χρειάζονται'} προσθήκη παικτών
-                        </span>
-                        <span className = "font-semibold whitespace-nowrap"> Δες τη →</span>
-                    </div>
-                )}
-            
-                <div className="relative -mx-4 sm:mx-0 mb-6">
-                    <div
-                        ref={tabsRef}
-                        onScroll={updateTabsFade}
-                        className="relative z-10 flex gap-2.5 overflow-x-auto pb-1 px-4 sm:px-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                    >
-                        <button
-                            onClick={() => setActiveTab('ready')}
-                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'ready' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                        >
-                            Έτοιμα ({ready.length})
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('pending')}
-                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'pending' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                        >
-                            Εκκρεμή ({pending.length})
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('cancelled')}
-                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'cancelled' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                        >
-                            Ακυρωμένα ({cancelled.length})
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('history')}
-                            className={`px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-colors ${activeTab === 'history' ? 'bg-brand-accent text-black' : 'bg-zinc-800 text-slate-400 hover:bg-zinc-700 cursor-pointer'}`}
-                        >
-                            Ιστορικό ({history.length})
-                        </button>
-                    </div>
-
-                    {/* Fade δεξιά: δείχνει ότι υπάρχουν κι άλλα tabs. Κρύβεται όταν φτάσεις στο τέλος και σε μεγάλες οθόνες */}
-                    <div
-                        className={`pointer-events-none absolute right-0 top-0 bottom-1 w-14 z-20 sm:hidden bg-gradient-to-l from-brand-surface to-transparent transition-opacity duration-200 ${
-                            showTabsFade ? 'opacity-100' : 'opacity-0'
-                        }`}
-                    />
-                </div>
-
-                <div className="space-y-3">
+                <div className="mt-1 rounded-3xl bg-black/30 border border-white/5 backdrop-blur-sm p-4 sm:p-6 shadow-inner shadow-black/40">
                     {hasActiveFilters && (
                         <div className="flex items-center justify-between gap-3 text-sm text-slate-400">
                             <span>
@@ -667,12 +758,89 @@ function MyCourtBookingsPage() {
                         </div>
                     )}
                     
-                    {visibleBookings.map((b) => {
+                    {groupByDay(visibleBookings).map((g) => (
+                        <section key={g.key}>
+                            <div className="flex items-baseline gap-3 mt-8 mb-3 first:mt-5">
+                                <h3 className="text-white text-base sm:text-lg font-semibold">{g.label}</h3>
+                                <span className="text-slate-400 text-sm">{g.items.length} {g.items.length === 1 ? 'κράτηση' : 'κρατήσεις'}</span>
+                            </div>
+                            <div className="space-y-3.5">
+                            {g.items.map((b) => {
                         const isPastBooking = new Date(b.startTime) < now
-                        const showStatusLabel = true
 
                         // Confirmation status του βασικού player (single-player κράτηση, χωρίς matchRequest)
                         const playerConfirmation = getConfirmationFor(b, b.player?.id)
+
+                        // Επιβεβαιώσεις παρουσίας: μόνο για επερχόμενες ενεργές κρατήσεις και μόνο για εγγεγραμμένους παίκτες
+                        const showConfirmations = !isPastBooking && b.status === 'CONFIRMED'
+                        const confirmationPeople = showConfirmations
+                            ? [b.player, ...(b.matchRequest?.participants || []).map(toPlayerLike)]
+                                .filter((p) => p?.id)
+                                .map((p) => ({ player: p, confirmation: getConfirmationFor(b, p.id) }))
+                                .filter(({ confirmation }) => confirmation)
+                            : []
+                        const confirmedCount = confirmationPeople.filter(({ confirmation }) => confirmation.status === 'CONFIRMED').length
+                        const needAction = confirmationPeople.filter(({ confirmation }) => confirmation.status !== 'CONFIRMED')
+                        const allConfirmed = confirmationPeople.length > 0 && needAction.length === 0
+                        const hasDeclined = needAction.some(({ confirmation }) => confirmation.status === 'DECLINED')
+                        const summaryClass = allConfirmed
+                            ? 'bg-emerald-400/10 text-emerald-400 border-emerald-400/30'
+                            : hasDeclined
+                                ? 'bg-red-400/10 text-red-400 border-red-400/30'
+                                : 'bg-amber-400/10 text-amber-400 border-amber-400/30'
+                        
+                        const confirmBookingId = showConfirmations ? b.id : null
+
+                        // Σύνοψη επιβεβαιώσεων παρουσίας (ένα pill)
+                        const confirmPill = confirmationPeople.length > 0 && (
+                            <span className={`whitespace-nowrap text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full border ${summaryClass}`}>
+                                {allConfirmed
+                                    ? `✓ Όλοι επιβεβαίωσαν (${confirmedCount}/${confirmationPeople.length})`
+                                    : `${confirmedCount}/${confirmationPeople.length} επιβεβαίωσαν`}
+                            </span>
+                        )
+
+                        // Κατάσταση κράτησης (κουκκίδα + κείμενο): μόνο όταν δεν υπάρχει pill και δεν λέει ήδη κάτι η μπάρα θέσεων
+                        const showStatus = confirmationPeople.length === 0 && (!b.matchRequest || b.status === 'CANCELLED' || isPastBooking)
+                        const statusBlock = showStatus && (
+                            <div className="flex items-center gap-1.5">
+                                <span className={`w-1.5 h-1.5 rounded-full ${b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'}`} />
+                                <p className={`text-sm sm:text-base font-medium ${statusColor[b.status]}`}>
+                                    {(isPastBooking ? historyStatusLabel : statusLabel)[b.status] || b.status}
+                                </p>
+                            </div>
+                        )
+
+                        // Κράτηση χωρίς ματς: ένας παίκτης (ή πελάτης τηλεφωνικής) σαν slot, με τα ίδια κουμπιά παρουσίας
+                        const soloSection = !b.matchRequest && (
+                            b.player
+                                ? renderAddableSlot(b.player, `solo-${b.id}`, false, null, null, false, playerConfirmation, false, confirmBookingId, null, true)
+                                : b.guestName
+                                    ? (
+                                        <div className="flex flex-col items-center gap-1">
+                                            {renderAddableSlot({ id: null, fullName: b.guestName, avatarUrl: null }, `guest-${b.id}`, false, null, null, false, null, false, null, 'Τηλεφωνική')}
+                                            {b.guestPhone && (
+                                                <a
+                                                    href={IS_TOUCH_DEVICE ? `tel:${b.guestPhone}` : undefined}
+                                                    className={`flex items-center gap-1 text-[13px] text-brand-accent py-0.5 ${IS_TOUCH_DEVICE ? 'underline underline-offset-2' : 'cursor-default'}`}
+                                                >
+                                                    <Phone size={10} />
+                                                    {b.guestPhone}
+                                                </a>
+                                            )}
+                                        </div>
+                                    )
+                                    : null
+                        )
+
+                        const start = new Date(b.startTime)
+                        const weekday = start.toLocaleDateString('el-GR', { weekday: 'short' }).replace('.', '')
+                        const month = start.toLocaleDateString('el-GR', { month: 'short' }).replace('.', '')
+                        const minutes = Math.round((new Date(b.endTime) - start) / 60000)
+                        const isCancelled = b.status === 'CANCELLED'
+                        const tileTop = isCancelled ? 'bg-red-400 text-black' : isPastBooking ? 'bg-white/10 text-slate-200' : 'bg-brand-accent text-black'
+                        const tileBottom = isCancelled ? 'bg-red-400/15 text-red-400' : isPastBooking ? 'bg-zinc-800 text-slate-300' : 'bg-brand-accent/15 text-brand-accent'
+                        const tileRing = isCancelled ? 'ring-red-400/50' : isPastBooking ? 'ring-white/10' : 'ring-brand-accent/40'
 
                         const matchRequestSections = b.matchRequest && (() => {
                             const allCurrentPlayers = [b.player, ...b.matchRequest.participants.map(toPlayerLike)].filter(Boolean)
@@ -689,8 +857,34 @@ function MyCourtBookingsPage() {
                             const totalSpots = b.matchRequest.playersNeeded + 1
                             const ownTeamSize = b.matchRequest.isFriendlyMatchRequest ? null : getOwnTeamSize(b.court?.type)
                             const isOpen = !isPastBooking && b.matchRequest.status === 'OPEN'
+                            // Πόσους συμπαίκτες χωράει ακόμα η θέση που πατήθηκε (ίδιοι κανόνες με το backend: ανά ομάδα σε ανταγωνιστικό, αλλιώς όλες οι ελεύθερες θέσεις)
+                            const openSpotsLeft = Math.max(totalSpots - (b.matchRequest.participants.length + 1), 0)
+                            const maxTeammatesFor = (slotTeam) => {
+                                let teamFree = openSpotsLeft
+                                if (ownTeamSize !== null && (slotTeam === 1 || slotTeam === 2)) {
+                                    teamFree = slotTeam === 1
+                                        ? ownTeamSize - (1 + b.matchRequest.participants.filter((p) => p.team === 1).length)
+                                        : (totalSpots - ownTeamSize) - b.matchRequest.participants.filter((p) => p.team !== 1).length
+                                }
+                                return Math.max(Math.min(teamFree, openSpotsLeft) - 1, 0)
+                            }
                             const canRemovePlayers = !isPastBooking && b.matchRequest.status !== 'CANCELLED'
+                            const isCreator = (p) => Boolean(p.id && p.id === b.player?.id)
+                            // Όνομα (σε παρένθεση) του παίκτη που πρόσθεσε έναν guest με όνομα, από το addedById που αποθηκεύει το backend
+
+                            const adderLabelFor = (p) => {
+
+                                if (p.id || !p.addedById) return null
+
+                                const adder = allCurrentPlayers.find((x) => x.id === p.addedById)
+
+                                return adder?.fullName ? `(${adder.fullName.split(' ')[0]})` : null
+
+                            }
+
+                            const creatorLabel = b.player?.fullName ? `(${b.player.fullName.split(' ')[0]})` : null   // ο guest μπαίνει πάντα από τον δημιουργό της κράτησης
                             let slotsSection
+                            let guestSlots = 0   // θέσεις που έχουν κρατηθεί από guests (ανώνυμοι παίκτες) - μετράνε ως γεμάτες
 
                            if (ownTeamSize === null) {
                                 const allPlayers = [b.player, ...b.matchRequest.participants.map(toPlayerLike)].filter(Boolean)
@@ -707,11 +901,13 @@ function MyCourtBookingsPage() {
                                     emptyCount = spotsLeft
                                 }
 
+                                guestSlots = anonymousCount
+
                                 slotsSection = (
-                                    <div className="flex items-start gap-4 sm:gap-8 flex-wrap justify-center w-full">
-                                        {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
+                                    <div className="flex items-start gap-2 sm:gap-3 flex-wrap justify-center w-full">
+                                        {allPlayers.map((p, i) => renderAddableSlot(p, p.id ?? i, false, null, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id), false, confirmBookingId, adderLabelFor(p), isCreator(p)))}
                                         {Array.from({ length: anonymousCount }).map((_, i) =>
-                                            renderAddableSlot(null, `anon-${i}`, false, null, b.matchRequest.id, canRemovePlayers, null, true)
+                                            renderAddableSlot(null, `anon-${i}`, false, null, b.matchRequest.id, canRemovePlayers, null, true, null, creatorLabel)
                                         )}
                                         {Array.from({ length: emptyCount }).map((_, i) =>
                                             renderAddableSlot(null, `empty-${i}`, isOpen, null, b.matchRequest.id, false)
@@ -730,21 +926,25 @@ function MyCourtBookingsPage() {
                                 const team2Empty = Math.max(team2TotalSpots - team2Players.length, 0)
 
                                 slotsSection = (
-                                    <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8 md:gap-20 justify-center w-full">
+                                    <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-3 sm:gap-3 justify-center lg:justify-start w-full lg:pl-3">
                                         <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                             <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Α</span>
-                                            <div className="flex items-center gap-3 sm:gap-4">
-                                                {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers, getConfirmationFor(b, p.id)))}
+                                            <div className="flex items-start gap-2 sm:gap-2.5">
+                                                {team1Players.map((p, i) => renderAddableSlot(p, p.id ?? `t1-${i}`, false, 1, b.matchRequest.id, p.id !== b.player?.id && canRemovePlayers, getConfirmationFor(b, p.id), false, confirmBookingId, adderLabelFor(p), isCreator(p)))}
                                                 {Array.from({ length: team1Empty }).map((_, i) =>
                                                     renderAddableSlot(null, `t1-empty-${i}`, isOpen, 1, b.matchRequest.id, false)
                                                 )}
                                             </div>
                                         </div>
-                                        <div className="w-24 h-px sm:w-px sm:h-28 bg-zinc-600 flex-shrink-0 sm:mt-5" />
+                                        <div className="flex flex-row sm:flex-col items-center gap-2 w-full max-w-[220px] sm:w-11 sm:max-w-none sm:h-[120px] sm:self-start flex-shrink-0" aria-hidden="true">
+                                            <span className="flex-1 h-px sm:h-auto sm:w-px bg-gradient-to-r sm:bg-gradient-to-b from-transparent to-slate-400" />
+                                            <span className="h-7 px-2.5 flex items-center rounded-full border border-slate-600 bg-zinc-900 text-slate-300 text-xs font-bold tracking-wide ring-4 ring-brand-surface">VS</span>
+                                            <span className="flex-1 h-px sm:h-auto sm:w-px bg-gradient-to-r sm:bg-gradient-to-t from-slate-400 to-transparent" />
+                                        </div>
                                         <div className="flex flex-col items-center gap-2 flex-shrink-0">
                                             <span className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wide">Ομάδα Β</span>
-                                            <div className="flex items-center gap-3 sm:gap-4">
-                                                {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id)))}
+                                            <div className="flex items-start gap-2 sm:gap-2.5">
+                                                {team2Players.map((p, i) => renderAddableSlot(p, p.id ?? `t2-${i}`, false, 2, b.matchRequest.id, canRemovePlayers, getConfirmationFor(b, p.id), false, confirmBookingId, adderLabelFor(p), isCreator(p)))}
                                                 {Array.from({ length: team2Empty }).map((_, i) =>
                                                     renderAddableSlot(null, `t2-empty-${i}`, isOpen, 2, b.matchRequest.id, false)
                                                 )}
@@ -753,24 +953,23 @@ function MyCourtBookingsPage() {
                                     </div>
                                 )
                             }
-                            // Συγκεντρωτική λίστα όλων των παικτών (όλων των ομάδων/χωρίς ομάδα) που
-                            // έχουν ενεργό αίτημα επιβεβαίωσης παρουσίας αλλά ΔΕΝ έχουν επιβεβαιώσει ακόμα
-                            // (PENDING) ή δήλωσαν πως δεν θα έρθουν (DECLINED) - για γρήγορη κλήση χωρίς
-                            // να χρειάζεται να ψάχνει ο owner avatar-avatar
-                            const needCallList = allCurrentPlayers
-                                .map((p) => ({ player: p, confirmation: getConfirmationFor(b, p.id) }))
-                                .filter(({player, confirmation}) =>
-                                    (confirmation?.status === 'PENDING' || confirmation?.status === 'DECLINED') && player.phone
-                                )
 
+                            const displaySpots = totalSpots + guestSlots   // συνολικές θέσεις μαζί με τους guests
+                            const filled = Math.min(b.matchRequest.participants.length + 1 + guestSlots, displaySpots)
+                            const stillNeeded = Math.max(b.matchRequest.playersNeeded - b.matchRequest.participants.length, 0)
                             const infoSection = (
                                 <>
-                                    <p className="text-brand-accent text-sm sm:text-base font-semibold">
-                                        {b.matchRequest.status === 'FULL' ? 'Οι θέσεις γέμισαν!' : `Χρειάζονται ακόμα ${b.matchRequest.playersNeeded - b.matchRequest.participants.length} παίκτες`}
-                                    </p>
-                                    <p className="text-slate-500 text-xs sm:text-sm mb-1">
-                                        {b.matchRequest.participants.length + 1}/{b.matchRequest.playersNeeded + 1} θέσεις γεμάτες
-                                    </p>
+                                    <div className="flex gap-1 mt-3 w-full max-w-[200px]" aria-hidden="true">
+                                        {Array.from({ length: displaySpots }).map((_, i) => (
+                                            <span key={i} className={`flex-1 h-1.5 rounded-full ${i < filled ? 'bg-emerald-400' : 'bg-zinc-700'}`} />
+                                        ))}
+                                    </div>
+                                    <div className="mt-2 flex items-center gap-x-2.5 gap-y-1.5 flex-wrap text-sm sm:text-base font-semibold">
+                                        {b.matchRequest.status === 'FULL'
+                                            ? <span className="text-emerald-400 whitespace-nowrap">{filled}/{displaySpots} θέσεις γεμάτες</span>
+                                            : <span className="text-brand-accent whitespace-nowrap">Χρειάζονται ακόμα {stillNeeded} · {filled}/{displaySpots}</span>}
+                                        {confirmPill}
+                                    </div>
                                 </>
                             )
 
@@ -778,86 +977,29 @@ function MyCourtBookingsPage() {
                                 <div className="w-full flex flex-col">
                                     {slotsSection}
 
-                                    {/* Β: Συγκεντρωτική λίστα τηλεφώνων για γρήγορη κλήση - μόνο όσοι
-                                        δεν έχουν επιβεβαιώσει ή δήλωσαν πως δεν θα έρθουν */}
-                                    {needCallList.length > 0 && (
-                                        <div className = "mt-3 pt-3 border-t border-zinc-800 flex flex-col gap-1.5">
-                                            <span className = "text-slate-500 text-xs font-semibold uppercase tracking-wide">
-                                                Χρειάζονται κλήση
-                                            </span>
-                                            {needCallList.map(({player, confirmation}) => (
-                                                <div key={player.id} className="flex items-center gap-x-10 gap-y-1.5 flex-wrap">
-                                                    <a
-                                                        href={`tel:${player.phone}`}
-                                                        className={`flex items-center gap-1.5 text-xs sm:text-sm w-fit ${
-                                                            confirmation.status === 'DECLINED' ? 'text-red-400 hover:text-red-300' : 'text-amber-400 hover:text-amber-300'
-                                                        }`}
-                                                    >
-                                                        <Phone size={12} />
-                                                        {player.fullName} - {player.phone}
-                                                        <span className="text-slate-500">({CONFIRMATION_META[confirmation.status]?.label})</span>
-                                                    </a>
-                                                    <button
-                                                        onClick={() => handleManualConfirmation(b.id, player.id, 'CONFIRMED')}
-                                                        className="text-xs font-semibold px-2 py-0.5 rounded border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
-                                                    >
-                                                        ✓ Επιβεβαίωσε
-                                                    </button>
-                                                    {confirmation.status === 'PENDING' && (
-                                                        <button
-                                                            onClick={() => handleManualConfirmation(b.id, player.id, 'DECLINED')}
-                                                            className="text-xs font-semibold px-2 py-0.5 rounded border border-red-400/40 text-red-400 hover:bg-red-400 hover:text-black transition-colors cursor-pointer"
-                                                        >
-                                                            ✕ Δεν θα έρθει
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-
                                     {isOpen && activeSlot[b.matchRequest.id] !== undefined && (
-                                        <div className="flex flex-wrap gap-2 mt-3 items-center bg-zinc-800/50 p-2 rounded">
-                                            <span className="text-slate-400 text-xs whitespace-nowrap">
-                                                {activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α:' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β:' : 'Παίκτης:'}
-                                            </span>
-                                            <select
-                                                value={selectedPlayer[b.matchRequest.id] || ''}
-                                                onChange={(e) => setSelectedPlayer({...selectedPlayer, [b.matchRequest.id]: e.target.value})}
-                                                className="flex-1 min-w-[140px] p-1.5 rounded bg-zinc-800 text-white text-sm cursor-pointer"
-                                            >
-                                                <option value="">Επιλέξτε παίκτη</option>
-                                                {suggested.length > 0 && (
-                                                    <optgroup label="Κοντινό Elo">
-                                                        {suggested.map((p) => (
-                                                            <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                        ))}
-                                                    </optgroup>
-                                                )}
-                                                {others.length > 0 && (
-                                                    <optgroup label="Άλλοι παίκτες">
-                                                        {others.map((p) => (
-                                                            <option key={p.id} value={p.id}>{p.fullName} ({p.rating})</option>
-                                                        ))}
-                                                    </optgroup>
-                                                )}
-                                            </select>
-                                            <button
-                                                onClick={() => {
-                                                    const team = activeSlot[b.matchRequest.id]
-                                                    handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team)
-                                                }}
-                                                className="bg-brand-accent hover:bg-brand-accent-hover text-black px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
-                                            >
-                                                Πρόσθεσε
-                                            </button>
-                                            <button
-                                                onClick={() => setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })}
-                                                className="text-slate-400 hover:text-white text-sm px-2 cursor-pointer"
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
+                                        <AddPlayerModal
+                                            subtitle={[
+                                                b.court?.name,
+                                                fmtTime(b.startTime),
+                                                activeSlot[b.matchRequest.id] === 1 ? 'Ομάδα Α' : activeSlot[b.matchRequest.id] === 2 ? 'Ομάδα Β' : null,
+                                            ].filter(Boolean).join(' · ')}
+                                            suggested={suggested}
+                                            others={others}
+                                            selectedId={selectedPlayer[b.matchRequest.id] || ''}
+                                            onSelect={(id) => setSelectedPlayer((prev) => ({ ...prev, [b.matchRequest.id]: id }))}
+                                            onAdd={(party) => {
+                                                const team = activeSlot[b.matchRequest.id]
+                                                handleAddPlayer(b.matchRequest.id, team === 'free' ? undefined : team, party)
+                                            }}
+                                            onClose={() => {
+                                                setActiveSlot((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })
+                                                setSelectedPlayer((prev) => { const c = {...prev}; delete c[b.matchRequest.id]; return c })
+                                            }}
+                                            error={error}
+                                            maxTeammates={maxTeammatesFor(activeSlot[b.matchRequest.id])}
+                                            allowGuests={Boolean(b.matchRequest.isFriendlyMatchRequest)}
+                                        />
                                     )}
                                 </div>
                             )
@@ -865,147 +1007,113 @@ function MyCourtBookingsPage() {
                             return { infoSection, teamsSection }
                         })()
 
-                        return (
-                            <div 
+                                                return (
+                            <div
                                 key={b.id}
-                                ref={(el) => {bookingRefs.current[b.id] = el }} 
-                                className={`group relative bg-brand-surface rounded-xl border overflow-hidden transition-all ring-1 [@media(hover:hover)]:hover:border-brand-accent/30 [@media(hover:hover)]:hover:bg-zinc-800/80 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:shadow-black/40 ${
+                                ref={(el) => { bookingRefs.current[b.id] = el }}
+                                className={`card-grain group relative bg-brand-surface rounded-2xl border border-t-0 overflow-hidden shadow-[0_12px_32px_-12px_rgba(0,0,0,0.8)] transition-all ring-1 [@media(hover:hover)]:hover:border-brand-accent/30 [@media(hover:hover)]:hover:bg-zinc-800/80 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:shadow-black/40 ${
                                     highlightedBookingId === b.id
                                         ? 'border-brand-accent ring-2 ring-brand-accent animate-pulse'
                                         : 'border-white/5 ring-brand-accent/20'
                                 }`}
                             >
-                                {/*Status accent bar */}
-                                <div className = {`absolute left-0 top-0 bottom-0 w-1 ${
-                                    b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
-                                }`}
-                                 />
-                                {/* Κουμπί επεξεργασίας πάνω δεξιά: διακριτικό περίγραμμα, accent στο hover */}
+                                {/* Λαχανί λάμψη στην κορυφή της κάρτας */}
+                                <TopGlowLine />
+
+                                {/* Status accent bar */}
+                                <div className={`absolute left-0 top-0 bottom-0 w-1 ${
+                                    isCancelled ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
+                                }`} />
+
+                                {/* Επεξεργασία κράτησης */}
                                 {!isPastBooking && b.status === 'CONFIRMED' && (
                                     <button
                                         onClick={() => openEdit(b)}
                                         title="Επεξεργασία κράτησης"
                                         aria-label="Επεξεργασία κράτησης"
-                                        className="absolute top-3 right-3 z-10 w-9 h-9 flex items-center justify-center rounded-lg text-brand-accent border border-brand-accent/40 hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
+                                        className="absolute top-3 right-3 z-10 w-11 h-11 flex items-center justify-center rounded-[10px] text-brand-accent border border-brand-accent/40 hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
                                     >
-                                        <Pencil size={16} />
+                                        <Pencil size={17} />
                                     </button>
                                 )}
-                                <div className = "p-4 sm:p-5 pl-5 sm:pl-6 flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
-                                    <div>
-                                        <div className="flex items-center gap-2 flex-wrap pr-8">
-                                            <h2 className="text-white font-semibold text-base sm:text-lg">{b.court?.name}</h2>
+
+                                <div className={`py-5 pr-4 pl-5 sm:py-7 sm:pr-6 sm:pl-6 grid grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[96px_minmax(0,1fr)] ${b.matchRequest ? 'lg:grid-cols-[96px_minmax(0,1fr)_auto_auto]' : 'lg:grid-cols-[96px_minmax(0,1fr)_auto]'} gap-x-4 lg:gap-x-6 gap-y-4 items-center`}>
+                                    {/* Ημερολόγιο + ώρα */}
+                                    <div className={`rounded-xl overflow-hidden text-center ring-1 ${tileRing}`}>
+                                        <div className={`py-1.5 sm:py-2 ${tileTop}`}>
+                                            <span className="block text-[11px] sm:text-xs font-bold uppercase tracking-wide opacity-75 leading-tight">{weekday}</span>
+                                            <span className="block text-2xl sm:text-3xl font-bold leading-none my-0.5">{start.getDate()}</span>
+                                            <span className="block text-[11px] sm:text-xs font-bold uppercase tracking-wide opacity-75 leading-tight">{month}</span>
+                                        </div>
+                                        <div className={`hidden sm:block py-2 text-sm font-bold ${tileBottom}`}>{fmtTime(b.startTime)}</div>
+                                    </div>
+
+                                    {/* Πληροφορίες */}
+                                    <div className="min-w-0 pr-12 lg:pr-0">
+                                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                                            <h2 className="text-white font-semibold text-lg sm:text-xl leading-tight whitespace-nowrap">{b.court?.name}</h2>
                                             {b.matchRequest && (
-                                                <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-full border ${
+                                                <span className={`whitespace-nowrap shrink-0 text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full border ${
                                                     b.matchRequest.isFriendlyMatchRequest
                                                         ? 'bg-zinc-700 text-slate-300 border-white/10'
                                                         : 'bg-brand-accent/10 text-brand-accent border-brand-accent/20'
-                                                }`}>
-                                                    {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}
+                                                }`} title={b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγωνιστικό'}>
+                                                    {b.matchRequest.isFriendlyMatchRequest ? 'Φιλικό' : 'Ανταγ.'}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-slate-400 text-sm sm:text-base mt-1">
-                                            {formatRelative(b.startTime)}-{new Date(b.endTime).toLocaleTimeString('el-GR', {hour: '2-digit', minute: '2-digit', hour12: false})}
+                                        <p className="text-slate-400 text-sm sm:text-base mt-1.5 flex items-center gap-2">
+                                            <Clock size={16} className="text-brand-accent shrink-0" />
+                                            <span>
+                                                <span className="text-white font-semibold">{fmtTime(b.startTime)} – {fmtTime(b.endTime)}</span>
+                                                {minutes > 0 && ` · ${minutes}΄`}
+                                            </span>
                                         </p>
-                                        {b.player ? (
-                                            <>
-                                                <p className="text-slate-400 text-sm sm:text-base flex items-center gap-1.5 flex-wrap">
-                                                    Παίκτης:{' '}
-                                                    <Link to={`/players/${b.player.id}`} className="text-brand-accent hover:underline">
-                                                        {b.player.fullName}
-                                                    </Link>
-                                                    {/* Μικρό δοτάκι κατάστασης επιβεβαίωσης, δίπλα στο όνομα, μόνο για single-player κρατήσεις */}
-                                                    {playerConfirmation && (
-                                                        <span
-                                                            title={CONFIRMATION_META[playerConfirmation.status]?.label}
-                                                            className={`w-2 h-2 rounded-full ${CONFIRMATION_META[playerConfirmation.status]?.color}`}
-                                                        />
-                                                    )}
-                                                </p>
-                                                <p className="text-slate-500 text-xs sm:text-sm">
-                                                    {' '}({b.player.email})
-                                                </p>
-                                                {/* Τηλέφωνο φαίνεται εδώ όταν ο παίκτης δεν έχει ακόμα επιβεβαιώσει παρουσία */}
-                                                {playerConfirmation && b.player.phone && (
-                                                    <p className={`text-xs sm:text-sm ${
-                                                        playerConfirmation.status === 'DECLINED' ? 'text-red-400' 
-                                                        : playerConfirmation.status === 'CONFIRMED' ? 'text-emerald-400'
-                                                        : 'text-amber-400'
-                                                    }`}>
-                                                        📞 {b.player.phone} — {CONFIRMATION_META[playerConfirmation.status]?.label}
-                                                    </p>
-                                                )}
-                                                {playerConfirmation && playerConfirmation.status !== 'CONFIRMED' && (
-                                                    <button
-                                                        onClick={() => handleManualConfirmation(b.id, b.player.id, 'CONFIRMED')}
-                                                        className="mt-1 text-xs font-semibold px-2 py-0.5 rounded border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
-                                                    >
-                                                        ✓ Επιβεβαίωσε χειροκίνητα
-                                                    </button>
-                                                )}
-                                            </>
-                                        ) : b.guestName ? (
-                                            <>
-                                                <p className="text-slate-400 text-sm sm:text-base">
-                                                    Πελάτης: <span className="text-brand-accent">{b.guestName}</span>
-                                                    <span className="text-slate-500 text-xs ml-1.5">(τηλεφωνική)</span>
-                                                </p>
-                                                {b.guestPhone && (
-                                                    <p className="text-slate-500 text-xs sm:text-sm">
-                                                        {' '}({b.guestPhone})
-                                                    </p>
-                                                )}
-                                            </>
-                                        ) : null}
-                                    
-                                        {showStatusLabel && (
-                                            <div className =  "flex items-center gap-1.5 mt-1">
-                                                <span className = {`w-1.5 h-1.5 rounded-full ${
-                                                    b.status === 'CANCELLED' ? 'bg-red-400' : isPastBooking ? 'bg-slate-500' : 'bg-brand-accent'
-                                                }`} />
-                                                <p className ={`text-sm sm:text-base font-medium ${statusColor[b.status]}`}>
-                                                    {(isPastBooking ? historyStatusLabel : statusLabel)[b.status] || b.status}
-                                                </p>
-                                            </div>
-                                        )}
-                                        {matchRequestSections && (
-                                            <div className="mt-2 pt-2 border-t border-zinc-800">
-                                                {matchRequestSections.infoSection}
-                                            </div>
-                                        )}
+
+                                        {matchRequestSections && <div>{matchRequestSections.infoSection}</div>}
+                                        {!b.matchRequest && confirmPill && <div className="mt-3">{confirmPill}</div>}
+                                        {statusBlock && <div className="mt-3">{statusBlock}</div>}
                                     </div>
 
-                                    {matchRequestSections && (
-                                        <div className="flex-1 flex justify-center overflow-x-auto mb-6">
+                                    {/* Παίκτες */}
+                                    {matchRequestSections ? (
+                                        <div className="col-span-2 lg:col-span-1 flex justify-center lg:justify-start overflow-x-auto lg:overflow-visible py-2 -my-2">
                                             {matchRequestSections.teamsSection}
                                         </div>
+                                    ) : soloSection ? (
+                                        <div className="col-span-2 lg:col-span-1 flex justify-center lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2">{soloSection}</div>
+                                    ) : (
+                                        <div className="hidden lg:block" />
                                     )}
 
-                                    {/* Κουμπιά ενεργειών: Ζήτησε επιβεβαίωση + Ακύρωση, μόνο για επερχόμενες επιβεβαιωμένες κρατήσεις */}
+                                    {/* Ενέργειες: Ζήτησε επιβεβαίωση + Ακύρωση (το πρώτο κρύβεται όταν έχουν επιβεβαιώσει όλοι) */}
                                     {!isPastBooking && b.status === 'CONFIRMED' && (
-                                        <div className="flex flex-col gap-2 w-full lg:w-auto flex-shrink-0 self-stretch lg:self-center">
-                                            <button
-                                                onClick={() => handleRequestConfirmation(b.id)}
-                                                disabled={confirmingBookingId === b.id}
-                                                className="flex items-center justify-center gap-1.5 bg-brand-accent/10 [@media(hover:hover)]:hover:bg-brand-accent/20 text-brand-accent border border-brand-accent/30 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                <BellRing size={15} />
-                                                {confirmingBookingId === b.id ? 'Αποστολή...' : 'Ζήτησε επιβεβαίωση'}
-                                            </button>
+                                        <div className="col-span-2 lg:col-span-1 flex flex-row lg:flex-col gap-2 lg:w-48 lg:pt-10">
+                                            {b.player && !allConfirmed && (
+                                                <button
+                                                    onClick={() => handleRequestConfirmation(b.id)}
+                                                    disabled={confirmingBookingId === b.id}
+                                                    className="flex-1 lg:flex-none h-11 flex items-center justify-center gap-2 bg-brand-accent hover:bg-brand-accent-hover text-black border border-brand-accent px-3 rounded-[10px] text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                                >
+                                                    <BellRing size={16} />
+                                                    {confirmingBookingId === b.id ? 'Αποστολή...' : 'Ζήτησε επιβεβαίωση'}
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => handleCancel(b.id)}
-                                                className="bg-zinc-800 hover:bg-zinc-700 text-slate-300 hover:text-white border border-white/10 hover:border-brand-accent px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                                                className="flex-1 lg:flex-none h-11 bg-zinc-800 hover:bg-zinc-700 text-slate-300 hover:text-white border border-white/10 hover:border-brand-accent px-4 rounded-[10px] text-sm font-semibold transition-colors cursor-pointer"
                                             >
                                                 Ακύρωση
                                             </button>
                                         </div>
                                     )}
-                                    {isPastBooking && b.status === 'CANCELLED' && (
+
+                                    {isPastBooking && isCancelled && (
                                         <button
                                             onClick={() => handleDelete(b.id)}
-                                            className="bg-zinc-800 hover:bg-zinc-700 text-slate-400 hover:text-white border border-transparent hover:border-brand-accent p-2.5 rounded-lg transition-colors cursor-pointer flex-shrink-0 self-end lg:self-center"
+                                            className="col-span-2 lg:col-span-1 justify-self-end w-11 h-11 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 text-slate-400 hover:text-white border border-transparent hover:border-brand-accent rounded-[10px] transition-colors cursor-pointer"
                                             title="Διαγραφή"
+                                            aria-label="Διαγραφή"
                                         >
                                             <Trash2 size={16} />
                                         </button>
@@ -1013,16 +1121,43 @@ function MyCourtBookingsPage() {
                                 </div>
                             </div>
                         )
-                    })}
+                            })}
+                            </div>
+                        </section>
+                    ))}
+
+                    {/* Κενή κατάσταση: μέσα στην κάρτα, με μήνυμα ανά tab */}
+                    {visibleBookings.length === 0 && !error && (
+                        <div className="py-12 sm:py-16 flex flex-col items-center gap-3 text-center">
+                            <CalendarDays size={32} className="text-slate-600" />
+                            <p className="text-slate-400 text-sm sm:text-base">
+                                {hasActiveFilters
+                                    ? 'Δεν βρέθηκαν κρατήσεις που να ταιριάζουν με τα φίλτρα.'
+                                    : activeTab === 'history'
+                                        ? 'Δεν υπάρχουν παλαιότερες κρατήσεις.'
+                                        : activeTab === 'cancelled'
+                                            ? 'Δεν έχεις ακυρωμένες κρατήσεις.'
+                                            : 'Δεν υπάρχουν κρατήσεις σε αυτή την κατηγορία.'}
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Ιστορικό: φορτώνουμε σταδιακά (10 → +20 → +20 ...) για να μένει ελαφρύ */}
+                    {isHistoryTab && !hasActiveFilters && history.length > historyVisible && (
+                        <div className="mt-6 flex flex-col items-center gap-2">
+                            <button
+                                onClick={() => setHistoryVisible((v) => v + HISTORY_PAGE_SIZE)}
+                                className="h-11 px-5 rounded-[10px] border border-brand-accent/40 text-brand-accent text-sm font-semibold hover:bg-brand-accent hover:text-black transition-colors cursor-pointer"
+                            >
+                                Εμφάνισε περισσότερα
+                            </button>
+                            <span className="text-slate-500 text-xs">
+                                Εμφανίζονται {historyVisible} από {history.length}
+                            </span>
+                        </div>
+                    )}
                 </div>
 
-                {visibleBookings.length === 0 && !error && (
-                    <p className="text-slate-400 text-sm sm:text-base">
-                        {hasActiveFilters
-                            ? 'Δεν βρέθηκαν κρατήσεις που να ταιριάζουν με τα φίλτρα'
-                            : (isHistoryTab ? 'Δεν υπάρχουν παλαιότερες κρατήσεις.' : 'Δεν υπάρχουν  κρατήσεις σε αυτή τη κατηγορία.')}
-                    </p>
-                )}
             </div>
             {/* Modal επεξεργασίας κράτησης */}
             {editingBooking && (

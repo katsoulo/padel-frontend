@@ -50,9 +50,11 @@ function MatchPreviewModal({
     teammateQuery, onTeammateQueryChange, teammateResults, onAddTeammate, onRemoveTeammate,
     guestName, onGuestNameChange, onAddGuest,
     onJoin, onOpenPage, onClose,
+    joiner = null,   // όταν ο owner βάζει πελάτη στο ματς: { id, fullName } (αντί για τον συνδεδεμένο χρήστη)
 }) {
-    const self = JSON.parse(localStorage.getItem('user'));
-    const partyLabels = ['Εσύ', ...teammates.map((t) => (t.type === 'registered' ? t.fullName : t.name)?.split(' ')[0] || '-')];
+    const self = joiner ?? JSON.parse(localStorage.getItem('user'));
+    const joinerFirst = joiner?.fullName?.split(' ')[0] || 'τον πελάτη';
+    const partyLabels = [joiner ? (joiner.fullName?.split(' ')[0] || '-') : 'Εσύ', ...teammates.map((t) => (t.type === 'registered' ? t.fullName : t.name)?.split(' ')[0] || '-')];
     const highlight = fit.canJoin ? partyLabels : [];
 
     //Όσοι είναι ήδη στο ματς (και ο ίδιος ο χρήστης) δεν προτείνονται ως συμπαίκτες
@@ -95,7 +97,9 @@ function MatchPreviewModal({
             .toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })
         : null;
 
-    const joinLabel = teammates.length > 0 ? 'Μπες μαζί με τον συμπαίκτη σου' : 'Μπες στο ματς';
+    const joinLabel = joiner
+        ? (teammates.length > 0 ? `Βάλε τον ${joinerFirst} μαζί με τους συμπαίκτες` : `Βάλε τον ${joinerFirst} στο ματς`)
+        : (teammates.length > 0 ? 'Μπες μαζί με τον συμπαίκτη σου' : 'Μπες στο ματς');
     const showTeammateBox = fit.maxTeammates > 0 || teammates.length > 0;
     const canAddMore = teammates.length < fit.maxTeammates;
 
@@ -126,7 +130,7 @@ function MatchPreviewModal({
                     <div className="rounded-xl border border-zinc-800 bg-black/20 p-3">
                         <p className="mb-1 flex items-center gap-2 text-sm font-medium text-slate-300">
                             <UserPlus size={15} className="text-brand-accent" />
-                            Έρχεσαι με συμπαίκτη; <span className="text-slate-500">(προαιρετικό)</span>
+                            {joiner ? `Έρχεται με συμπαίκτη ο ${joinerFirst};` : 'Έρχεσαι με συμπαίκτη;'} <span className="text-slate-500">(προαιρετικό)</span>
                         </p>
                         <p className="mb-3 text-xs text-slate-400">
                             {m.isFriendlyMatchRequest
@@ -223,7 +227,7 @@ function MatchPreviewModal({
                         <AlertCircle size={14} className="mt-0.5 shrink-0" />
                         {fit.guestBlocked
                             ? 'Στο ανταγωνιστικό μπαίνουν μόνο εγγεγραμμένοι παίκτες. Αφαίρεσε τον φίλο χωρίς λογαριασμό.'
-                            : 'Δεν χωράτε και οι δύο σε αυτό το ματς. Αφαίρεσε συμπαίκτη.'}
+                            : (joiner ? 'Δεν χωράνε όλοι σε αυτό το ματς. Αφαίρεσε συμπαίκτη.' : 'Δεν χωράτε και οι δύο σε αυτό το ματς. Αφαίρεσε συμπαίκτη.')}
                     </p>
                 )}
 
@@ -243,7 +247,7 @@ function MatchPreviewModal({
                             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-accent to-lime-500 p-3 text-sm font-semibold text-black shadow-lg shadow-brand-accent/10 transition-all hover:shadow-base hover:shadow-brand-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <UserPlus size={16} />
-                            {joining ? 'Μπαίνετε...' : joinLabel}
+                            {joining ? (joiner ? 'Προσθήκη...' : 'Μπαίνετε...') : joinLabel}
                         </button>
                     )}
                     {!hideOpenPage && (
